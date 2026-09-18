@@ -107,7 +107,10 @@ final class NotificationParser {
   }
 
   static final RegExp _debitWords = RegExp(
-    r'\b(?:debit(?:ed)?|paid|sent|spent|purchase(?:d)?|withdrawn?|withdrawal|'
+    r'\b(?:debit(?:ed)?|paid(?!\s+(?:you|into)\b)|sent(?!\s+you\b)|spent|'
+    r'purchase(?:d)?|withdrawn?|withdrawal|'
+    // A bank that never says "debited" still says where the money went.
+    r'left\s+your\s+(?:a\/?c|acct|account)\b|'
     r'outgoing|'
     r'deducted|charged|transfer(?:red)?\s+to|used\s+(?:at|for|on)|'
     // A telco or a merchant app reports a purchase in service words, never in
@@ -134,6 +137,10 @@ final class NotificationParser {
     // commonest message contradict itself -- 797 alerts in a 25-bank
     // corpus, every one of them a payment the owner had made.
     r'\b(?:credited|received|deposited|refunded|incoming|'
+    // The other half of the pair above, and the noun forms that no
+    // amount of adding past participles would have covered: an alert
+    // reads "a deposit of", never "was deposited".
+    r'(?:paid|sent)\s+you\b|paid\s+into\b|deposit\s+of\b|'
     r'transfer(?:red)?\s+from(?!\s+(?:your\s+)?(?:a\/?c|acct|account)\b)|'
     // A wallet reports money arriving from a linked bank in its own
     // words: "Rs. 10,000 loaded through Northbank-9001 linked account".
