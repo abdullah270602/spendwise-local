@@ -122,7 +122,11 @@ class MoneyTextReader {
       // sender's shortcode -- "18258 PKR 40,000 received..." -- read
       // "18258 PKR" as the amount and then found a second one, and the
       // whole alert was thrown out as ambiguous.
-      '\\s*(?<trail>$alternatives)(?!\\s*[+-]?\\s*\\d))',
+      // A footnote star between the number and its marker -- "3750* SAR",
+      // one bank's way of saying the figure was converted -- is not part of
+      // either. Without this the amount was not found at all and the alert
+      // fell back to the only other figure in it, which was the fee.
+      '[*]?\\s*(?<trail>$alternatives)(?!\\s*[+-]?\\s*\\d))',
       caseSensitive: false,
     );
   }

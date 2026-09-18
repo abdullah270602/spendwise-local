@@ -50,8 +50,25 @@ final class NotificationParser {
   /// alerts routinely end "... Fee: Rs.15.00", which used to make the alert
   /// ambiguous and drop a real payment on the floor.
   static final RegExp _chargeLabelBefore = RegExp(
-    r'\b(?:fee|fees|charges?|service\s+charge|tax|fed|wht|excise|'
+    r'\b(?:fee|fees|charges?|service\s+charge|tax|vat|fed|wht|excise|'
     r'stamp\s+duty)\b[^0-9]{0,12}$',
+    caseSensitive: false,
+  );
+
+  /// A line that begins "Amount" and nothing else.
+  ///
+  /// Gulf banks do not write sentences. Their alerts are a stack of
+  /// key-and-value lines, and one of those keys is the payment outright:
+  /// `Amount: 69.99 SAR`, with the exchange rate, the VAT line, the fee and
+  /// the total the bank adds them up to on the lines around it. Every one of
+  /// those carries a currency marker, so the alert read as having three
+  /// amounts and was thrown out as ambiguous.
+  ///
+  /// Anchored to the start of a line, which is the whole point: `Total due
+  /// amount` contains the word and is not the label. It is the sum of the
+  /// payment and its fee, and the app already sets fees aside on their own.
+  static final RegExp _amountLabelBefore = RegExp(
+    r'(?:^|[\r\n])[^\S\r\n]*(?:transaction\s+)?amount\b[^0-9\r\n]{0,4}$',
     caseSensitive: false,
   );
 
@@ -91,6 +108,7 @@ final class NotificationParser {
 
   static final RegExp _debitWords = RegExp(
     r'\b(?:debit(?:ed)?|paid|sent|spent|purchase(?:d)?|withdrawn?|withdrawal|'
+    r'outgoing|'
     r'deducted|charged|transfer(?:red)?\s+to|used\s+(?:at|for|on)|'
     // A telco or a merchant app reports a purchase in service words, never in
     // banking ones: "You subscribed to X for Rs 4,500" is money leaving even
@@ -115,7 +133,7 @@ final class NotificationParser {
     // leaving, and reading it both ways at once made one bank's
     // commonest message contradict itself -- 797 alerts in a 25-bank
     // corpus, every one of them a payment the owner had made.
-    r'\b(?:credited|received|deposited|refunded|'
+    r'\b(?:credited|received|deposited|refunded|incoming|'
     r'transfer(?:red)?\s+from(?!\s+(?:your\s+)?(?:a\/?c|acct|account)\b)|'
     // A wallet reports money arriving from a linked bank in its own
     // words: "Rs. 10,000 loaded through Northbank-9001 linked account".
@@ -139,7 +157,7 @@ final class NotificationParser {
   // "at SAMPLE SUPERMARKET. Avbl Bal Rs.9,000" yields the shop and not the
   // balance sentence trailing it.
   static const _counterpartyStop =
-      r'(?=\s*[.,;]|\s+(?:of|on|via|as|for|using|by|dated|IBAN|A\/?c|Ref|'
+      r'(?=\s*[.,;]|\s*[\r\n]|\s+(?:of|on|via|as|for|using|by|dated|IBAN|A\/?c|Ref|'
       r'Reference|TID|Trx|Rs\.?|PKR|₨)|$)';
   static final RegExp _debitCounterpartyPattern = RegExp(
     r'\b(?:sent|paid|transfer(?:red)?)\s+to\s+([A-Za-z][A-Za-z.\s]{1,40}?)' +
@@ -152,7 +170,8 @@ final class NotificationParser {
     caseSensitive: false,
   );
   static final RegExp _merchantPattern = RegExp(
-    r'\bat\s+([A-Za-z][A-Za-z0-9.\s&\x27-]{1,40}?)' + _counterpartyStop,
+    r'\bat(?:\s*:\s*|\s+)([A-Za-z][A-Za-z0-9.\s&\x27-]{1,40}?)' +
+        _counterpartyStop,
     caseSensitive: false,
   );
   // Marketing copy reads exactly like a transaction alert -- one amount, one
@@ -377,8 +396,8 @@ final class NotificationParser {
       );
     }
 
-    final hasDebit = _debitWords.hasMatch(text) || money.isNegative;
-    final hasCredit =
+    final textDebit = _debitWords.hasMatch(text) || money.isNegative;
+    final textCredit =
         _creditWords.hasMatch(text) ||
         // A leading plus is a direction signal in its own right, and in much
         // of the world it is the *only* one: a terse log line says "+1,500
@@ -388,6 +407,21 @@ final class NotificationParser {
             .substring(amountMatches.single.start, amountMatches.single.end)
             .trimLeft()
             .startsWith('+');
+    // A key-and-value alert states what happened on its first line and the
+    // particulars underneath, and the two read as contradicting each other:
+    // "Incoming International Transfer" over "From Account: **1234" says
+    // money arrived and money left at once, so every incoming transfer went
+    // to Review. One of those is a headline and the other is a field.
+    //
+    // Consulted only when the whole text cannot decide, so it can never
+    // overturn a read that was already clear -- and a one-line SMS is its own
+    // first line, so nothing that parsed before parses differently now.
+    final headline = text.split(RegExp(r'[\r\n]')).first;
+    final headDebit = _debitWords.hasMatch(headline);
+    final headCredit = _creditWords.hasMatch(headline);
+    final byHeadline = textDebit == textCredit && headDebit != headCredit;
+    final hasDebit = byHeadline ? headDebit : textDebit;
+    final hasCredit = byHeadline ? headCredit : textCredit;
     if (hasDebit == hasCredit && assumeDirection == null) {
       return ParserResult(
         status: ParseStatus.ambiguous,
@@ -644,7 +678,60 @@ final class NotificationParser {
               !_chargeLabelBefore.hasMatch(text.substring(0, match.start)),
         )
         .toList();
-    return withoutCharges.isEmpty ? candidates : withoutCharges;
+    final remaining = withoutCharges.isEmpty ? candidates : withoutCharges;
+    if (remaining.length <= 1) return remaining;
+    // Last, because it is the strongest signal and the rarest: when one
+    // figure is the one the bank labelled "Amount" and the others are not,
+    // there is nothing left to weigh.
+    final labelled = remaining
+        .where(
+          (match) =>
+              _amountLabelBefore.hasMatch(text.substring(0, match.start)),
+        )
+        .toList();
+    return labelled.isEmpty ? remaining : labelled;
+  }
+
+  /// The other party on its own line: "To JOHN SAMPLE", "To beneficiary: A
+  /// PAYEE", "From: A SENDER".
+  ///
+  /// The readers above all want a verb -- "sent to X", "received from X" --
+  /// and a Gulf alert has none. It is a stack of labelled lines, so every
+  /// one of them arrived with no name at all, and an entry with no name is
+  /// one no correction can teach the app anything about.
+  static final RegExp _fieldTo = RegExp(
+    r'(?:^|[\r\n])[^\S\r\n]*to\b(?:\s+beneficiary)?[^\S\r\n]*:?[^\S\r\n]*'
+    r'([^\r\n]{1,60})',
+    caseSensitive: false,
+  );
+  static final RegExp _fieldFrom = RegExp(
+    r'(?:^|[\r\n])[^\S\r\n]*from\b[^\S\r\n]*:?[^\S\r\n]*([^\r\n]{1,60})',
+    caseSensitive: false,
+  );
+
+  /// The lines that carry machinery rather than a party. A transfer names
+  /// four "To" lines and only one of them is a person; the rest are the
+  /// bank, the account and the country.
+  static final RegExp _fieldMachinery = RegExp(
+    r'^(?:a\/?c|acct|account|bank|iban|card|country|via|ref(?:erence)?)\b',
+    caseSensitive: false,
+  );
+
+  /// The first such line whose value names somebody.
+  ///
+  /// A value is rejected for carrying no word at all, which is what an
+  /// account number is. Asked that way round -- rather than by listing what
+  /// a name looks like -- because the list would have excluded every script
+  /// nobody thought to put in it, and these alerts name people in Arabic.
+  static String? _fieldParty(String text, RegExp field) {
+    for (final match in field.allMatches(text)) {
+      final value = match.group(1)!.trim();
+      if (_fieldMachinery.hasMatch(value)) continue;
+      if (!_hasWords(value)) continue;
+      final name = _withoutNarration(value);
+      if (name != null) return name;
+    }
+    return null;
   }
 
   String? _counterparty(String text, EntryDirection direction) {
@@ -652,7 +739,15 @@ final class NotificationParser {
         ? (_debitCounterpartyPattern.firstMatch(text) ??
               _merchantPattern.firstMatch(text))
         : _creditCounterpartyPattern.firstMatch(text);
-    return _withoutNarration(match?.group(1));
+    final prose = _withoutNarration(match?.group(1));
+    if (prose != null) return prose;
+    // A purchase names the shop on a "From" line, because the money came
+    // from the card and went to them; a transfer names the payee on a "To"
+    // line. Asking for "To" first settles it without having to know which
+    // kind of alert this is.
+    return direction == EntryDirection.debit
+        ? (_fieldParty(text, _fieldTo) ?? _fieldParty(text, _fieldFrom))
+        : _fieldParty(text, _fieldFrom);
   }
 
   ParserResult? _applyDefinition(
