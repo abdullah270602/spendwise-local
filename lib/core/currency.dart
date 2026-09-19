@@ -86,7 +86,12 @@ const currencyTable = <Currency>[
     markers: {'NPR'},
     ambiguousMarkers: {'Rs', 'Rs.', '₨'},
   ),
-  Currency(code: 'BDT', minorDigits: 2, markers: {'BDT', '৳', 'Tk', 'Tk.'}),
+  Currency(
+    code: 'BDT',
+    minorDigits: 2,
+    markers: {'BDT', '৳'},
+    ambiguousMarkers: {'Tk', 'Tk.'},
+  ),
 
   // Gulf and Middle East. The three-digit dinars are the reason
   // `minorDigits` exists at all.
@@ -95,17 +100,53 @@ const currencyTable = <Currency>[
     code: 'SAR',
     minorDigits: 2,
     // U+FDFC is the old riyal ligature; U+20C1 is the sign adopted in 2025.
-    markers: {'SAR', 'SR', '﷼', '⃁', 'ر.س', 'ر.س.'},
+    ambiguousMarkers: {'SR'},
+    markers: {'SAR', '﷼', '⃁', 'ر.س', 'ر.س.'},
   ),
-  Currency(code: 'QAR', minorDigits: 2, markers: {'QAR', 'QR'}),
-  Currency(code: 'KWD', minorDigits: 3, markers: {'KWD', 'KD', 'د.ك'}),
-  Currency(code: 'BHD', minorDigits: 3, markers: {'BHD', 'BD', 'د.ب'}),
-  Currency(code: 'OMR', minorDigits: 3, markers: {'OMR', 'RO', 'ر.ع.'}),
-  Currency(code: 'JOD', minorDigits: 3, markers: {'JOD', 'JD'}),
+  Currency(
+    code: 'QAR',
+    minorDigits: 2,
+    ambiguousMarkers: {'QR'},
+    markers: {'QAR'},
+  ),
+  Currency(
+    code: 'KWD',
+    minorDigits: 3,
+    ambiguousMarkers: {'KD'},
+    markers: {'KWD', 'د.ك'},
+  ),
+  Currency(
+    code: 'BHD',
+    minorDigits: 3,
+    ambiguousMarkers: {'BD'},
+    markers: {'BHD', 'د.ب'},
+  ),
+  Currency(
+    code: 'OMR',
+    minorDigits: 3,
+    ambiguousMarkers: {'RO'},
+    markers: {'OMR', 'ر.ع.'},
+  ),
+  Currency(
+    code: 'JOD',
+    minorDigits: 3,
+    ambiguousMarkers: {'JD'},
+    markers: {'JOD'},
+  ),
   Currency(code: 'IQD', minorDigits: 3, markers: {'IQD'}),
-  Currency(code: 'TND', minorDigits: 3, markers: {'TND', 'DT'}),
+  Currency(
+    code: 'TND',
+    minorDigits: 3,
+    ambiguousMarkers: {'DT'},
+    markers: {'TND'},
+  ),
   Currency(code: 'EGP', minorDigits: 2, markers: {'EGP', 'ج.م'}),
-  Currency(code: 'TRY', minorDigits: 2, markers: {'TRY', 'TL', '₺'}),
+  Currency(
+    code: 'TRY',
+    minorDigits: 2,
+    ambiguousMarkers: {'TL'},
+    markers: {'TRY', '₺'},
+  ),
   Currency(code: 'ILS', minorDigits: 2, markers: {'ILS', '₪'}),
 
   // Major reserve currencies. Every symbol here is shared, which is why the
@@ -125,7 +166,12 @@ const currencyTable = <Currency>[
   ),
 
   // South-East and East Asia. Three of these have no minor unit.
-  Currency(code: 'MYR', minorDigits: 2, markers: {'MYR', 'RM'}),
+  Currency(
+    code: 'MYR',
+    minorDigits: 2,
+    ambiguousMarkers: {'RM'},
+    markers: {'MYR'},
+  ),
   Currency(
     code: 'SGD',
     minorDigits: 2,
@@ -133,7 +179,12 @@ const currencyTable = <Currency>[
     ambiguousMarkers: {r'$', r'S$'},
   ),
   Currency(code: 'IDR', minorDigits: 2, markers: {'IDR', 'Rp'}),
-  Currency(code: 'THB', minorDigits: 2, markers: {'THB', '฿', 'Bt'}),
+  Currency(
+    code: 'THB',
+    minorDigits: 2,
+    markers: {'THB', '฿'},
+    ambiguousMarkers: {'Bt'},
+  ),
   Currency(code: 'VND', minorDigits: 0, markers: {'VND', '₫', 'đ'}),
   Currency(code: 'PHP', minorDigits: 2, markers: {'PHP', '₱'}),
   Currency(code: 'KRW', minorDigits: 0, markers: {'KRW', '₩', '원'}),

@@ -41,7 +41,12 @@ final class NotificationParser {
   static final RegExp _balanceLabelBefore = RegExp(
     r'(?:\bbal(?:ance)?\b'
     r'|\b(?:avl|avbl|avlbl|aval|avail|available|remaining|closing|opening)\.?\s*(?:amt|amount|lmt|limit)\b'
-    r'|\b(?:credit\s+)?(?:lmt|limit)\b)'
+    r'|\b(?:credit\s+)?(?:lmt|limit)\b'
+    // The same word in the languages above, plus a bare "available":
+    // one bank writes "Available R4,120.33" with no noun after it, and
+    // the list demanded one.
+    r'|\b(?:saldo|solde|kontostand|bakiye|available|disponible|'
+    r'dispon[i\u00edvel]{5}|guthaben)\b)'
     r'[^0-9]{0,15}$',
     caseSensitive: false,
   );
@@ -50,7 +55,7 @@ final class NotificationParser {
   /// alerts routinely end "... Fee: Rs.15.00", which used to make the alert
   /// ambiguous and drop a real payment on the floor.
   static final RegExp _chargeLabelBefore = RegExp(
-    r'\b(?:fee|fees|charges?|service\s+charge|tax|vat|fed|wht|excise|'
+    r'\b(?:fee|fees|charges?|cost|service\s+charge|tax|vat|fed|wht|excise|'
     r'stamp\s+duty)\b[^0-9]{0,12}$',
     caseSensitive: false,
   );
@@ -125,7 +130,25 @@ final class NotificationParser {
     // plainly as "from your account". Without the short form, one
     // bank's entire internet-banking receipt read as having no
     // direction at all.
-    r'(?:from|frm)\s+(?:your\s+)?(?:a\/?c|acct|account)\b)',
+    r'(?:from|frm)\s+(?:your\s+)?(?:a\/?c|acct|account)\b|'
+    // Spanish and Portuguese. No closing word boundary anywhere in this
+    // pattern, which is what lets a stem match an inflected form:
+    // "compras", "harcamasi". That is the rule in most of these
+    // languages and the reason none of them are listed as whole words.
+    r'compra|cargo|retiro|adeudo|saque|enviad[oa]|enviaste|pagaste|'
+    r'd[e\u00e9]bito|'
+    // French.
+    r'achat|pr[e\u00e9]l[e\u00e8]vement|retrait|'
+    // German.
+    r'kartenzahlung|lastschrift|abbuchung|belastung|auszahlung|'
+    // Indonesian and Malay.
+    r'pembayaran|pembelian|penarikan|transfer\s+keluar|'
+    // Turkish, where the case ending carries the direction: -dan and
+    // -den mean "from". Both spellings of the dotless i, because a
+    // sender may or may not have sent one.
+    r'kart[i\u0131]n[i\u0131]zdan|hesab[i\u0131]n[i\u0131]zdan|harcama|'
+    // Arabic: purchase, deduction, withdrawal.
+    r'\u0634\u0631\u0627\u0621|\u062e\u0635\u0645|\u0633\u062d\u0628)',
     caseSensitive: false,
   );
   // "Credit Card" names the instrument, not the direction. Counting it as
@@ -141,6 +164,21 @@ final class NotificationParser {
     // amount of adding past participles would have covered: an alert
     // reads "a deposit of", never "was deposited".
     r'(?:paid|sent)\s+you\b|paid\s+into\b|deposit\s+of\b|'
+    // Spanish and Portuguese. Not a bare "recib" stem: "recibo" is a
+    // bill, and it turned every Spanish direct debit into a message
+    // that said money left and arrived at once.
+    r'abono|recibid[oa]|recibiste|recebeu|recebid[oa]|ingreso|'
+    r'dep[o\u00f3]sito|'
+    // French. "Recu" alone is a receipt, so it needs its preposition.
+    r'virement\s+re[c\u00e7]u|re[c\u00e7]u\s+de|'
+    // German.
+    r'gutschrift|eingang|eingegangen|einzahlung|'
+    // Indonesian and Malay.
+    r'transfer\s+masuk|dana\s+masuk|diterima|'
+    // Turkish: -a and -e mean "to", the other half of the pair above.
+    r'hesab[i\u0131]n[i\u0131]za|kart[i\u0131]n[i\u0131]za|'
+    // Arabic: deposit, credit.
+    r'\u0625\u064a\u062f\u0627\u0639|\u0625\u0636\u0627\u0641\u0629|'
     r'transfer(?:red)?\s+from(?!\s+(?:your\s+)?(?:a\/?c|acct|account)\b)|'
     // A wallet reports money arriving from a linked bank in its own
     // words: "Rs. 10,000 loaded through Northbank-9001 linked account".
