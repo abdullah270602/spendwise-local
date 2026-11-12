@@ -202,21 +202,59 @@ final class NotificationParser {
   // "at SAMPLE SUPERMARKET. Avbl Bal Rs.9,000" yields the shop and not the
   // balance sentence trailing it.
   static const _counterpartyStop =
-      r'(?=\s*[.,;]|\s*[\r\n]|\s+(?:of|on|via|as|for|using|by|dated|IBAN|A\/?c|Ref|'
+      r'(?=\s*[.,;]|\s*[\r\n]|\s*[*+(]|[ ]{3,}|\d{6,}'
+      r'|\s+(?:of|on|in|via|as|for|using|by|dated|IBAN|A\/?c|Ref|'
       r'Reference|TID|Trx|Rs\.?|PKR|₨)|$)';
   static final RegExp _debitCounterpartyPattern = RegExp(
-    r'\b(?:sent|paid|transfer(?:red)?)\s+to\s+([A-Za-z][A-Za-z.\s]{1,40}?)' +
-        _counterpartyStop,
+    // The amount may sit between the verb and its preposition: a wallet
+    // writes "You sent Rs. 120 to A PAYEE", and asking for the two
+    // words adjacent found nobody at all.
+    r'\b(?:sent|paid|transfer(?:red)?)\s+'
+    r'(?:(?:Rs\.?|PKR|USD|\u20a8)?\s*[\d,]+(?:\.\d{1,2})?\s+)?to\s+'
+    r'([A-Za-z][A-Za-z0-9.&\x27\/\s-]{1,60}?)'
+    '$_counterpartyStop',
     caseSensitive: false,
   );
   static final RegExp _creditCounterpartyPattern = RegExp(
-    r'\b(?:received|transfer(?:red)?)\s+from\s+([A-Za-z][A-Za-z.\s]{1,40}?)' +
-        _counterpartyStop,
+    r'\b(?:received|transfer(?:red)?)\s+from\s+'
+    r'([A-Za-z][A-Za-z0-9.&\x27\/\s-]{1,60}?)'
+    '$_counterpartyStop',
     caseSensitive: false,
   );
+
+  /// What a bank calls a payment that went to nobody in particular.
+  ///
+  /// "PKR 1,100.00 debited as ZONG PREPAID 03001234567 from your A/C" names
+  /// no payee and no shop, because there is neither: it is a top-up. The word
+  /// after "as" is still the only description of what the money bought, and
+  /// without it twenty of this ledger's entries were called after the bank
+  /// that sent the alert.
+  ///
+  /// Note the direction of the trade against [_instrumentTail], which strips
+  /// everything after "as" from a name. That is right when "as" trails a
+  /// payee already found -- "M.ABID PK68xxx as RAAST payment" -- and this is
+  /// the other case, where "as" is the only introduction there is. The two
+  /// never collide because this is consulted only when the readers that find
+  /// a payee have all come back empty.
+  static final RegExp _narratedPattern = RegExp(
+    r'\b(?:debited|credited|charged|deducted|received)\s+as\s+'
+    r'([A-Za-z][A-Za-z0-9.&\x27\/\s-]{1,60}?)'
+    '$_counterpartyStop',
+    caseSensitive: false,
+  );
+
+  /// "A SENDER sent you PKR 5,000" -- the name leads, with no preposition
+  /// anywhere to hang a reader on. Anchored to the start of the sentence so
+  /// it cannot pick a name out of the middle of one.
+  static final RegExp _senderLeadsPattern = RegExp(
+    r'(?:^|[\r\n])[^\S\r\n]*(?:[A-Za-z ]{0,18}?\s)??'
+    r'([A-Z][A-Za-z.\x27-]*(?:\s+[A-Z][A-Za-z.\x27-]*){0,3})'
+    r'\s+(?:sent|paid)\s+you\b',
+  );
+
   static final RegExp _merchantPattern = RegExp(
-    r'\bat(?:\s*:\s*|\s+)([A-Za-z][A-Za-z0-9.\s&\x27-]{1,40}?)' +
-        _counterpartyStop,
+    r'\bat(?:\s*:\s*|\s+)([A-Za-z][A-Za-z0-9.&\x27\/\s-]{1,60}?)'
+    '$_counterpartyStop',
     caseSensitive: false,
   );
   // Marketing copy reads exactly like a transaction alert -- one amount, one
@@ -665,6 +703,44 @@ final class NotificationParser {
   static String? readableName(String? counterparty) =>
       _displayName(_withoutNarration(counterparty));
 
+  /// Where a payee's name stops and the bank's filing begins.
+  ///
+  /// The stop list on the readers cannot do this job, because the rules that
+  /// find most payees do not use it: a shaped rule captures whatever runs
+  /// between two anchors, and "sent to ABDULLAH* MEEZAN BANK LIMITED from
+  /// your A/C" hands over all five words. So the cut happens here instead,
+  /// on the one path every reader shares.
+  ///
+  /// Each separator is punctuation the bank uses as a column, never
+  /// something inside a name, which is why they hold across banks that share
+  /// no wording:
+  ///
+  /// - `*` — Raast prints "PAYEE* THEIR BANK", cards print
+  ///   "PROCESSOR*DESCRIPTOR". Taking the left is right for the first and
+  ///   defensible for the second: "Openai *Chatgpt Subscr" is Openai.
+  /// - `(` — a bank tag opening: "A PLUS PHARMACY (MBL AC".
+  /// - three spaces — a fixed-width column: "CAKES AND BAKES        LHR CITY".
+  /// - six digits — a phone number or a descriptor's numeric tail.
+  ///
+  /// Then a trailing preposition, because cutting mid-clause leaves one
+  /// behind: "JOHN SAMPLEFORD in *******9237" cuts to "JOHN SAMPLEFORD in".
+  static final RegExp _nameEnd = RegExp(r'[*(]|[ ]{3,}|\d{6,}');
+  static final RegExp _danglingWord = RegExp(
+    r'[\s,-]+(?:in|at|on|of|to|from|via|by|for|and|the|a)$',
+    caseSensitive: false,
+  );
+
+  static String _trimToName(String value) {
+    final cut = _nameEnd.firstMatch(value);
+    var name = (cut == null ? value : value.substring(0, cut.start)).trim();
+    while (true) {
+      final shorter = name.replaceFirst(_danglingWord, '').trim();
+      if (shorter == name) break;
+      name = shorter;
+    }
+    return name;
+  }
+
   static String? _displayName(String? counterparty) {
     var name = counterparty?.trim();
     if (name == null || name.isEmpty) return null;
@@ -694,13 +770,15 @@ final class NotificationParser {
       // machinery in the place a person's name goes. The account number is
       // still on the entry -- stored, and on its evidence -- for anyone
       // checking against a statement.
-      if (label.isNotEmpty) return label;
+      final trimmed = _trimToName(label);
+      if (trimmed.isNotEmpty) return trimmed;
       // Nothing but an IBAN: RAAST alerts often name the beneficiary this
       // way and no other. The bank and last four is the readable form of it.
       if (bank == null || tail == null) return null;
       return '$bank ••$tail';
     }
-    return name.isEmpty ? null : name;
+    final trimmed = _trimToName(name);
+    return trimmed.isEmpty ? null : trimmed;
   }
 
   /// Amounts that could be the transaction itself, with balance figures set
@@ -790,6 +868,16 @@ final class NotificationParser {
     // from the card and went to them; a transfer names the payee on a "To"
     // line. Asking for "To" first settles it without having to know which
     // kind of alert this is.
+    if (direction == EntryDirection.credit) {
+      final leading = _withoutNarration(
+        _senderLeadsPattern.firstMatch(text)?.group(1),
+      );
+      if (leading != null) return leading;
+    }
+    final narrated = _withoutNarration(
+      _narratedPattern.firstMatch(text)?.group(1),
+    );
+    if (narrated != null) return narrated;
     return direction == EntryDirection.debit
         ? (_fieldParty(text, _fieldTo) ?? _fieldParty(text, _fieldFrom))
         : _fieldParty(text, _fieldFrom);

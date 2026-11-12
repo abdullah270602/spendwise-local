@@ -926,10 +926,14 @@ final class SpendWiseController extends ChangeNotifier
       TransactionKind.income => domain.TransactionKind.income,
       TransactionKind.transfer => domain.TransactionKind.transfer,
     };
+    final payee = draft.payee?.trim();
+    final renamed =
+        payee != null && payee.isNotEmpty && payee != current.description;
     _ledger.updateTransaction(
       id: id,
       kind: kind,
-      description: current.description ?? current.kind.name,
+      payeeAuthored: renamed,
+      description: renamed ? payee : (current.description ?? current.kind.name),
       occurredAt: current.occurredAt,
       amountMinor: current.amount.minorUnits,
       currency: current.amount.currency,
@@ -1149,6 +1153,12 @@ final class SpendWiseController extends ChangeNotifier
 
   @override
   CategoryLesson? takeCategoryLesson() => _ledger.takeCategoryLesson();
+
+  @override
+  void forgetCategoryRule(String merchant) {
+    _ledger.forgetCategoryRule(merchant);
+    _reload();
+  }
 
   /// Not static: naming an app needs the live Android labels, and an alert
   /// that skips that step reaches Review as "com.google.android.apps.messaging",

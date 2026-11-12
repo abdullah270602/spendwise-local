@@ -116,9 +116,10 @@ as bars, as a dial, or as a fader per category — the same figures, three ways.
 "This month" means the 1st to today, compared against the same number of days
 in the month before, so the 3rd never looks like a collapse in spending.
 
-**Learns where things go.** File the same shop or person under the same
-category three times and SpendWise starts doing it for you. Disagree once and
-it stops.
+**Learns where things go.** File a shop or person under a category once and
+SpendWise files the next one from them the same way. It tells you it has, with
+"Just this once" if you meant only that payment, and disagreeing later stops it
+immediately.
 
 **Gives it all back.** A PDF report that opens with whichever drawing you
 already read on Insights, or the whole ledger as CSV or JSON. Nothing here

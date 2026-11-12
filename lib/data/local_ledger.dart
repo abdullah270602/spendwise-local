@@ -1031,7 +1031,10 @@ final class LocalLedger {
   /// still carries an account number or a description of the rail -- a name
   /// somebody typed themselves is not of that shape and is left alone.
   void _repairMachineryInPayeeNames() {
-    const key = 'clean_payee_names_v1';
+    // v2 re-runs it. The trim learned four more separators -- a star, a
+    // bracket, a fixed-width column and a long run of digits -- and the rows
+    // this pass had already cleaned under v1 still carried all four.
+    const key = 'clean_payee_names_v2';
     if (_db.select('SELECT 1 FROM app_settings WHERE key = ?', [
       key,
     ]).isNotEmpty) {
@@ -1051,15 +1054,66 @@ final class LocalLedger {
       ]);
       repaired++;
     }
+    repaired += _repairNamesTakenFromTheAlertTitle();
     _db.execute('INSERT OR REPLACE INTO app_settings(key,value) VALUES (?,?)', [
       key,
       '$repaired',
     ]);
   }
 
+  /// Entries named after the bank that sent the alert.
+  ///
+  /// When no payee could be read, the entry falls back to the notification's
+  /// title -- which for a bank SMS is the bank. In one real ledger that was
+  /// nineteen separate payments all called "Sample Bank", because the shapes
+  /// they were written in ("debited as X", a payee with a bracket after it)
+  /// had no reader. They do now, and the fix is invisible on these rows
+  /// because reconcile is right never to rewrite an entry the owner has
+  /// confirmed.
+  ///
+  /// So the alert is read again, and **only the name is taken from it**. Not
+  /// the amount, not the direction, not the category, not the account -- all
+  /// of those are either already right or already the owner's. The row is
+  /// touched at all only when the stored name is still exactly the title the
+  /// fallback used, which is what says nobody has since named it themselves.
+  int _repairNamesTakenFromTheAlertTitle() {
+    var repaired = 0;
+    for (final row in _db.select('''
+      SELECT t.id AS id, t.description AS description,
+             t.account_id AS account_id, r.body AS body, r.title AS title
+      FROM transactions t
+      JOIN transaction_evidence link ON link.transaction_id = t.id
+      JOIN raw_observations r ON r.id = link.observation_id
+      WHERE t.description IS NOT NULL AND r.title IS NOT NULL
+        AND TRIM(t.description) = TRIM(r.title)
+      ''')) {
+      final body = row['body'] as String? ?? '';
+      final accountId = row['account_id'] as String?;
+      if (body.isEmpty || accountId == null) continue;
+      final candidate = _parser.parse(
+        RawObservation(
+          id: 'repair',
+          kind: ObservationKind.notification,
+          observedAt: DateTime.now().toUtc(),
+          body: body,
+          accountId: accountId,
+        ),
+      );
+      final name = NotificationParser.readableName(candidate?.counterparty);
+      if (name == null || name.isEmpty) continue;
+      if (name == (row['description'] as String).trim()) continue;
+      _db.execute('UPDATE transactions SET description = ? WHERE id = ?', [
+        name,
+        row['id'],
+      ]);
+      repaired++;
+    }
+    return repaired;
+  }
+
   @visibleForTesting
   void resetPayeeNameRepairForTests() => _db.execute(
-    "DELETE FROM app_settings WHERE key = 'clean_payee_names_v1'",
+    "DELETE FROM app_settings WHERE key = 'clean_payee_names_v2'",
   );
 
   void _dropStoredBackgroundNotices() {
@@ -3868,7 +3922,27 @@ final class LocalLedger {
 
   /// How many times the same counterparty has to be filed under the same
   /// category before SpendWise starts doing it unasked.
-  static const categoryRuleThreshold = 3;
+  /// How many times a payee must be filed the same way before the app
+  /// files it that way on its own.
+  ///
+  /// It was three, and the reasoning was sound: one filing is a decision
+  /// about one payment, and a habit is what justifies acting unasked. What
+  /// that missed is that the owner is not guessing. Somebody who files a
+  /// pharmacy under Health has told you what the pharmacy is, and making
+  /// them say it twice more buys nothing except two more chances to notice
+  /// that the counter is not moving.
+  ///
+  /// And it was not moving, for a reason nothing about the counter made
+  /// visible: the key was the raw counterparty, so the same pharmacy
+  /// arriving as "A PLUS PHARMACY (MBL AC" from one bank and "A PLUS
+  /// PHARMACY* MEEZAN BANK LIMITED" from another counted as two different
+  /// payees, and neither ever reached three. Keying on the readable name
+  /// fixes that; one is what makes it unnecessary to be fixed.
+  ///
+  /// The decision is still the owner's. It is just taken afterwards, with
+  /// "Just this once" on the confirmation, which is one tap for the rare
+  /// case rather than three for the common one.
+  static const categoryRuleThreshold = 1;
 
   CategoryLesson? _lastLesson;
 
@@ -3991,6 +4065,14 @@ final class LocalLedger {
     String? fromAccountId,
     String? toAccountId,
     String? categoryId,
+
+    /// Whether [description] is a name the owner typed rather than one the
+    /// parser read. It then outranks the evidence as the key a category rule
+    /// is remembered against: somebody who renames "CAKES BAKES L" to "Cakes
+    /// and Bakes" has said which payee this is, and filing the next alert
+    /// from the same shop under the same category is the whole point of
+    /// having let them.
+    bool payeeAuthored = false,
   }) {
     if (amountMinor <= 0) throw ArgumentError.value(amountMinor, 'amountMinor');
     if (kind == TransactionKind.transfer &&
@@ -4005,6 +4087,7 @@ final class LocalLedger {
             transactionId: id,
             categoryId: categoryId,
             fallbackDescription: description,
+            preferDescription: payeeAuthored,
           );
     _db.execute(
       '''
@@ -4037,14 +4120,16 @@ final class LocalLedger {
     required String transactionId,
     required String categoryId,
     required String fallbackDescription,
+    bool preferDescription = false,
   }) {
     final transaction = _db.select(
       'SELECT origin FROM transactions WHERE id = ? LIMIT 1',
       [transactionId],
     );
     String? merchant;
-    if (transaction.isNotEmpty &&
-        transaction.first['origin'] == TransactionOrigin.manual.name) {
+    if (preferDescription ||
+        (transaction.isNotEmpty &&
+            transaction.first['origin'] == TransactionOrigin.manual.name)) {
       merchant = fallbackDescription;
     } else {
       final candidates = _db.select(
@@ -4060,6 +4145,11 @@ final class LocalLedger {
           ? null
           : candidates.first['counterparty'] as String?;
     }
+    // The same shop reaches the ledger spelled differently by every bank
+    // that reports it. The readable name is the one with the bank tags, the
+    // masked digits and the fixed-width padding already taken off, so it is
+    // the only spelling two alerts from two banks can agree on.
+    merchant = NotificationParser.readableName(merchant) ?? merchant;
     final normalized = CategoryClassifier.normalize(merchant ?? '');
     if (normalized.length < 2 || normalized.length > 80) {
       // Nothing to key a rule on. Said out loud rather than dropped: a
@@ -4139,6 +4229,26 @@ final class LocalLedger {
     // write to rebuild everything.
     _recategorizeAutomaticTransactions();
     return id;
+  }
+
+  /// Takes back a standing rule, leaving the filing that created it alone.
+  ///
+  /// The pair to filing on the first correction: the app acts, and says what
+  /// it did with a way to undo it. Undoing means "this payment, not this
+  /// payee", so the transaction keeps the category and only the rule goes.
+  void forgetCategoryRule(String merchant) {
+    final normalized = CategoryClassifier.normalize(
+      NotificationParser.readableName(merchant) ?? merchant,
+    );
+    if (normalized.isEmpty) return;
+    _db.execute('DELETE FROM category_rules WHERE normalized_match = ?', [
+      normalized,
+    ]);
+    _db.execute(
+      'DELETE FROM category_confirmations WHERE normalized_match = ?',
+      [normalized],
+    );
+    _categoryRulesChanged();
   }
 
   /// Dismisses unreadable captures. Scoped to one app when [packageName] is

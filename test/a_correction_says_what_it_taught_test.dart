@@ -57,7 +57,16 @@ void main() {
     return lesson!;
   }
 
-  test('it counts the corrections and says when the rule stands', () {
+  test('one correction is enough, and it says so', () {
+    // It used to take three, and the reasoning was that one filing is a
+    // decision about one payment while a habit is what justifies acting
+    // unasked. What that missed is that the owner is not guessing: somebody
+    // filing a pharmacy under Health has told you what the pharmacy is.
+    //
+    // It also hid a bug. The rule was keyed on the raw counterparty, so the
+    // same shop arriving from two banks under two spellings counted as two
+    // payees and neither ever reached three -- which is what "it resets
+    // every month" actually was.
     final ledger = walletLedger();
     addTearDown(ledger.close);
 
@@ -65,19 +74,29 @@ void main() {
     expect(first.merchant, 'Corner Grocer');
     expect(first.seen, 1);
     expect(first.needed, LocalLedger.categoryRuleThreshold);
-    expect(first.learned, isFalse);
+    expect(first.learned, isTrue);
     expect(
       categoryLessonSentence(first),
-      'Corner Grocer, 1 of 3. 2 more and it files itself.',
-    );
-
-    fileOne(ledger, 'b', 102, 2);
-    final third = fileOne(ledger, 'c', 103, 3);
-    expect(third.learned, isTrue);
-    expect(
-      categoryLessonSentence(third),
       'Corner Grocer now files itself under Groceries.',
     );
+  });
+
+  test('and the rule can be taken back without unfiling the payment', () {
+    // The other half of acting on the first correction: the app does the
+    // thing and offers the undo, rather than asking first and charging a tap
+    // on every correction to save one on a few.
+    final ledger = walletLedger();
+    addTearDown(ledger.close);
+
+    final lesson = fileOne(ledger, 'a', 101, 1);
+    expect(lesson.learned, isTrue);
+
+    ledger.forgetCategoryRule('Corner Grocer');
+
+    // Filing the same payee again starts from nothing, which is what "the
+    // rule is gone" means.
+    final again = fileOne(ledger, 'b', 102, 2);
+    expect(again.seen, 1, reason: 'the count went with the rule');
   });
 
   test('a lesson is reported once, not to every screen that asks', () {

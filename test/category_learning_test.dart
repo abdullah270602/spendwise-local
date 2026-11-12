@@ -135,7 +135,12 @@ void main() {
     expect(categoryOf(ledger, 109900), 'Food & dining');
   });
 
-  test('a threshold everyone can see, rather than a magic number', () {
-    expect(LocalLedger.categoryRuleThreshold, inInclusiveRange(3, 5));
+  test('one correction is the threshold, and it is not a magic number', () {
+    // Pinned rather than ranged. The value is now load-bearing in a way a
+    // range cannot express: at one, the app acts on what the owner just told
+    // it and offers "Just this once" afterwards. Anything above one puts the
+    // app back to silently ignoring corrections until some count is reached,
+    // which is the behaviour this replaced.
+    expect(LocalLedger.categoryRuleThreshold, 1);
   });
 }

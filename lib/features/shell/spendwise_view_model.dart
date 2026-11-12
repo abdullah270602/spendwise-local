@@ -462,11 +462,20 @@ class TransactionCorrectionDraft {
     required this.category,
     this.accountId,
     this.toAccountId,
+    this.payee,
   });
   final TransactionKind kind;
   final String category;
   final String? accountId;
   final String? toAccountId;
+
+  /// Who this was with, as the owner would write it.
+  ///
+  /// Null leaves the name the parser read alone. A value replaces it, and
+  /// also becomes what the category rule is keyed on -- a name the owner
+  /// typed is better evidence of who a payee is than one a bank abbreviated
+  /// to fifteen characters.
+  final String? payee;
 }
 
 @immutable
@@ -583,6 +592,10 @@ abstract class SpendWiseViewModel implements Listenable {
 /// about is how a small feature turns into a thirty-file diff.
 abstract class CategoryLessonSource {
   CategoryLesson? takeCategoryLesson();
+
+  /// Undoes the standing rule the last correction wrote, leaving that
+  /// correction itself in place.
+  void forgetCategoryRule(String merchant);
 }
 
 abstract class SpendWiseAdvancedViewModel implements SpendWiseViewModel {
@@ -779,6 +792,12 @@ extension SpendWiseAdvancedAccess on SpendWiseViewModel {
     final model = _advanced;
     if (model is! CategoryLessonSource) return null;
     return (model as CategoryLessonSource).takeCategoryLesson();
+  }
+
+  void uiForgetCategoryRule(String merchant) {
+    final model = _advanced;
+    if (model is! CategoryLessonSource) return;
+    (model as CategoryLessonSource).forgetCategoryRule(merchant);
   }
 
   Future<List<String>> uiDeclaredPermissions() =>

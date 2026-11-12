@@ -368,6 +368,11 @@ class TransactionDetailsScreen extends StatelessWidget {
   Future<void> _showCorrection(BuildContext context) async {
     var kind = transaction.kind;
     var category = transaction.category;
+    // Prefilled with whatever the entry is called now, which is usually the
+    // parser's reading of the alert. Banks abbreviate to fifteen characters
+    // and pad to a column width, so "CAKES BAKES L" is a real name a real
+    // person would want to fix -- and until now there was nowhere to fix it.
+    final payeeField = TextEditingController(text: transaction.title);
     final accounts = viewModel.accounts;
     final accountIds = accounts.map((item) => item.id).toSet();
     String? accountId = accountIds.contains(transaction.accountId)
@@ -405,10 +410,28 @@ class TransactionDetailsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Change the type, category, or account. Original source evidence stays unchanged.',
+                  'Change who it was with, the type, the category, or the account. '
+                  'The original alert stays exactly as it arrived.',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 18),
+                TextField(
+                  controller: payeeField,
+                  enabled: !saving,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.done,
+                  decoration: InputDecoration(
+                    labelText: kind == TransactionKind.income
+                        ? 'Received from'
+                        : 'Paid to',
+                    helperText:
+                        'What this entry is called, and what the '
+                        'category is remembered against.',
+                    helperMaxLines: 2,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 14),
                 SegmentedButton<TransactionKind>(
                   segments: const [
                     ButtonSegment(
@@ -575,6 +598,7 @@ class TransactionDetailsScreen extends StatelessWidget {
                                   category: category,
                                   accountId: accountId,
                                   toAccountId: toAccountId,
+                                  payee: payeeField.text,
                                 ),
                               );
                               if (sheetContext.mounted) {
@@ -613,26 +637,29 @@ class TransactionDetailsScreen extends StatelessWidget {
         ),
       ),
     );
+    payeeField.dispose();
     if (saved != true || !context.mounted) return;
     // Said on the way out, from the ledger's messenger rather than this
     // screen's, because this screen is about to stop existing.
     final lesson = viewModel.uiTakeCategoryLesson();
     Navigator.pop(context);
     if (lesson != null && context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(categoryLessonSentence(lesson))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(categoryLessonBar(lesson, viewModel));
     }
   }
 }
 
 /// What to say after a correction, in one line.
 ///
-/// Three filings of the same payee under the same category write a standing
-/// rule and everything after that files itself. The app has always done it
-/// and has never said so, so somebody correcting the same shop every week
-/// had no way to tell whether it was landing -- and when a parser bug meant
-/// it was not, the silence hid that for months.
+/// Filing a payee under a category now writes a standing rule straight away,
+/// and this is where the app says so. It used to take three filings and say
+/// nothing until the third, which read as the app ignoring the first two.
+///
+/// The sentence is paired with a "Just this once" action, so the owner is
+/// still the one deciding -- afterwards, in one tap, for the rare payment
+/// that does not belong with its payee. Asking first would have cost a tap
+/// on every correction to save one on a few.
 String categoryLessonSentence(CategoryLesson lesson) {
   final merchant = lesson.merchant;
   if (merchant == null) {
@@ -644,6 +671,26 @@ String categoryLessonSentence(CategoryLesson lesson) {
   final left = lesson.needed - lesson.seen;
   return '$merchant, ${lesson.seen} of ${lesson.needed}. '
       '${left == 1 ? 'Once more' : '$left more'} and it files itself.';
+}
+
+/// The snack bar a correction leaves behind, with its undo when there is one
+/// to offer. Shared so the Review inbox and the entry screen say the same
+/// thing in the same words.
+SnackBar categoryLessonBar(
+  CategoryLesson lesson,
+  SpendWiseViewModel viewModel,
+) {
+  final merchant = lesson.merchant;
+  return SnackBar(
+    content: Text(categoryLessonSentence(lesson)),
+    duration: const Duration(seconds: 6),
+    action: merchant == null || !lesson.learned
+        ? null
+        : SnackBarAction(
+            label: 'Just this once',
+            onPressed: () => viewModel.uiForgetCategoryRule(merchant),
+          ),
+  );
 }
 
 extension<T> on Iterable<T> {
