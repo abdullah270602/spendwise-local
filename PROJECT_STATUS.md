@@ -1,10 +1,10 @@
 # SpendWise project handoff
 
-Last updated: 2026-09-17
+Last updated: 2026-11-12
 
 ## Current release
 
-- Version: `0.9.35+50`
+- Version: `0.9.40+55`
 - Android package: `com.spendwise.app` — keep this stable so upgrades retain data.
 - Public repository: <https://github.com/abdullah270602/spendwise-local>
 - Latest release: <https://github.com/abdullah270602/spendwise-local/releases/tag/v0.9.35> — the tag and the code are the same commit.
@@ -20,10 +20,35 @@ Last updated: 2026-09-17
   `SpendWise-armeabi-v7a.apk`, with no version in the filename, so that
   `README.md` can link at `releases/latest/download/<name>`. `AGENTS.md` has
   the rule and the reason; do not reintroduce a versioned asset name.
-- Installed on the connected Pixel 9 at `0.9.34+49`, with `adb install -r`;
-  `0.9.35` was published without a device install.
+- Installed on the connected Pixel 9 at `0.9.40+55`, with `adb install -r`,
+  and verified against two months of the owner’s real ledger by exporting
+  JSON with raw evidence before and after and diffing the payee names.
 
 ## Known reliability issues
+
+**A retired built-in parser definition outlives its release — fixed at
+`0.9.40`.** `parser_definitions` is re-seeded only when the shipped code
+carries a *newer version of the same id*. A built-in that was **replaced**
+rather than revised has an id the code no longer mentions, so the re-seed
+never reached it and it stayed in the table, enabled, forever. The Pixel was
+still reading every alert with `pakistan.generic.notification`, from a build
+months old — all 191 captures recorded that parser id — so every parser
+improvement since had looked, from the outside, like it simply had not
+worked. Definitions are tried in order and the first matching rule wins.
+Built-ins the shipped set does not name are now dropped on open; definitions
+the owner wrote are never touched. **If a parser fix seems to do nothing on a
+real device, check the recorded `parserId` on the evidence before touching
+the parser.**
+
+**Two widget tests fail on `main` and did so before this work** —
+`a_category_on_home_opens_what_is_in_it_test.dart` and the Ledger filter case
+in `the_money_screens_answer_back_test.dart`. Both fail by finding no
+`CategoryRow` in the tree even after scrolling to the end of the list. The
+view preference and the category data both round-trip correctly in isolation,
+so the fault is in what the shell renders for that fixture, not in the
+breakdown itself. Confirmed pre-existing by stashing: they fail at
+`14143cd` too. Not yet root-caused.
+
 
 **Capture silently stopping — root-caused.** Symptom: accounts update but
 nothing reaches the Ledger, with `outcome=SKIPPED (not configured)` and
