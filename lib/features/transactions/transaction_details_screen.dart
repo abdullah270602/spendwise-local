@@ -583,30 +583,6 @@ class TransactionDetailsScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: accountId,
-                  decoration: const InputDecoration(labelText: 'Account'),
-                  items: accounts
-                      .map(
-                        (value) => DropdownMenuItem(
-                          value: value.id,
-                          child: Text(value.name),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: saving
-                      ? null
-                      : (value) => setModalState(() {
-                          accountId = value;
-                          if (toAccountId == accountId) {
-                            toAccountId = accounts
-                                .where((item) => item.id != accountId)
-                                .firstOrNull
-                                ?.id;
-                          }
-                        }),
-                ),
                 // Under the category, because it is about the category.
                 // This used to be a question asked six seconds after the
                 // fact, on a different screen, with a timer running -- which
@@ -634,6 +610,30 @@ class TransactionDetailsScreen extends StatelessWidget {
                     ),
                   ),
                 ],
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: accountId,
+                  decoration: const InputDecoration(labelText: 'Account'),
+                  items: accounts
+                      .map(
+                        (value) => DropdownMenuItem(
+                          value: value.id,
+                          child: Text(value.name),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: saving
+                      ? null
+                      : (value) => setModalState(() {
+                          accountId = value;
+                          if (toAccountId == accountId) {
+                            toAccountId = accounts
+                                .where((item) => item.id != accountId)
+                                .firstOrNull
+                                ?.id;
+                          }
+                        }),
+                ),
                 if (kind == TransactionKind.transfer) ...[
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(

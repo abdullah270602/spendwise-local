@@ -101,4 +101,35 @@ void main() {
     expect(ledger.filesItself('A PLUS PHARMACY* MEEZAN BANK LIMITED'), isTrue);
     expect(ledger.filesItself('A PLUS PHARMACY'), isTrue);
   });
+
+  test('a rule taught under the old untrimmed spelling is carried over', () {
+    // Trimming payee names fixed the spelling and orphaned every rule keyed
+    // on the old one: the key says "a plus pharmacy mbl ac" and nothing
+    // arriving will ever say that again. Months of corrections would have
+    // gone quiet without a word, which is the failure this area has already
+    // had twice.
+    final ledger = seeded();
+    addTearDown(ledger.close);
+
+    // The shop as it exists in the ledger today, after the trim. This is
+    // what the migration has to recognise the old key as a longer spelling
+    // of; without an entry naming the payee there is nothing to re-key onto,
+    // which is the right outcome -- a rule for a payee who has never been
+    // seen is not worth guessing about.
+    file(ledger, 'A PLUS PHARMACY', 'other', remember: false);
+
+    ledger.seedUserCategoryRuleForTests(
+      rawMatch: 'A PLUS PHARMACY (MBL AC',
+      categoryId: 'health',
+    );
+    expect(
+      ledger.filesItself('A PLUS PHARMACY'),
+      isFalse,
+      reason: 'the orphaned state this migration exists to fix',
+    );
+    ledger.resetCategoryRuleRekeyForTests();
+    ledger.rerunMigrationsForTests();
+
+    expect(ledger.filesItself('A PLUS PHARMACY'), isTrue);
+  });
 }

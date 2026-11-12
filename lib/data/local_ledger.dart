@@ -889,6 +889,7 @@ final class LocalLedger {
     _dropStoredBackgroundNotices();
     _refreshStoredEvidence();
     _repairMachineryInPayeeNames();
+    _rekeyUserCategoryRules();
     _db.execute('PRAGMA user_version = 3');
   }
 
@@ -4273,6 +4274,116 @@ final class LocalLedger {
     // write to rebuild everything.
     _recategorizeAutomaticTransactions();
     return id;
+  }
+
+  @visibleForTesting
+  void resetCategoryRuleRekeyForTests() => _db.execute(
+    "DELETE FROM app_settings WHERE key = 'rekey_user_category_rules_v1'",
+  );
+
+  /// Writes a rule under an exact key, which production no longer does.
+  ///
+  /// Only the migration above cares: it exists to fix rules written before
+  /// payee names were trimmed, and there is no other way left to make one of
+  /// those.
+  @visibleForTesting
+  void seedUserCategoryRuleForTests({
+    required String rawMatch,
+    required String categoryId,
+  }) {
+    final normalized = CategoryClassifier.normalize(rawMatch);
+    _db.execute(
+      "INSERT OR REPLACE INTO category_rules("
+      "id,normalized_match,category_id,source,priority,created_at,updated_at"
+      ") VALUES (?,?,?,'user',1000,?,?)",
+      ['seeded:$normalized', normalized, categoryId, _now, _now],
+    );
+    _categoryRulesChanged();
+  }
+
+  /// Re-keys the rules the owner taught, onto the names they can match.
+  ///
+  /// A rule is looked up by the normalised payee, and the payee used to be
+  /// whatever the alert said: "A PLUS PHARMACY (MBL AC", "KASHIF ALI* ASKARI
+  /// COMMMERCIAL BANK LIMITED". Those keys were already fragile — the same
+  /// shop reported by two banks made two of them, which is why filing the
+  /// same pharmacy five times never taught the app anything.
+  ///
+  /// Trimming payee names fixed the spelling and, in doing so, orphaned
+  /// every rule keyed on the old one: the key says "a plus pharmacy mbl ac"
+  /// and nothing arriving will ever say that again. Months of corrections
+  /// would have gone quiet without a word, which is the same failure this
+  /// whole area has had twice before.
+  ///
+  /// Only rules the owner taught. A built-in phrase list is shipped already
+  /// normalised and is not a payee.
+  void _rekeyUserCategoryRules() {
+    const key = 'rekey_user_category_rules_v1';
+    if (_db.select('SELECT 1 FROM app_settings WHERE key = ?', [
+      key,
+    ]).isNotEmpty) {
+      return;
+    }
+    // The rule stores the *normalised* key, so the original spelling is
+    // already gone and the trim cannot be re-derived from it. What can be
+    // derived is the other way round: a payee that exists in the ledger
+    // today, whose key the old one begins with, is what the old key was a
+    // longer spelling of. "a plus pharmacy mbl ac" starts with "a plus
+    // pharmacy", and that is the shop.
+    final names = <String>{};
+    for (final row in _db.select(
+      "SELECT DISTINCT description FROM transactions "
+      "WHERE description IS NOT NULL AND TRIM(description) != ''",
+    )) {
+      final readable = NotificationParser.readableName(
+        row['description'] as String,
+      );
+      if (readable == null) continue;
+      final key = CategoryClassifier.normalize(readable);
+      if (key.length >= 3) names.add(key);
+    }
+
+    var moved = 0;
+    for (final row in _db.select(
+      "SELECT id, normalized_match, category_id FROM category_rules "
+      "WHERE source = 'user'",
+    )) {
+      final stored = row['normalized_match'] as String;
+      // The longest candidate the old key begins with: the most specific
+      // name that still accounts for it.
+      String? wanted;
+      for (final candidate in names) {
+        if (candidate.length >= stored.length) continue;
+        if (!stored.startsWith('$candidate ')) continue;
+        if (wanted == null || candidate.length > wanted.length) {
+          wanted = candidate;
+        }
+      }
+      if (wanted == null) continue;
+      final taken = _db.select(
+        'SELECT 1 FROM category_rules WHERE normalized_match = ? LIMIT 1',
+        [wanted],
+      ).isNotEmpty;
+      if (taken) {
+        _db.execute('DELETE FROM category_rules WHERE id = ?', [row['id']]);
+        continue;
+      }
+      _db.execute(
+        'UPDATE category_rules SET normalized_match = ? WHERE id = ?',
+        [wanted, row['id']],
+      );
+      _db.execute(
+        'UPDATE category_confirmations SET normalized_match = ? '
+        'WHERE normalized_match = ?',
+        [wanted, stored],
+      );
+      moved++;
+    }
+    if (moved > 0) _categoryRulesChanged();
+    _db.execute('INSERT OR REPLACE INTO app_settings(key,value) VALUES (?,?)', [
+      key,
+      '$moved',
+    ]);
   }
 
   /// Whether this payee already files itself.
