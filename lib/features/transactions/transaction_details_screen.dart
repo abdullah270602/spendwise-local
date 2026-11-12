@@ -773,6 +773,12 @@ SnackBar categoryLessonBar(
   return SnackBar(
     content: Text(categoryLessonSentence(lesson)),
     duration: const Duration(seconds: 6),
+    // A SnackBar carrying an action defaults to `persist: true` -- it waits
+    // for the person rather than for the clock, which is right for "Undo a
+    // deletion" and wrong for this. Nothing is pending here: the rule is
+    // already written and the action only takes it back, so a bar that sits
+    // on the screen until it is dismissed reads as a job left unfinished.
+    persist: false,
     action: merchant == null || !lesson.learned
         ? null
         : SnackBarAction(
