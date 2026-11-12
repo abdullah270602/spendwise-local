@@ -1034,7 +1034,7 @@ final class LocalLedger {
     // v2 re-runs it. The trim learned four more separators -- a star, a
     // bracket, a fixed-width column and a long run of digits -- and the rows
     // this pass had already cleaned under v1 still carried all four.
-    const key = 'clean_payee_names_v3';
+    const key = 'clean_payee_names_v4';
     if (_db.select('SELECT 1 FROM app_settings WHERE key = ?', [
       key,
     ]).isNotEmpty) {
@@ -1085,7 +1085,8 @@ final class LocalLedger {
       JOIN transaction_evidence link ON link.transaction_id = t.id
       JOIN raw_observations r ON r.id = link.observation_id
       WHERE t.description IS NOT NULL AND r.title IS NOT NULL
-        AND TRIM(t.description) = TRIM(r.title)
+        AND (TRIM(t.description) = TRIM(r.title)
+             OR INSTR(r.body, TRIM(t.description)) > 0)
       ''')) {
       final body = row['body'] as String? ?? '';
       final accountId = row['account_id'] as String?;
@@ -1101,7 +1102,19 @@ final class LocalLedger {
       );
       final name = NotificationParser.readableName(candidate?.counterparty);
       if (name == null || name.isEmpty) continue;
-      if (name == (row['description'] as String).trim()) continue;
+      final stored = (row['description'] as String).trim();
+      if (name == stored) continue;
+      // Beyond the fallback case this also puts back a name an earlier,
+      // blunter trim cut short: "ASLAM CASH AND CARRY" reaches the alert
+      // already truncated by the bank to "ASLAM CASH AND", and a trim that
+      // stripped the conjunction left "ASLAM CASH" in the ledger. Only ever
+      // lengthens, and only when the shorter one is a prefix of what the
+      // alert says now -- anything else is a different name, and a different
+      // name is the owner's to choose.
+      if (stored != (row['title'] as String? ?? '').trim() &&
+          !name.startsWith(stored)) {
+        continue;
+      }
       _db.execute('UPDATE transactions SET description = ? WHERE id = ?', [
         name,
         row['id'],
@@ -1113,7 +1126,7 @@ final class LocalLedger {
 
   @visibleForTesting
   void resetPayeeNameRepairForTests() => _db.execute(
-    "DELETE FROM app_settings WHERE key = 'clean_payee_names_v3'",
+    "DELETE FROM app_settings WHERE key = 'clean_payee_names_v4'",
   );
 
   void _dropStoredBackgroundNotices() {

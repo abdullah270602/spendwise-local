@@ -203,7 +203,7 @@ final class NotificationParser {
   // balance sentence trailing it.
   static const _counterpartyStop =
       r'(?=\s*[.,;]|\s*[\r\n]|\s*[*+(]|[ ]{3,}|\d{6,}'
-      r'|\s+(?:of|on|in|via|as|for|using|by|dated|IBAN|A\/?c|Ref|'
+      r'|\s+(?:of|on|in|to|via|as|for|using|by|dated|IBAN|A\/?c|Ref|'
       r'Reference|TID|Trx|Rs\.?|PKR|₨)|$)';
   static final RegExp _debitCounterpartyPattern = RegExp(
     // The amount may sit between the verb and its preposition: a wallet
@@ -738,6 +738,22 @@ final class NotificationParser {
     caseSensitive: false,
   );
 
+  /// Some banks print the beneficiary twice: "Jingle Pay Limited Jingle Pay
+  /// Limited ALLIED-xxxBANK". Not a general de-duplicator -- it collapses
+  /// only an exact repeat of the whole remaining name, which is the shape
+  /// this is, and leaves "Bake Bake" alone because that is not one.
+  static String _collapseRepeat(String name) {
+    final half = name.length ~/ 2;
+    if (half < 4) return name;
+    for (var cut = half; cut < name.length - 1; cut++) {
+      if (name[cut] != ' ') continue;
+      final left = name.substring(0, cut);
+      if (name.substring(cut + 1) == left) return left;
+      break;
+    }
+    return name;
+  }
+
   static String _trimToName(String value) {
     final cut = _nameEnd.firstMatch(value);
     if (cut == null) return value.trim();
@@ -749,7 +765,7 @@ final class NotificationParser {
       if (shorter == name) break;
       name = shorter;
     }
-    return name;
+    return _collapseRepeat(name);
   }
 
   static String? _displayName(String? counterparty) {
