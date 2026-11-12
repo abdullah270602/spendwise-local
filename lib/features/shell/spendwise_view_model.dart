@@ -463,6 +463,8 @@ class TransactionCorrectionDraft {
     this.accountId,
     this.toAccountId,
     this.payee,
+    this.amountMinor,
+    this.currency,
   });
   final TransactionKind kind;
   final String category;
@@ -476,6 +478,22 @@ class TransactionCorrectionDraft {
   /// typed is better evidence of who a payee is than one a bank abbreviated
   /// to fifteen characters.
   final String? payee;
+
+  /// What it cost, in minor units, and in which currency.
+  ///
+  /// Both null leaves the figure the parser read alone.
+  ///
+  /// The currency is editable because of one case the parser cannot solve
+  /// and should not pretend to: a card in one currency charged in another.
+  /// "You spent USD 5.00 at A SHOP. Your available balance is PKR 1997.77"
+  /// states the charge in dollars and the balance in rupees, and never
+  /// states what the charge cost in rupees. SpendWise will not invent an
+  /// exchange rate, so the entry is filed in dollars and the rupee account
+  /// it belongs to never moves by the right amount. The owner has the figure
+  /// -- it is on their statement, or it is the difference between two quoted
+  /// balances -- and this is where they put it in.
+  final int? amountMinor;
+  final String? currency;
 }
 
 @immutable

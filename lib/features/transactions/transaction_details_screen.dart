@@ -8,6 +8,8 @@ import '../../widgets/shape_kit.dart';
 import '../debts/debt_matching.dart';
 import '../debts/debt_sheets.dart' as debt_sheets;
 import '../../widgets/spendwise_components.dart';
+import '../../core/currency.dart';
+import '../../core/money.dart';
 import '../shell/spendwise_view_model.dart';
 
 /// One entry, drawn as a receipt: what it was, what it came to, what it did
@@ -383,6 +385,27 @@ class TransactionDetailsScreen extends StatelessWidget {
             transaction.toAccountId != accountId
         ? transaction.toAccountId
         : accounts.where((item) => item.id != accountId).firstOrNull?.id;
+    // The currency this is filed in, which is not always the account's. A
+    // card in rupees charged in dollars is filed in dollars, because that is
+    // the only figure the alert states and SpendWise will not invent a rate.
+    var currency = transaction.amount.currency;
+    final accountCurrency =
+        accounts.where((item) => item.id == accountId).firstOrNull?.currency ??
+        currency;
+    String written(int minor, String code) {
+      final digits = minorDigitsFor(code);
+      if (digits == 0) return minor.abs().toString();
+      final unit = minor.abs() ~/ _pow10(digits);
+      final rest = (minor.abs() % _pow10(digits)).toString().padLeft(
+        digits,
+        '0',
+      );
+      return '$unit.$rest';
+    }
+
+    final amountField = TextEditingController(
+      text: written(transaction.amount.minorUnits, currency),
+    );
     var saving = false;
     final saved = await showModalBottomSheet<bool>(
       context: context,
@@ -410,7 +433,8 @@ class TransactionDetailsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Change who it was with, the type, the category, or the account. '
+                  'Change who it was with, what it cost, the type, the category, or '
+                  'the account. '
                   'The original alert stays exactly as it arrived.',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
@@ -431,6 +455,54 @@ class TransactionDetailsScreen extends StatelessWidget {
                     border: const OutlineInputBorder(),
                   ),
                 ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: amountField,
+                  enabled: !saving,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'Amount',
+                    prefixText: '$currency ',
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                // Offered only where it is genuinely in question. A card in
+                // one currency charged in another is the one case the parser
+                // cannot settle: the alert states the charge in dollars and
+                // the balance in rupees and never states the charge in
+                // rupees, so the rupee account never moves by the right
+                // figure. The owner has that figure -- it is the difference
+                // between two quoted balances, or it is on the statement.
+                if (accountCurrency != transaction.amount.currency) ...[
+                  const SizedBox(height: 10),
+                  SegmentedButton<String>(
+                    segments: [
+                      ButtonSegment(
+                        value: transaction.amount.currency,
+                        label: Text(transaction.amount.currency),
+                      ),
+                      ButtonSegment(
+                        value: accountCurrency,
+                        label: Text(accountCurrency),
+                      ),
+                    ],
+                    selected: {currency},
+                    onSelectionChanged: saving
+                        ? null
+                        : (value) =>
+                              setModalState(() => currency = value.first),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Charged in ${transaction.amount.currency}, '
+                    'account keeps $accountCurrency. Switch to '
+                    '$accountCurrency and type what it actually cost, and '
+                    'the balance will move by that.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
                 const SizedBox(height: 14),
                 SegmentedButton<TransactionKind>(
                   segments: const [
@@ -589,6 +661,20 @@ class TransactionDetailsScreen extends StatelessWidget {
                               );
                               return;
                             }
+                            final typed = Money.tryParseTyped(
+                              amountField.text,
+                              currency: currency,
+                            );
+                            if (typed == null ||
+                                typed.isZero ||
+                                typed.isNegative) {
+                              ScaffoldMessenger.of(sheetContext).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Enter a positive amount.'),
+                                ),
+                              );
+                              return;
+                            }
                             setModalState(() => saving = true);
                             try {
                               await viewModel.uiCorrectTransaction(
@@ -599,6 +685,8 @@ class TransactionDetailsScreen extends StatelessWidget {
                                   accountId: accountId,
                                   toAccountId: toAccountId,
                                   payee: payeeField.text,
+                                  amountMinor: typed.minorUnits,
+                                  currency: currency,
                                 ),
                               );
                               if (sheetContext.mounted) {
@@ -638,6 +726,7 @@ class TransactionDetailsScreen extends StatelessWidget {
       ),
     );
     payeeField.dispose();
+    amountField.dispose();
     if (saved != true || !context.mounted) return;
     // Said on the way out, from the ledger's messenger rather than this
     // screen's, because this screen is about to stop existing.
@@ -2082,4 +2171,14 @@ class _EvidenceBlock extends StatelessWidget {
         '${local.hour.toString().padLeft(2, '0')}:'
         '${local.minute.toString().padLeft(2, '0')}';
   }
+}
+
+/// Ten to the power of a small [exponent]. `pow` from `dart:math` returns a
+/// double, and a double is the wrong type to divide money by.
+int _pow10(int exponent) {
+  var value = 1;
+  for (var i = 0; i < exponent; i++) {
+    value *= 10;
+  }
+  return value;
 }
