@@ -725,14 +725,25 @@ final class NotificationParser {
   /// Then a trailing preposition, because cutting mid-clause leaves one
   /// behind: "JOHN SAMPLEFORD in *******9237" cuts to "JOHN SAMPLEFORD in".
   static final RegExp _nameEnd = RegExp(r'[*(]|[ ]{3,}|\d{6,}');
+
+  /// Deliberately only prepositions, and deliberately not "and".
+  ///
+  /// "ASLAM CASH AND CARRY" reaches the ledger truncated by the bank to
+  /// "ASLAM CASH AND", and stripping the conjunction turned a name that was
+  /// merely cut short into one that was wrong. A preposition left dangling by
+  /// the cut above is a different thing: it was introducing the clause the
+  /// cut removed.
   static final RegExp _danglingWord = RegExp(
-    r'[\s,-]+(?:in|at|on|of|to|from|via|by|for|and|the|a)$',
+    r'[\s,-]+(?:in|at|on|of|to|from|via|by|for)$',
     caseSensitive: false,
   );
 
   static String _trimToName(String value) {
     final cut = _nameEnd.firstMatch(value);
-    var name = (cut == null ? value : value.substring(0, cut.start)).trim();
+    if (cut == null) return value.trim();
+    var name = value.substring(0, cut.start).trim();
+    // Only after a cut, and only prepositions: nothing is dangling in a name
+    // that was never cut.
     while (true) {
       final shorter = name.replaceFirst(_danglingWord, '').trim();
       if (shorter == name) break;

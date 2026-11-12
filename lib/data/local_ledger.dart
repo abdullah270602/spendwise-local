@@ -1034,7 +1034,7 @@ final class LocalLedger {
     // v2 re-runs it. The trim learned four more separators -- a star, a
     // bracket, a fixed-width column and a long run of digits -- and the rows
     // this pass had already cleaned under v1 still carried all four.
-    const key = 'clean_payee_names_v2';
+    const key = 'clean_payee_names_v3';
     if (_db.select('SELECT 1 FROM app_settings WHERE key = ?', [
       key,
     ]).isNotEmpty) {
@@ -1113,7 +1113,7 @@ final class LocalLedger {
 
   @visibleForTesting
   void resetPayeeNameRepairForTests() => _db.execute(
-    "DELETE FROM app_settings WHERE key = 'clean_payee_names_v2'",
+    "DELETE FROM app_settings WHERE key = 'clean_payee_names_v3'",
   );
 
   void _dropStoredBackgroundNotices() {
@@ -1338,6 +1338,26 @@ final class LocalLedger {
   /// a row nobody has touched still picks up a fix.
   void _seedBuiltinParserDefinitions() {
     const codec = ParserDefinitionCodec();
+    // A built-in the shipped code no longer carries is not an old version of
+    // anything; it is a definition from a release that has been replaced, and
+    // the re-seed above can never reach it because it matches on id.
+    //
+    // One real ledger had `pakistan.generic.notification` sitting in this
+    // table, enabled, from a build months earlier. It sorts before every
+    // definition that replaced it and the parser takes the first rule that
+    // matches, so every alert on that phone was still being read by code that
+    // had not existed for months -- and every improvement since looked, from
+    // the outside, like it had simply not worked.
+    //
+    // Scoped to built-ins on purpose. A definition somebody wrote themselves
+    // is theirs, and is never cleaned up by a release that does not know
+    // about it.
+    final shipped = pakistanParserDefinitions.map((d) => d.id).toList();
+    _db.execute(
+      'DELETE FROM parser_definitions WHERE is_builtin = 1 '
+      'AND id NOT IN (${List.filled(shipped.length, '?').join(',')})',
+      shipped,
+    );
     for (final definition in pakistanParserDefinitions) {
       final existing = _db.select(
         'SELECT version, enabled FROM parser_definitions WHERE id = ?',
