@@ -403,6 +403,10 @@ class TransactionDetailsScreen extends StatelessWidget {
       return '$unit.$rest';
     }
 
+    // Read once, when the sheet opens: whether this payee already files
+    // itself. The box reports a fact rather than offering a one-way action,
+    // which is what lets it be read instead of remembered.
+    var remember = viewModel.uiFilesItself(transaction.title);
     final amountField = TextEditingController(
       text: written(transaction.amount.minorUnits, currency),
     );
@@ -603,6 +607,33 @@ class TransactionDetailsScreen extends StatelessWidget {
                           }
                         }),
                 ),
+                // Under the category, because it is about the category.
+                // This used to be a question asked six seconds after the
+                // fact, on a different screen, with a timer running -- which
+                // is the worst moment to ask anybody anything. Here the payee
+                // and the category are both on screen and nothing is
+                // counting down.
+                if (payeeField.text.trim().isNotEmpty &&
+                    kind != TransactionKind.transfer) ...[
+                  const SizedBox(height: 4),
+                  CheckboxListTile(
+                    value: remember,
+                    onChanged: saving
+                        ? null
+                        : (value) =>
+                              setModalState(() => remember = value ?? false),
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    dense: true,
+                    title: Text('Always file ${payeeField.text.trim()}'),
+                    subtitle: Text(
+                      remember
+                          ? 'Future payments are filed under $category on '
+                                'their own.'
+                          : 'This payment only. Future ones are left alone.',
+                    ),
+                  ),
+                ],
                 if (kind == TransactionKind.transfer) ...[
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
@@ -687,6 +718,7 @@ class TransactionDetailsScreen extends StatelessWidget {
                                   payee: payeeField.text,
                                   amountMinor: typed.minorUnits,
                                   currency: currency,
+                                  rememberPayeeCategory: remember,
                                 ),
                               );
                               if (sheetContext.mounted) {
@@ -733,8 +765,7 @@ class TransactionDetailsScreen extends StatelessWidget {
     final lesson = viewModel.uiTakeCategoryLesson();
     Navigator.pop(context);
     if (lesson != null && context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(categoryLessonBar(lesson, viewModel));
+      ScaffoldMessenger.of(context).showSnackBar(categoryLessonBar(lesson));
     }
   }
 }
@@ -762,29 +793,23 @@ String categoryLessonSentence(CategoryLesson lesson) {
       '${left == 1 ? 'Once more' : '$left more'} and it files itself.';
 }
 
-/// The snack bar a correction leaves behind, with its undo when there is one
-/// to offer. Shared so the Review inbox and the entry screen say the same
-/// thing in the same words.
-SnackBar categoryLessonBar(
-  CategoryLesson lesson,
-  SpendWiseViewModel viewModel,
-) {
-  final merchant = lesson.merchant;
+/// The receipt a correction leaves behind.
+///
+/// It carries no action. The decision it used to carry -- whether this payee
+/// should file itself from now on -- is a checkbox on the sheet, under the
+/// category it is about, where nothing is counting down.
+SnackBar categoryLessonBar(CategoryLesson lesson) {
   return SnackBar(
     content: Text(categoryLessonSentence(lesson)),
     duration: const Duration(seconds: 6),
-    // A SnackBar carrying an action defaults to `persist: true` -- it waits
-    // for the person rather than for the clock, which is right for "Undo a
-    // deletion" and wrong for this. Nothing is pending here: the rule is
-    // already written and the action only takes it back, so a bar that sits
-    // on the screen until it is dismissed reads as a job left unfinished.
+    // Flutter gives a bar with an action `persist: true` by default -- it
+    // waits for the person rather than the clock. That is right for "Undo a
+    // deletion", where a decision is genuinely outstanding. Nothing is
+    // outstanding here, and the decision itself now lives on the sheet, so
+    // this is only a receipt: it leaves on its own, and the close icon is
+    // there for anyone who has read it and wants the screen back sooner.
     persist: false,
-    action: merchant == null || !lesson.learned
-        ? null
-        : SnackBarAction(
-            label: 'Just this once',
-            onPressed: () => viewModel.uiForgetCategoryRule(merchant),
-          ),
+    showCloseIcon: true,
   );
 }
 

@@ -4099,6 +4099,14 @@ final class LocalLedger {
     String? toAccountId,
     String? categoryId,
 
+    /// Whether this filing should also teach the app where this payee goes.
+    ///
+    /// False is the owner saying "this payment, not this payee", and it is
+    /// not merely a refusal to learn: it also retires a rule already standing,
+    /// because the box it comes from reports whether this payee files itself
+    /// and unticking a true thing has to make it false.
+    bool rememberCategory = true,
+
     /// Whether [description] is a name the owner typed rather than one the
     /// parser read. It then outranks the evidence as the key a category rule
     /// is remembered against: somebody who renames "CAKES BAKES L" to "Cakes
@@ -4114,7 +4122,10 @@ final class LocalLedger {
             fromAccountId == toAccountId)) {
       throw ArgumentError('Transfers require two different accounts.');
     }
-    final learnedRuleId = categoryId == null
+    if (!rememberCategory) {
+      forgetCategoryRule(description);
+    }
+    final learnedRuleId = categoryId == null || !rememberCategory
         ? null
         : _rememberUserCategoryRule(
             transactionId: id,
@@ -4262,6 +4273,24 @@ final class LocalLedger {
     // write to rebuild everything.
     _recategorizeAutomaticTransactions();
     return id;
+  }
+
+  /// Whether this payee already files itself.
+  ///
+  /// Asked so the checkbox on the entry screen can show the *state* of the
+  /// rule rather than offer a one-way action. A box that reports what is
+  /// true can be read; a box that only ever means "do something" has to be
+  /// remembered.
+  bool filesItself(String merchant) {
+    final normalized = CategoryClassifier.normalize(
+      NotificationParser.readableName(merchant) ?? merchant,
+    );
+    if (normalized.isEmpty) return false;
+    return _db.select(
+      "SELECT 1 FROM category_rules WHERE normalized_match = ? "
+      "AND source = 'user' LIMIT 1",
+      [normalized],
+    ).isNotEmpty;
   }
 
   /// Takes back a standing rule, leaving the filing that created it alone.

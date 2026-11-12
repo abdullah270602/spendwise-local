@@ -933,6 +933,7 @@ final class SpendWiseController extends ChangeNotifier
       id: id,
       kind: kind,
       payeeAuthored: renamed,
+      rememberCategory: draft.rememberPayeeCategory,
       description: renamed ? payee : (current.description ?? current.kind.name),
       occurredAt: current.occurredAt,
       amountMinor: draft.amountMinor ?? current.amount.minorUnits,
@@ -1153,6 +1154,9 @@ final class SpendWiseController extends ChangeNotifier
 
   @override
   CategoryLesson? takeCategoryLesson() => _ledger.takeCategoryLesson();
+
+  @override
+  bool filesItself(String merchant) => _ledger.filesItself(merchant);
 
   @override
   void forgetCategoryRule(String merchant) {

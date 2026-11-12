@@ -117,9 +117,10 @@ as bars, as a dial, or as a fader per category — the same figures, three ways.
 in the month before, so the 3rd never looks like a collapse in spending.
 
 **Learns where things go.** File a shop or person under a category once and
-SpendWise files the next one from them the same way. It tells you it has, with
-"Just this once" if you meant only that payment, and disagreeing later stops it
-immediately.
+SpendWise files the next one from them the same way. There is a box under the
+category that says so, ticked by default; untick it and this payment stays
+where you put it while future ones are left alone. The box always shows whether
+that payee files itself, so it is also how you stop it later.
 
 **Gives it all back.** A PDF report that opens with whichever drawing you
 already read on Insights, or the whole ledger as CSV or JSON. Nothing here

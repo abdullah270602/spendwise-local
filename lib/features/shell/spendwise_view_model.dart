@@ -465,6 +465,7 @@ class TransactionCorrectionDraft {
     this.payee,
     this.amountMinor,
     this.currency,
+    this.rememberPayeeCategory = true,
   });
   final TransactionKind kind;
   final String category;
@@ -494,6 +495,14 @@ class TransactionCorrectionDraft {
   /// balances -- and this is where they put it in.
   final int? amountMinor;
   final String? currency;
+
+  /// Whether this filing should also teach the app where this payee goes.
+  ///
+  /// The decision moved here from a six-second window over a different
+  /// screen. It belongs with the category it is about, before the save
+  /// rather than after it, where there is no clock running and the payee and
+  /// the category are both on screen to read.
+  final bool rememberPayeeCategory;
 }
 
 @immutable
@@ -614,6 +623,9 @@ abstract class CategoryLessonSource {
   /// Undoes the standing rule the last correction wrote, leaving that
   /// correction itself in place.
   void forgetCategoryRule(String merchant);
+
+  /// Whether this payee already files itself.
+  bool filesItself(String merchant);
 }
 
 abstract class SpendWiseAdvancedViewModel implements SpendWiseViewModel {
@@ -810,6 +822,12 @@ extension SpendWiseAdvancedAccess on SpendWiseViewModel {
     final model = _advanced;
     if (model is! CategoryLessonSource) return null;
     return (model as CategoryLessonSource).takeCategoryLesson();
+  }
+
+  bool uiFilesItself(String merchant) {
+    final model = _advanced;
+    if (model is! CategoryLessonSource) return false;
+    return (model as CategoryLessonSource).filesItself(merchant);
   }
 
   void uiForgetCategoryRule(String merchant) {
