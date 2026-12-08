@@ -57,7 +57,7 @@ void main() {
       expect(
         payeeOf(
           'Transaction Alert PKR 10,000 sent to S.KARIM* SAMPLE BANK LIMITED '
-          'from your UBL A/C *4988 on 18-OCT-2026 11:47 via Raast. '
+          'from your UBL A/C *9003 on 18-OCT-2026 11:47 via Raast. '
           'Tx ID 1234500099. For info 111825888.',
         ),
         'S.KARIM',
@@ -68,7 +68,7 @@ void main() {
       expect(
         payeeOf(
           'Sample Bank PKR 300.00 sent to A PLUS PHARMACY (MBL AC from your '
-          'A/C xxx4007 on 02-Oct-2026 at 09:16 TID:525262 UAN 021111331331',
+          'A/C xxx9001 on 02-Oct-2026 at 09:16 TID:100001 UAN 021111000000',
         ),
         'A PLUS PHARMACY',
       );
@@ -82,7 +82,7 @@ void main() {
         payeeOf(
           '8558 Rs 141.00 paid to  SAMPLE BAKERY        LHR CITY      PAK'
           '           on 27-10-2026 at 12:39:20. Fee: Rs 0.00, '
-          'TID:123450000764 via Debit Card',
+          'TID:100005 via Debit Card',
         ),
         'SAMPLE BAKERY',
       );
@@ -92,7 +92,7 @@ void main() {
       expect(
         payeeOf(
           'Card in action You spent Rs. 1,303.81 online at Cloudflare '
-          '+18889935273 Us. Zero hesitation, we love it.',
+          '+10000000000 Us. Zero hesitation, we love it.',
         ),
         'Cloudflare',
       );
@@ -104,20 +104,20 @@ void main() {
       expect(
         payeeOf(
           'Card in action You spent Rs. 5,925.35 online at '
-          'Openai *Sample Subscr +14158799686 Us.',
+          'Openai *Sample Subscr +10000000001 Us.',
         ),
         'Openai',
       );
     });
 
     test('a trailing preposition goes with the cut', () {
-      // Cutting mid-clause leaves one behind: "A PAYEE in *******9237" cuts
+      // Cutting mid-clause leaves one behind: "A PAYEE in *******0000" cuts
       // at the star to "A PAYEE in".
       expect(
         payeeOf(
           'easypaisa Dear SAMPLE OWNER, An amount of Rs. 200.0 has been '
-          'successfully sent to SAMPLE PAYEE in *******9237 via Raast '
-          'Payment from your account *******6642 on 2026-11-01 at 14:35:49.',
+          'successfully sent to SAMPLE PAYEE in *******0000 via Raast '
+          'Payment from your account *******0001 on 2026-11-01 at 14:35:49.',
         ),
         'SAMPLE PAYEE',
       );
@@ -129,8 +129,8 @@ void main() {
       expect(
         payeeOf(
           'Sample Bank PKR 245,500.00 received from SAMPLE SENDER '
-          '(MBL ACxxx9751) to your A/C xxx4007 on 02-Nov-2026 at 18:18 '
-          'TID:332380',
+          '(MBL ACxxx9002) to your A/C xxx9001 on 02-Nov-2026 at 18:18 '
+          'TID:100003',
         ),
         'SAMPLE SENDER',
       );
@@ -165,8 +165,8 @@ void main() {
       expect(
         payeeOf(
           'Sample Bank PKR 1,100.00 debited as TELCO PREPAID 03000000000 '
-          'from your A/C xxx4007 on 07-Oct-2026 at 05:54 TID:133699 '
-          'UAN 021111331331',
+          'from your A/C xxx9001 on 07-Oct-2026 at 05:54 TID:100002 '
+          'UAN 021111000000',
         ),
         'TELCO PREPAID',
       );
@@ -175,8 +175,8 @@ void main() {
     test('and a salary says what it is', () {
       expect(
         payeeOf(
-          'Sample Bank PKR 108,371.00 is credited as SALARY TRANSFER in your '
-          'A/C xxx4007 of SAMPLE BRANCH on 03-Nov-2026 at 15:52.',
+          'Sample Bank PKR 75,500.00 is credited as SALARY TRANSFER in your '
+          'A/C xxx9001 of SAMPLE BRANCH on 03-Nov-2026 at 15:52.',
         ),
         'SALARY TRANSFER',
       );
@@ -188,9 +188,9 @@ void main() {
       // payee has come back empty.
       expect(
         payeeOf(
-          'Sample Bank PKR 200.00 sent to S.KARIM PK68TMFBxx226 as RAAST '
-          'payment from your AC# xxx4007 of SAMPLE BRANCH on 02-Oct-2026 '
-          'at 09:20 TID:272613.',
+          'Sample Bank PKR 200.00 sent to S.KARIM PK00BANKxx001 as RAAST '
+          'payment from your AC# xxx9001 of SAMPLE BRANCH on 02-Oct-2026 '
+          'at 09:20 TID:100004.',
         ),
         'S.KARIM',
       );

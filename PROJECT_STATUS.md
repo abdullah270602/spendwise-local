@@ -1,10 +1,10 @@
 # SpendWise project handoff
 
-Last updated: 2026-11-12
+Last updated: 2026-12-08
 
 ## Current release
 
-- Version: `0.9.40+55`
+- Version: `0.9.41+56`
 - Android package: `com.spendwise.app` — keep this stable so upgrades retain data.
 - Public repository: <https://github.com/abdullah270602/spendwise-local>
 - Latest release: <https://github.com/abdullah270602/spendwise-local/releases/tag/v0.9.35> — the tag and the code are the same commit.
@@ -25,6 +25,33 @@ Last updated: 2026-11-12
   JSON with raw evidence before and after and diffing the payee names.
 
 ## Known reliability issues
+
+**The phone and the test suite ran different parsers — fixed at `0.9.41`.**
+The registry was built `ORDER BY is_builtin, id`, so the device tried the
+shaped rules alphabetically and reached `pk.ibft`, the most specific reader,
+**last**. Tests build a registry straight from `pakistanParserDefinitions`,
+which is ordered by specificity, so they tried it **first**. A test of a
+shaped rule therefore proved nothing about the device, and a wrong-direction
+bug lived on a real ledger with a green suite. The getter now sorts built-ins
+by their index in the shipped list. **When adding a shaped rule, test it in
+both orders** — `test/a_wallet_receipt_is_not_a_payment_test.dart` shows how.
+
+**A diagnostic that was a constant — fixed at `0.9.41`.**
+`evidenceForTransaction` hard-coded `parserId: 'pakistan.generic.notification'`
+and a fixed reason code on every row, for every source, while the real values
+sat unused in `event_candidates`. An export showing all 191 captures read by
+one parser id is damning evidence of a stale definition; the evidence was
+fabricated by the line that printed it, and it cost a full investigation and
+a commit built on a wrong premise. **Check `Settings -> Reading accuracy`,
+which reads the real column, before trusting a parser id from an export.**
+
+**Repair passes are one-shot and gated on a key.** `refresh_stored_evidence_*`
+and `clean_payee_names_*` only ever run once. A reader fix that does not bump
+them reaches new alerts only, and the owner sees nothing change. Bump both,
+and the `version` on any `ParserDefinition` whose `rules_json` changed —
+`_seedBuiltinParserDefinitions` skips an id whose stored version is `>=` the
+shipped one.
+
 
 **A retired built-in parser definition outlives its release — fixed at
 `0.9.40`.** `parser_definitions` is re-seeded only when the shipped code

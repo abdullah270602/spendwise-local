@@ -89,7 +89,7 @@ class TemplateSkeletonizer {
 
   /// A masked account tail as banks actually print one: some masking
   /// character, then the digits they were willing to show. Matched before
-  /// bare numbers, because `xxx4007` is an account and `4007` alone might be
+  /// bare numbers, because `xxx9001` is an account and `9001` alone might be
   /// anything.
   static final _account = RegExp(
     r'(?:[*xX••]{2,}|\bA\/?C#?\s*|\bAcct\.?\s*|\bAccount\s*)'

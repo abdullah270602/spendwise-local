@@ -92,12 +92,22 @@ final pakistanParserDefinitions = <ParserDefinition>[
   ),
   ParserDefinition(
     id: 'pk.generic.debit',
-    version: 1,
+    // 2: the verb needs a boundary and a guard. See the rule below.
+    version: 2,
     rules: [
       ParserRule(
         id: 'debited',
+        // "JONATHAN SAMPLE WINTER sent you PKR 5,000" is money
+        // ARRIVING, and this rule read it as money leaving. The guard
+        // exists in the fallback's word list already; it was missing
+        // here, and a shaped rule runs first, so the fallback never got
+        // the chance to be right.
+        //
+        // The word boundary matters as much. Without it this matched
+        // inside "unpaid", "prepaid" and "present": an unpaid challan
+        // notice posted as a payment.
         pattern: RegExp(
-          r'(?:debited|paid|sent)\D{0,30}(?<amount>(?:PKR|Rs\.?)\s*[\d,]+(?:\.\d{1,2})?)(?:.*?\bref(?:erence)?[: #]*(?<reference>[A-Z0-9-]{4,}))?',
+          r'\b(?:debited|paid|sent)\b(?!\s+(?:you|into)\b)\D{0,30}(?<amount>(?:PKR|Rs\.?)\s*[\d,]+(?:\.\d{1,2})?)(?:.*?\bref(?:erence)?[: #]*(?<reference>[A-Z0-9-]{4,}))?',
           caseSensitive: false,
         ),
         direction: EntryDirection.debit,
@@ -107,12 +117,13 @@ final pakistanParserDefinitions = <ParserDefinition>[
   ),
   ParserDefinition(
     id: 'pk.generic.credit',
-    version: 1,
+    // 2: reads "sent you" and "paid you" as the arrivals they are.
+    version: 2,
     rules: [
       ParserRule(
         id: 'credited',
         pattern: RegExp(
-          r'(?:credited|received|refunded)\D{0,30}(?<amount>(?:PKR|Rs\.?)\s*[\d,]+(?:\.\d{1,2})?)(?:.*?\bref(?:erence)?[: #]*(?<reference>[A-Z0-9-]{4,}))?',
+          r'\b(?:credited|received|refunded|(?:sent|paid)\s+you)\b\D{0,30}(?<amount>(?:PKR|Rs\.?)\s*[\d,]+(?:\.\d{1,2})?)(?:.*?\bref(?:erence)?[: #]*(?<reference>[A-Z0-9-]{4,}))?',
           caseSensitive: false,
         ),
         direction: EntryDirection.credit,

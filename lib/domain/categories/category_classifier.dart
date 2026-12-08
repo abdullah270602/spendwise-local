@@ -114,6 +114,18 @@ final class _CategoryRule {
 
 const _rules = <_CategoryRule>[
   _CategoryRule('merchant.groceries', 'groceries', [
+    'general store',
+    'cash and carry',
+    // The bank truncates the merchant to fifteen characters, so
+    // "A SHOP CASH AND CARRY" arrives as "A SHOP CASH AND".
+    'cash and',
+
+    'general store',
+    'cash and carry',
+    // The bank truncates the merchant to fifteen characters, so
+    // "A SHOP CASH AND CARRY" arrives as "A SHOP CASH AND".
+    'cash and',
+
     'grocery',
     'groceries',
     'supermarket',
@@ -141,6 +153,18 @@ const _rules = <_CategoryRule>[
     'cinepax',
   ]),
   _CategoryRule('merchant.subscription_services', 'subscriptions', [
+    'openrouter',
+    'grok',
+    'xai',
+    'claude',
+    'anthropic',
+
+    'openrouter',
+    'grok',
+    'xai',
+    'claude',
+    'anthropic',
+
     'openai',
     'chatgpt',
     'anthropic',
@@ -160,6 +184,28 @@ const _rules = <_CategoryRule>[
     'notion',
   ]),
   _CategoryRule('merchant.food', 'food', [
+    // Pakistani high-street names the list had never met. A bakery
+    // and a tandoor are not edge cases here; they are most weeks.
+    'nan shop',
+    'naan',
+    'tandoor',
+    'bakers',
+    'bakery',
+    'sweets',
+    'canteen',
+    'pizza',
+
+    // Pakistani high-street names the list had never met. A bakery
+    // and a tandoor are not edge cases here; they are most weeks.
+    'nan shop',
+    'naan',
+    'tandoor',
+    'bakers',
+    'bakery',
+    'sweets',
+    'canteen',
+    'pizza',
+
     'foodpanda',
     'food panda',
     'restaurant',
@@ -175,6 +221,10 @@ const _rules = <_CategoryRule>[
     'cakes bakes',
   ]),
   _CategoryRule('merchant.transport', 'transport', [
+    'parking',
+
+    'parking',
+
     'careem',
     'uber',
     'indrive',
@@ -191,6 +241,18 @@ const _rules = <_CategoryRule>[
     'shopping mall',
   ]),
   _CategoryRule('merchant.health', 'health', [
+    'hospi',
+    'pharmacy',
+    'pha',
+    'clinic',
+    'medical',
+
+    'hospi',
+    'pharmacy',
+    'pha',
+    'clinic',
+    'medical',
+
     'hospital',
     'clinic',
     'pharmacy',

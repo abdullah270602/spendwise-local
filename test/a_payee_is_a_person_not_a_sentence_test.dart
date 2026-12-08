@@ -102,7 +102,7 @@ void main() {
       amountMinor: 76000,
       occurredAt: DateTime.utc(2026, 9, 17, 12),
       accountId: account.id,
-      description: 'S.KARIM PK68TMFBxx226 as RAAST payment',
+      description: 'S.KARIM PK00BANKxx001 as RAAST payment',
       categoryId: 'groceries',
     );
     final typed = ledger.addManualTransaction(

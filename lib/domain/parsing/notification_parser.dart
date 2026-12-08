@@ -201,10 +201,20 @@ final class NotificationParser {
   // Stops at sentence punctuation even with no space before it, so
   // "at SAMPLE SUPERMARKET. Avbl Bal Rs.9,000" yields the shop and not the
   // balance sentence trailing it.
+  // Every word in this list needs a closing boundary. Without one, "as"
+  // stopped the name inside "Asad", "in" inside "Inam" and "on" inside
+  // "Onaiza": a payee called Jonathan Asad was filed as "Jonathan", and
+  // the cut looked exactly like the bank truncating the name.
+  //
+  // "from" and "with" belong in it too. "debited as FED AMOUNT from your
+  // A/C" kept "from your" on the end, and "sent to A PAYEE with easypaisa
+  // account" stopped only because "ac" happened to match inside the word
+  // "account" -- an accident, not a rule.
   static const _counterpartyStop =
       r'(?=\s*[.,;]|\s*[\r\n]|\s*[*+(]|[ ]{3,}|\d{6,}'
-      r'|\s+(?:of|on|in|to|via|as|for|using|by|dated|IBAN|A\/?c|Ref|'
-      r'Reference|TID|Trx|Rs\.?|PKR|₨)|$)';
+      r'|\s+(?:of|on|in|to|via|as|for|using|by|dated|with|from|frm|'
+      r'IBAN|A\/?c|acct|account|Ref|Reference|TID|Trx|Rs|PKR)\b'
+      r'|\s+₨|$)';
   static final RegExp _debitCounterpartyPattern = RegExp(
     // The amount may sit between the verb and its preposition: a wallet
     // writes "You sent Rs. 120 to A PAYEE", and asking for the two
@@ -272,6 +282,10 @@ final class NotificationParser {
     r'limited\s+time|offer\s+valid|hurry|last\s+chance|don\S{0,2}t\s+miss|'
     r'apply\s+now|subscribe\s+now|activate\s+now|buy\s+now|order\s+now|'
     r'refer\s+a\s+friend|referral\s+bonus|download\s+the\s+app|'
+    // A prize draw dressed as a spending incentive: "could score a
+    // win", "to unlock your card". No settlement verb anywhere in it.
+    r'could\s+(?:win|score)|score\s+a\s+win|to\s+unlock|'
+    r'chance\s+to\s+win|enter\s+(?:this|the)\s+\w+\s+draw|'
     r'terms\s+and\s+conditions|t&c\s*(?:apply|s)|unsubscribe|'
     r'to\s+opt\s*-?\s*out|dial\s+\*\d|sms\s+\w+\s+to\s+\d{3,})\b',
     caseSensitive: false,
@@ -317,6 +331,31 @@ final class NotificationParser {
     r'\b(?:otp|one[\s-]?time\s+(?:password|pin|code)|'
     r'verification\s+code|security\s+code|do\s+not\s+share\s+(?:this|the))'
     r'\b',
+    caseSensitive: false,
+  );
+
+  /// A payment that did not happen, or has been undone, or is being asked
+  /// for.
+  ///
+  /// None of these are settlements, and all of them carry an amount, a verb
+  /// and a payee -- which is everything the parser needs to post one
+  /// silently. A declined card reads exactly like a purchase. A reversal
+  /// reads as a second debit, so the refund lands as more spending. A
+  /// request for money reads as money received that never arrived.
+  ///
+  /// There are none of these in the ledger this was measured against, which
+  /// is the point: the first one will be a wrong entry, and it will be
+  /// believed. They go to Review.
+  ///
+  /// Deliberately not a bare "failed": "You have paid Failed Int.
+  /// Transactions Fees of Rs. 333.46" is a real charge, named after the
+  /// failures it is charging for.
+  static final RegExp _notSettled = RegExp(
+    r'\b(?:declined|unsuccessful|rejected|reversed|reversal|'
+    r'could\s+not\s+be|was\s+not\s+(?:processed|completed|successful)|'
+    r'(?:transaction|payment|transfer)\s+(?:has\s+|was\s+|is\s+)?failed|'
+    r'failed\s+(?:due|because)|insufficient\s+(?:balance|funds)|'
+    r'(?:payment|money)\s+request|requested\s+(?:Rs|PKR))\b',
     caseSensitive: false,
   );
 
@@ -425,6 +464,22 @@ final class NotificationParser {
         parserVersion: 1,
         confidence: 0,
         reasons: ['Promotional message, not a transaction.'],
+      );
+    }
+
+    // Nothing settled here, so there is nothing to post. Review rather
+    // than dropped: a declined card and a reversal are both things the owner
+    // may want to see, and only they can say whether the money moved.
+    if (_notSettled.hasMatch(text)) {
+      return const ParserResult(
+        status: ParseStatus.ambiguous,
+        parserId: 'pk.unsettled',
+        parserVersion: 1,
+        confidence: 0,
+        reasons: [
+          'This says the payment did not go through, was reversed, or is '
+              'being asked for. Nothing has moved unless you say so.',
+        ],
       );
     }
 
@@ -723,7 +778,7 @@ final class NotificationParser {
   /// - six digits — a phone number or a descriptor's numeric tail.
   ///
   /// Then a trailing preposition, because cutting mid-clause leaves one
-  /// behind: "JOHN SAMPLEFORD in *******9237" cuts to "JOHN SAMPLEFORD in".
+  /// behind: "A SAMPLE PAYEE in *******0000" cuts to "A SAMPLE PAYEE in".
   static final RegExp _nameEnd = RegExp(r'[*(]|[ ]{3,}|\d{6,}');
 
   /// Deliberately only prepositions, and deliberately not "and".
@@ -811,8 +866,20 @@ final class NotificationParser {
   /// Amounts that could be the transaction itself, with balance figures set
   /// aside. Falls back to every match when filtering leaves nothing, so an
   /// unusual phrasing degrades to "ambiguous" rather than to a wrong read.
+  /// "Rs. 500+", "Rs. 500 or more" -- a condition on an offer, not a sum
+  /// anybody was charged. One advert carrying one of these was booked as a
+  /// PKR 500 expense, because it was the only figure in the message and the
+  /// word "purchases" supplied the direction.
+  static final RegExp _thresholdAfter = RegExp(
+    r'^\s*(?:\+|or\s+more|(?:and|or)\s+above|or\s+over)',
+    caseSensitive: false,
+  );
+
   List<MoneyMatch> _transactionAmounts(String text) {
-    final all = _money.findAll(text);
+    final all = _money
+        .findAll(text)
+        .where((match) => !_thresholdAfter.hasMatch(text.substring(match.end)))
+        .toList();
     if (all.length <= 1) return all;
     final withoutBalances = all
         .where(

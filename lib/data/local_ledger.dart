@@ -436,7 +436,7 @@ final class LocalLedger {
 
   @visibleForTesting
   void resetEvidenceRefreshForTests() => _db.execute(
-    "DELETE FROM app_settings WHERE key = 'refresh_stored_evidence_v14'",
+    "DELETE FROM app_settings WHERE key = 'refresh_stored_evidence_v15'",
   );
 
   @visibleForTesting
@@ -890,6 +890,7 @@ final class LocalLedger {
     _refreshStoredEvidence();
     _repairMachineryInPayeeNames();
     _rekeyUserCategoryRules();
+    _promoteTaughtCategories();
     _db.execute('PRAGMA user_version = 3');
   }
 
@@ -908,7 +909,7 @@ final class LocalLedger {
 
   void _refreshStoredEvidenceInner() {
     final done = _db.select(
-      "SELECT 1 FROM app_settings WHERE key = 'refresh_stored_evidence_v14'",
+      "SELECT 1 FROM app_settings WHERE key = 'refresh_stored_evidence_v15'",
     );
     if (done.isNotEmpty) return;
     var refreshed = 0;
@@ -1012,7 +1013,7 @@ final class LocalLedger {
     }
     debugPrint('SpendWisePerf: rerouted $rerouted observation(s) by content');
     _db.execute(
-      "INSERT OR REPLACE INTO app_settings(key,value) VALUES ('refresh_stored_evidence_v14','done')",
+      "INSERT OR REPLACE INTO app_settings(key,value) VALUES ('refresh_stored_evidence_v15','done')",
     );
     if (refreshed > 0) _reconcile();
   }
@@ -1023,7 +1024,7 @@ final class LocalLedger {
   /// them was exactly what did not work.
   /// Takes the machinery back out of names already written down.
   ///
-  /// Entries arrived called "S.Karim PK68TMFBxx226 as RAAST payment": the
+  /// Entries arrived called "S.Karim PK00BANKxx001 as RAAST payment": the
   /// payee, an account number and the name of the payment rail, in the place
   /// a person's name goes. Re-reading the alerts fixes what the parser will
   /// do next, but it cannot fix these, because an entry the owner has
@@ -1035,7 +1036,7 @@ final class LocalLedger {
     // v2 re-runs it. The trim learned four more separators -- a star, a
     // bracket, a fixed-width column and a long run of digits -- and the rows
     // this pass had already cleaned under v1 still carried all four.
-    const key = 'clean_payee_names_v4';
+    const key = 'clean_payee_names_v5';
     if (_db.select('SELECT 1 FROM app_settings WHERE key = ?', [
       key,
     ]).isNotEmpty) {
@@ -1127,7 +1128,7 @@ final class LocalLedger {
 
   @visibleForTesting
   void resetPayeeNameRepairForTests() => _db.execute(
-    "DELETE FROM app_settings WHERE key = 'clean_payee_names_v4'",
+    "DELETE FROM app_settings WHERE key = 'clean_payee_names_v5'",
   );
 
   void _dropStoredBackgroundNotices() {
@@ -1515,8 +1516,8 @@ final class LocalLedger {
     final definitions = <ParserDefinition>[];
     _refusedParserRules.clear();
     for (final row in _db.select(
-      'SELECT id, version, source_match_json, rules_json '
-      'FROM parser_definitions WHERE enabled = 1 ORDER BY is_builtin, id',
+      'SELECT id, version, source_match_json, rules_json, is_builtin '
+      'FROM parser_definitions WHERE enabled = 1',
     )) {
       final decoded = codec.decode(
         id: row['id'] as String,
@@ -1528,6 +1529,31 @@ final class LocalLedger {
       final definition = decoded.definition;
       if (definition != null) definitions.add(definition);
     }
+    // In the order the code ships them, not alphabetically by id.
+    //
+    // The parser takes the first rule that matches, so this ordering is the
+    // priority: `pk.ibft` is the most specific reader and has to be tried
+    // before the two-word generic ones. Sorting by id put it LAST on the
+    // device -- after `pk.card.purchase`, `pk.generic.credit` and
+    // `pk.generic.debit` -- while the tests, which build a registry straight
+    // from the shipped list, tried it first.
+    //
+    // So the phone and the suite were running different parsers, and a test
+    // of a shaped rule proved nothing about either. That is how a direction
+    // bug lived on a real ledger with a green suite.
+    //
+    // Anything the owner wrote themselves keeps its place after the
+    // built-ins: a rule for their own bank should win over nothing, but it
+    // should not displace the specific readers.
+    final shipped = [for (final d in pakistanParserDefinitions) d.id];
+    definitions.sort((a, b) {
+      final left = shipped.indexOf(a.id);
+      final right = shipped.indexOf(b.id);
+      if (left == right) return a.id.compareTo(b.id);
+      if (left < 0) return 1;
+      if (right < 0) return -1;
+      return left.compareTo(right);
+    });
     // An empty table would silently disable every rule the app has. That
     // should never happen -- the seed runs on migration -- but "should never
     // happen" is how a ledger stops reading anything at all, so the shipped
@@ -4044,13 +4070,35 @@ final class LocalLedger {
     );
   }
 
+  /// The reasons the parser actually recorded, or nothing.
+  ///
+  /// Nothing is the honest answer for a row written before the column
+  /// existed, and for a manual entry no parser ever saw. An invented reason
+  /// reads exactly like a real one.
+  static List<String> _storedReasons(String? json) {
+    if (json == null || json.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(json);
+      if (decoded is! List) return const [];
+      return [
+        for (final item in decoded)
+          if (item is String) item,
+      ];
+    } on FormatException {
+      return const [];
+    }
+  }
+
   List<StoredEvidence> evidenceForTransaction(String transactionId) {
     final rows = _db.select(
       '''
       SELECT r.id,r.observed_at,r.title,r.body,r.payload_json,
              COALESCE(s.display_name,r.source_package,'Manual') AS source_name,
              COALESCE(s.kind,r.kind) AS source_kind,
-             c.reference,c.confidence
+             c.reference,c.confidence,
+             c.parser_id AS parser_id,
+             c.parser_version AS parser_version,
+             c.reasons_json AS reasons_json
       FROM transaction_evidence link
       JOIN raw_observations r ON r.id = link.observation_id
       LEFT JOIN sources s ON s.id = r.source_id
@@ -4072,15 +4120,21 @@ final class LocalLedger {
             sourceKind: row['source_kind'] as String,
             rawTitle: row['title'] as String?,
             rawBody: row['body'] as String,
-            parserId: 'pakistan.generic.notification',
-            parserVersion: 1,
+            // Read from the candidate, not invented. This used to be the
+            // literal 'pakistan.generic.notification' with a fixed reason
+            // code, on every row, for every source -- a field that looked
+            // like a diagnostic and was a constant. It cost a whole
+            // investigation: an export showing all 191 captures read by one
+            // parser id is damning evidence of a stale definition, and the
+            // evidence was fabricated by the line that printed it. The
+            // columns were there the whole time; the query simply did not
+            // ask for them.
+            parserId: row['parser_id'] as String? ?? 'manual',
+            parserVersion: (row['parser_version'] as int?) ?? 0,
             confidence: (((row['confidence'] as num?)?.toDouble() ?? 1) * 100)
                 .round()
                 .clamp(0, 100),
-            reasonCodes: [
-              if (row['reference'] != null) 'matching_reference',
-              'amount_currency_direction',
-            ],
+            reasonCodes: _storedReasons(row['reasons_json'] as String?),
             payloadJson: row['payload_json'] as String? ?? '{}',
             reference: row['reference'] as String?,
           ),
@@ -4299,6 +4353,63 @@ final class LocalLedger {
       ['seeded:$normalized', normalized, categoryId, _now, _now],
     );
     _categoryRulesChanged();
+  }
+
+  /// Turns corrections the owner already made into the rules they were
+  /// always going to become.
+  ///
+  /// Filing a payee used to take three goes before a rule was written, and
+  /// the count lived in `category_confirmations`. A payee filed once or
+  /// twice sat there, below the line, doing nothing. The threshold is one
+  /// now -- but a rule is only ever written inside the teaching call, so
+  /// everything taught before the change stayed stuck at the old bar.
+  ///
+  /// On one real ledger that was eleven payees and about thirty entries: a
+  /// bakery filed under Food in October whose next ten alerts all landed in
+  /// "Other", with the owner having already answered the question once.
+  ///
+  /// Only where the owner has been consistent. A payee they have filed two
+  /// different ways is a payee they are still deciding about, and the app
+  /// has no business picking the winner.
+  void _promoteTaughtCategories() {
+    const key = 'promote_taught_categories_v1';
+    if (_db.select('SELECT 1 FROM app_settings WHERE key = ?', [
+      key,
+    ]).isNotEmpty) {
+      return;
+    }
+    var promoted = 0;
+    for (final row in _db.select(
+      'SELECT normalized_match, category_id, seen FROM category_confirmations '
+      'WHERE normalized_match IN ('
+      '  SELECT normalized_match FROM category_confirmations '
+      '  GROUP BY normalized_match HAVING COUNT(DISTINCT category_id) = 1'
+      ')',
+    )) {
+      final match = row['normalized_match'] as String;
+      final categoryId = row['category_id'] as String;
+      if ((row['seen'] as int) < categoryRuleThreshold) continue;
+      final taken = _db.select(
+        'SELECT 1 FROM category_rules WHERE normalized_match = ? LIMIT 1',
+        [match],
+      ).isNotEmpty;
+      if (taken) continue;
+      _db.execute(
+        'INSERT INTO category_rules('
+        'id,normalized_match,category_id,source,priority,created_at,updated_at'
+        ") VALUES (?,?,?,'user',1000,?,?)",
+        ['user-category:$match', match, categoryId, _now, _now],
+      );
+      promoted++;
+    }
+    if (promoted > 0) {
+      _categoryRulesChanged();
+      _recategorizeAutomaticTransactions();
+    }
+    _db.execute('INSERT OR REPLACE INTO app_settings(key,value) VALUES (?,?)', [
+      key,
+      '$promoted',
+    ]);
   }
 
   /// Re-keys the rules the owner taught, onto the names they can match.
