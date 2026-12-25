@@ -32,6 +32,9 @@ it does not have one.
   phone has it, with the bank's icon small on its corner. A move between two
   accounts is drawn as the two of them. Accounts go by `AccountMark`. No bank's
   or shop's artwork is bundled; it is read from the phone.
+- **Days ahead are a tray.** `RenewalTray` is a glazed calendar with a well for
+  each day and a company's icon struck on a coin in the well of the day it takes
+  its money. Dates still to come are drawn this way and no other.
 
 ## Motion
 

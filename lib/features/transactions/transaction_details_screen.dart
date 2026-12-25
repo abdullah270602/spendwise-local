@@ -14,6 +14,7 @@ import '../../widgets/spendwise_components.dart';
 import '../debts/debt_matching.dart';
 import '../debts/loan_share.dart';
 import '../shell/spendwise_view_model.dart';
+import '../subscriptions/ways_in.dart';
 import 'entry_evidence.dart';
 import 'entry_facts.dart';
 import 'entry_loan.dart';
@@ -151,6 +152,7 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
               onFilesItself: _changeRule,
               onAccount: _changeAccount,
             ),
+            PartOfSubscription(viewModel: _model, entryId: entry.id),
             if (cash)
               const _Aside(
                 'Still yours, in a pocket. It becomes spending when you record '

@@ -8,6 +8,7 @@ import '../../widgets/shape_kit.dart';
 import '../capture/capture_state.dart';
 import '../reports/report_screen.dart';
 import '../shell/spendwise_view_model.dart';
+import '../subscriptions/ways_in.dart';
 import 'category_entries_screen.dart';
 import 'category_ranking.dart';
 import 'chronograph.dart';
@@ -282,6 +283,13 @@ class _InsightsScreenState extends State<InsightsScreen> {
         ),
       if (where != null) ...[where, const SizedBox(height: 28)],
       if (changed != null) ...[changed, const SizedBox(height: 28)],
+      if (InsightsSubscriptions.fromId(
+            viewModel.uiViewPreference(InsightsPreference.subscriptions),
+          ) ==
+          InsightsSubscriptions.shown) ...[
+        SubscriptionsDoor(viewModel: viewModel),
+        const SizedBox(height: 18),
+      ],
       Text(
         'Excludes moves between your own accounts, '
         'and money lent, borrowed or held.',

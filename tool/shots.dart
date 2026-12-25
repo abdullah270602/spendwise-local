@@ -66,7 +66,7 @@ class Shot {
   });
 }
 
-Future<void> _fonts() async {
+Future<void> loadFonts() async {
   Future<void> load(String family, List<String> files) async {
     final loader = FontLoader(family);
     for (final file in files) {
@@ -209,7 +209,7 @@ void main() {
       buildNumber: '60',
       buildSignature: '',
     );
-    await _fonts();
+    await loadFonts();
   });
 
   shot('home', (tester, shot) async => shot.save());

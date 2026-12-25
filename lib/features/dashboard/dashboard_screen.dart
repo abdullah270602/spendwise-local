@@ -10,6 +10,7 @@ import '../capture/capture_state.dart';
 import '../settings/home_period_screen.dart';
 import '../settings/settings_screen.dart';
 import '../shell/spendwise_view_model.dart';
+import '../subscriptions/ways_in.dart';
 import '../tour/spotlight.dart';
 import '../transactions/ledger_screen.dart';
 import 'home_categories.dart';
@@ -180,6 +181,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
           ],
+          SliverToBoxAdapter(child: RenewsSoon(viewModel: viewModel)),
           // Falls to the foot of the screen when there is room and follows the
           // content when there is not. Offered whether or not anything was
           // captured: it is the recovery for alerts Android dropped, and the

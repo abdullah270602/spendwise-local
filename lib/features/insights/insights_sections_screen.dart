@@ -73,8 +73,8 @@ class _InsightsSectionsScreenState extends State<InsightsSectionsScreen> {
         ),
         children: [
           Text(
-            'Three questions, answered separately. Turn off the ones you do '
-            'not ask.',
+            'Three questions, answered separately, and the way into your '
+            'subscriptions. Turn off the ones you do not ask.',
             style: SpendWiseType.body,
           ),
           const SizedBox(height: 20),
@@ -149,6 +149,28 @@ class _InsightsSectionsScreenState extends State<InsightsSectionsScreen> {
                     ),
                   ),
                 ],
+                const Divider(height: 1, indent: 16),
+                SwitchListTile(
+                  title: const Text('Subscriptions'),
+                  subtitle: const Text('One row, with what they cost a month'),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                  value:
+                      InsightsSubscriptions.fromId(
+                        viewModel.uiViewPreference(
+                          InsightsPreference.subscriptions,
+                        ),
+                      ) ==
+                      InsightsSubscriptions.shown,
+                  onChanged: (on) => setState(
+                    () => viewModel.uiSetViewPreference(
+                      InsightsPreference.subscriptions,
+                      (on
+                              ? InsightsSubscriptions.shown
+                              : InsightsSubscriptions.off)
+                          .name,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
