@@ -81,7 +81,7 @@ neither income nor spending.
 yours, over whatever stretch of time matches your pay cycle. It is drawn
 in coins: everything that came in is twenty of them, some still left and some
 gone, with what you lent or put away standing to one side so that it always
-adds up. Drag across them and they go back to where they stood on any evening
+adds up. Drag along the days and they go back to where they stood on any evening
 you stop at.
 
 **And says more only if you ask.** Home starts at the headline and stops
@@ -89,6 +89,16 @@ there. Turn the breakdown on and it can run in full or show the five biggest
 with the rest grouped into one line. The grouped option keeps a line for what
 it does not name, because the bar is drawn to true proportion and dropping the
 tail would stretch the rest to fill it.
+
+**Keeps your accounts in a wallet.** A card for each, in its bank's colour and
+with its bank's own icon, read from the app already on your phone. Cash is
+banknotes. Take the cards out to look at them; tap one and it opens into its
+own page.
+
+**Finds your subscriptions.** Nothing to type in: they are the payments that
+keep coming back. See what they cost a month together, and a calendar of the
+next five weeks with each one on its day. It asks when it is not sure, notices
+a price going up, and if something you cancelled charges you again, it says so.
 
 **Separates savings from spendable.** Savings stay visible and stay out of
 *available to spend*. How they appear on Home is two choices, not one —
@@ -105,10 +115,11 @@ held money never is — so it comes off the top of *available to spend* and stay
 out of Home entirely.
 
 **Asks once, not ten times.** When SpendWise is unsure, ten alerts uncertain
-for the same reason are one question, not ten. Everything a single app failed
-to deliver becomes one decision with the same three answers: attach them to an
-account, file them as transactions, or drop them. Dropping is the only answer
-with no other way back, so it is the one that offers Undo.
+for the same reason are one question, not ten. You see the alert as it arrived
+and a plain question under it. Everything a single app failed to deliver
+becomes one decision with the same three answers: attach them to an account,
+file them as transactions, or drop them. Dropping is the only answer with no
+other way back, so it is the one that offers Undo.
 
 **Shows you where a month went.** Insights opens with one figure, how it
 compares with the same point last period, and a column for every day. Beneath
@@ -229,4 +240,6 @@ not a public issue.
 
 ## License
 
-MIT
+MIT, for the code. The company icons in `assets/brands` are there only to show
+which company a payment went to. They are trademarks of their owners, are not
+covered by the licence, and imply no connection with SpendWise.

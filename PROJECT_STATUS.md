@@ -67,16 +67,6 @@ the owner wrote are never touched. **If a parser fix seems to do nothing on a
 real device, check the recorded `parserId` on the evidence before touching
 the parser.**
 
-**Two widget tests fail on `main` and did so before this work** —
-`a_category_on_home_opens_what_is_in_it_test.dart` and the Ledger filter case
-in `the_money_screens_answer_back_test.dart`. Both fail by finding no
-`CategoryRow` in the tree even after scrolling to the end of the list. The
-view preference and the category data both round-trip correctly in isolation,
-so the fault is in what the shell renders for that fixture, not in the
-breakdown itself. Confirmed pre-existing by stashing: they fail at
-`14143cd` too. Not yet root-caused.
-
-
 **Capture silently stopping — root-caused.** Symptom: accounts update but
 nothing reaches the Ledger, with `outcome=SKIPPED (not configured)` and
 `drain peeked 0` in logcat. Capture is gated natively by
@@ -193,7 +183,8 @@ in `AGENTS.md`. In particular:
   the reconciler's rebuild of automatic entries.
 - Review asks one question per app, covering everything that app failed to
   deliver whichever way it failed, with the same three answers each time:
-  attach to an account, file as transactions, or drop. Dropping is a soft flag
+  attach to an account, file as transactions, or drop. The alert is drawn as
+  it arrived (`alert_card.dart`) over a plain question. Dropping is a soft flag
   and is the only answer that offers Undo, restoring each alert's exact prior
   parse status. The answer is stated where the question was rather than in a
   toast, and clears itself.
@@ -209,9 +200,17 @@ in `AGENTS.md`. In particular:
   goes through the evenings, and a screen reader steps through them as a
   slider. Two fragment shaders draw the coins, with a plain painted fallback.
   Reduced motion turns all movement off (`Motion.reduced`).
-- Navigation is four words -- Home, Ledger, Insights, Accounts -- and one round
-  button that adds an entry. Review is a page rather than a tab, reached from
+- Navigation is four icons -- Home, Ledger, Insights, Accounts, the open one
+  saying its name (`nav_bar.dart`) -- and one round button that adds an entry.
+  The tabs are pages (`tab_pages.dart`): a swipe goes to the next and the bar
+  follows the finger. Pictures read by dragging use `SteadyTouch`, which
+  leaves a swipe to the pages. The Ledger's months turn by their arrows only. Review is a page rather than a tab, reached from
   Home or the Ledger while something is waiting and absent otherwise.
+- Subscriptions (`lib/features/subscriptions/`) are found from the ledger, not
+  typed in or stored; only the owner's answers are kept, in a view preference.
+- `assets/brands` holds icons of well-known companies, which are trademarks of
+  their owners. Deleting the folder and `lib/core/brands.dart` falls back to
+  category glyphs.
 - The look is described in `DESIGN.md`, which is binding. `tool/shots.dart`
   renders every screen on both grounds from demo data into `build/shots`, on
   a desktop, with no device: `flutter test tool/shots.dart`.

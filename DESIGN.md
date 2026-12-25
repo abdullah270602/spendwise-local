@@ -37,6 +37,11 @@ screen is made of one of these, or has no picture.
   `lib/core/brands.dart`.
 - **The bar is icons, and the open one says its name.** `NavBar` draws its own
   four. Each does what it is a picture of when it is chosen, once.
+- **A swipe turns the tab, everywhere.** A picture that is read by dragging
+  uses `SteadyTouch`, which lets a swipe go by and takes a finger that has
+  landed first. Nothing inside a tab may claim a sideways flick.
+- **A question shows its alert.** Review draws the notification as the phone
+  did (`AlertCard`) and asks one plain question under it.
 - **Days ahead are a tray.** `RenewalTray` is a glazed calendar with a well for
   each day and a company's icon struck on a coin in the well of the day it takes
   its money. Dates still to come are drawn this way and no other.

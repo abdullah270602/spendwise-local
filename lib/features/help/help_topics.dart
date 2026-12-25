@@ -115,8 +115,10 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
     summary: 'Of what arrived, how much is still yours',
     glyph: Icons.home_outlined,
     brief:
-        'Home is the first of the four screens named along the bottom: '
-        'Home, Ledger, Insights and Accounts. The round button beside them '
+        'Home is the first of the four screens along the bottom: Home, '
+        'Ledger, Insights and Accounts, an icon each, with the name of the '
+        'one you are on. Tap one, or swipe sideways to go to the one beside '
+        'it. The round button beside them '
         'records an entry by hand from any of them. Home answers a single '
         'question: of everything that came in over a stretch of time, how '
         'much is still yours. The large figure is the answer.\n\n'
@@ -129,8 +131,8 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'in. If more has gone than came in, the left is a hole as deep as '
         'what is owed.\n\n'
         'The row of dots beneath is the days of the period, larger where '
-        'money moved and faint where they are still to come. Drag across '
-        'the coins or the dots to go back: the coins return to where they '
+        'money moved and faint where they are still to come. Drag along the '
+        'dots, or rest a finger on the coins and then drag, to go back: the coins return to where they '
         'stood that evening and the figures become that evening\'s. Lifting '
         'the finger returns to today. A tap holds one day until it is '
         'tapped again. When a new entry arrives, its coins turn over and '
@@ -163,7 +165,7 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       const HelpExample(
         framed: false,
         caption:
-            'Left, and gone. Drag across them to go back through the days.',
+            'Left, and gone. Drag along the dots to go back through the days.',
         child: MonthDemo(),
       ),
       const HelpProse(
@@ -207,10 +209,12 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'questions, not alerts.\n\n'
         'It shows one question at a time and says how many remain. If ten '
         'alerts are uncertain for the same reason, that is one question, '
-        'not ten. Each names the reason, quotes a real alert so you can '
-        'check the claim, and carries the answers that settle the whole '
-        'group. Answering brings the next one. Later sends a question to '
-        'the back without answering it.\n\n'
+        'not ten. The alert itself is on the screen as it arrived, with the '
+        'icon of the app that sent it and the rest of the group under it, '
+        'then a plain question such as "Which account is this?", why it is '
+        'being asked, and the answers that settle the whole group. '
+        'Answering brings the next one. Later sends a question to the back '
+        'without answering it. Tapping the alert opens the group.\n\n'
         'Looking closer at a group shows the individual entries, where '
         'swiping right confirms, swiping left deletes, and tapping opens '
         'the entry with the alert it came from, word for word.\n\n'
@@ -486,7 +490,8 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'turned off. One figure at the top is what was spent over the '
         'period, and it changes to answer whatever you are pointing at.\n\n'
         'Over time draws the days themselves, a column for what left on '
-        'each one. Drag along them and the figure becomes that day\'s; lift, '
+        'each one. Rest a finger on them and drag, or tap one, and the '
+        'figure becomes that day\'s; lift, '
         'and it is the whole period again. Longer periods draw weeks, '
         'months or years instead of days.\n\n'
         'Where your money went splits the period by category: as a ranked '
@@ -554,7 +559,9 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'each subscription as a coin on the day it is expected. Drag across '
         'it, or tap a day, and the figure becomes what renews that day. '
         'These are the days earlier payments point to, not dates from the '
-        'company, so one can be a day or two out. SpendWise cannot see or '
+        'company, so one can be a day or two out. One that comes on a different day '
+        'each month says "around", with its usual days on its page. '
+        'SpendWise cannot see or '
         'cancel the subscription itself.\n\n'
         'A few days after the usual day with no payment, it reads "Expected" '
         'with the date and "not seen". It still counts in the monthly '
