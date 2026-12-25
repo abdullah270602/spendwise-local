@@ -32,6 +32,7 @@ class SubscriptionCharge {
     required this.currency,
     this.category = '',
     this.accountId,
+    this.hint = '',
   });
 
   final String id;
@@ -45,6 +46,10 @@ class SubscriptionCharge {
   final String currency;
   final String category;
   final String? accountId;
+
+  /// The merchant as the alert printed it, which can say more than [payee]:
+  /// "Company *Product Subscr" is filed as the company alone.
+  final String hint;
 }
 
 /// Something that takes money again and again without being asked.

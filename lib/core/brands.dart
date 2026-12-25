@@ -84,6 +84,12 @@ const _brands = <String, List<String>>{
   'zoom': ['zoom us', 'zoom video', 'zoom com'],
 };
 
+/// "GATEWAY*MERCHANT", as a card alert prints it: whoever carried the payment,
+/// then whoever was paid. Anywhere else the left of a star is the company.
+const paymentGatewayPrefix =
+    r'(?:creem|fs|gumroad|lemsqzy|link|paddle|paypal|payfast|sfpy|sp|sq|stripe)'
+    r'(?:\.com)?\s*\*\s*';
+
 final _bySpelling = {
   for (final MapEntry(:key, :value) in _brands.entries)
     for (final spelling in value) spelling.replaceAll(' ', ''): key,

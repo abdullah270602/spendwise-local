@@ -110,6 +110,16 @@ void main() {
       );
     });
 
+    test('unless the biller is only a gateway', () {
+      expect(
+        payeeOf(
+          'Card in action You spent Rs. 500 online at '
+          'Sfpy*netflix Pakistan 000000Pk. Zero hesitation, we love it.',
+        ),
+        'netflix',
+      );
+    });
+
     test('a trailing preposition goes with the cut', () {
       // Cutting mid-clause leaves one behind: "A PAYEE in *******0000" cuts
       // at the star to "A PAYEE in".
