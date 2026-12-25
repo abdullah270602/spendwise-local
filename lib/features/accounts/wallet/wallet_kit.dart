@@ -23,8 +23,6 @@ abstract final class LeatherShader {
 
 /// What is printed on leather or on a card. Both are dark on either ground.
 Color get walletInk => Ground.graphite.fg;
-Color get walletInkDim =>
-    Color.lerp(Ground.graphite.dim, Ground.graphite.fg, .45)!;
 
 /// Money gone, as it reads on something dark.
 Color get walletGone => SpendWiseColors.palette.spend;
@@ -201,7 +199,7 @@ void paintLeather(
       final values = [
         cut.size.width, cut.size.height, //
         cut.top, cut.foot, cut.dip, cut.thread,
-        grain, 3.1,
+        grain, 2.5,
         light ? 1.0 : 0.0,
         color.r, color.g, color.b,
       ];
@@ -342,29 +340,4 @@ class Mover extends ChangeNotifier {
     _ticker.dispose();
     super.dispose();
   }
-}
-
-/// A figure stamped into the leather, under what it is called.
-class Stamped extends StatelessWidget {
-  const Stamped(
-    this.label,
-    this.figure, {
-    super.key,
-    this.align = CrossAxisAlignment.start,
-  });
-
-  final String label;
-  final Widget figure;
-  final CrossAxisAlignment align;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: align,
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Text(label, style: SpendWiseType.eyebrow.copyWith(color: walletInkDim)),
-      const SizedBox(height: 1),
-      FittedBox(fit: BoxFit.scaleDown, child: figure),
-    ],
-  );
 }

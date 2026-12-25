@@ -4,6 +4,8 @@ import 'package:spendwise/app/brightness_choice.dart';
 import 'package:spendwise/app/ground.dart';
 import 'package:spendwise/app/palette.dart';
 import 'package:spendwise/app/theme.dart';
+import 'package:spendwise/features/accounts/account_mark.dart';
+import 'package:spendwise/features/accounts/wallet/card_pocket.dart';
 import 'package:spendwise/features/review/review_inbox_screen.dart';
 import 'package:spendwise/features/shell/spendwise_shell.dart';
 
@@ -54,6 +56,13 @@ void main() {
     for (final element in find.byType(Text).evaluate()) {
       final text = element.widget as Text;
       if (text.data == null || text.data!.trim().isEmpty) continue;
+      // Printed on something that is dark on either ground: a card, the leather
+      // of the wallet, an account's own disc. accounts_wallet_test.dart holds
+      // the contrast of each against what it is printed on.
+      if (element.findAncestorWidgetOfExactType<CardPocket>() != null ||
+          element.findAncestorWidgetOfExactType<AccountLetter>() != null) {
+        continue;
+      }
       final inherited = DefaultTextStyle.of(element).style;
       final style = text.style;
       final resolved = style == null

@@ -223,15 +223,6 @@ class _BalanceLinePainter extends CustomPainter with GroundAware {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rule = Paint()
-      ..color = SpendWiseColors.line
-      ..strokeWidth = 1;
-    canvas.drawLine(Offset(0, 4), Offset(size.width, 4), rule);
-    canvas.drawLine(
-      Offset(0, size.height - 4),
-      Offset(size.width, size.height - 4),
-      rule,
-    );
     if (points.length < 2) return;
 
     final lo = points.reduce(math.min).toDouble();
@@ -240,7 +231,9 @@ class _BalanceLinePainter extends CustomPainter with GroundAware {
     const top = 10.0;
     final bottom = size.height - 10;
 
-    double x(int i) => size.width * (i / (points.length - 1));
+    // Short of the edge, so the last dot is whole.
+    final end = size.width - 3.2;
+    double x(int i) => end * (i / (points.length - 1));
     double y(int i) => bottom - ((points[i] - lo) / span) * (bottom - top);
 
     final path = Path()..moveTo(0, y(0));
@@ -248,6 +241,18 @@ class _BalanceLinePainter extends CustomPainter with GroundAware {
       path.lineTo(x(i), y(i - 1));
       path.lineTo(x(i), y(i));
     }
+    canvas.drawPath(
+      Path.from(path)
+        ..lineTo(end, size.height)
+        ..lineTo(0, size.height)
+        ..close(),
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [color.withValues(alpha: .16), color.withValues(alpha: 0)],
+        ).createShader(Offset.zero & size),
+    );
     canvas.drawPath(
       path,
       Paint()
@@ -276,7 +281,7 @@ class _BalanceLinePainter extends CustomPainter with GroundAware {
       );
     }
     canvas.drawCircle(
-      Offset(size.width, y(points.length - 1)),
+      Offset(end, y(points.length - 1)),
       3.2,
       dot..color = color,
     );

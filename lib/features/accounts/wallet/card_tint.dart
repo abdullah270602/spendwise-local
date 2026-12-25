@@ -80,10 +80,19 @@ Color? dominant(Uint8List rgba) {
   return Color.from(alpha: 1, red: r / most, green: g / most, blue: b / most);
 }
 
+/// What stands in for a bank's colour when the phone has no icon to read one
+/// from: one of the category tones, always the same for the same name.
+Color accountTint(AccountViewData account) {
+  final ramp = SpendWiseColors.palette.ramp;
+  final sum = account.name.trim().codeUnits.fold(7, (a, b) => a * 31 + b);
+  return ramp[(sum & 0xFFFF) % ramp.length];
+}
+
 /// [tint] as a card is made of it: the hue kept, the strength taken down, and
 /// every card brought to about one depth so that no bank shouts over another
-/// and the same light ink reads on all of them. [step] deepens it a little.
-Color cardColor(Color tint, {double step = 0}) {
+/// and the same light ink reads on all of them. [step] deepens it a little;
+/// [depth] is the luminance to use instead.
+Color cardColor(Color tint, {double step = 0, double? depth}) {
   var hsl = HSLColor.fromColor(tint);
   // A dark yellow is olive, which no bank is. Burnish it instead.
   if (hsl.saturation > .06 && hsl.hue > 34 && hsl.hue < 80) {
@@ -91,7 +100,7 @@ Color cardColor(Color tint, {double step = 0}) {
   }
   final muted = hsl.withSaturation(math.min(hsl.saturation, .44));
   final target =
-      (SpendWiseColors.ground.isLight ? .102 : .088) * (1 - .3 * step);
+      depth ?? (SpendWiseColors.ground.isLight ? .102 : .088) * (1 - .3 * step);
   var low = 0.0, high = 1.0;
   for (var i = 0; i < 12; i++) {
     final mid = (low + high) / 2;

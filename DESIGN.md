@@ -1,10 +1,10 @@
 # Glaze: how SpendWise looks and moves
 
-One material runs through the app: a **glazed ceramic disc**. A day, an entry,
-a category and an account are each a disc, always drawn by `paintDisc` in
-`lib/widgets/glaze_kit.dart`. Home sees them edge-on, Accounts from above, a
-row slightly turned. If a new screen needs a picture, it is made of discs or
-it does not have one.
+One material runs through the app: a **glazed ceramic disc**. A day, an entry
+and a category are each a disc, always drawn by `paintDisc` in
+`lib/widgets/glaze_kit.dart`. If a new screen needs a picture, it is made of
+discs or it does not have one. Accounts is the exception: a leather wallet of
+cards, because an account already is a card (`features/accounts/wallet/`).
 
 ## Rules
 
@@ -30,8 +30,9 @@ it does not have one.
 - **An entry has a face.** `EntryMarks` puts one at the head of every ledger
   row: the category's glyph in its tone, or the shop's own app icon when the
   phone has it, with the bank's icon small on its corner. A move between two
-  accounts is drawn as the two of them. Accounts go by `AccountMark`. No bank's
-  or shop's artwork is bundled; it is read from the phone.
+  accounts is drawn as the two of them. Accounts go by `AccountMark`: the
+  bank's icon, a letter, or banknotes for cash. No bank's or shop's artwork is
+  bundled; it is read from the phone.
 
 ## Motion
 
