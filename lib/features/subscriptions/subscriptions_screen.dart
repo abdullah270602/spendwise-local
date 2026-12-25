@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/motion.dart';
+import '../../app/subscriptions.dart';
 import '../../app/theme.dart';
 import '../../domain/subscriptions/subscription.dart';
 import '../../widgets/glaze_kit.dart';
@@ -12,6 +13,7 @@ import '../transactions/entry_parts.dart';
 import '../transactions/transaction_details_screen.dart' show changeReceipt;
 import 'renewal_tray.dart';
 import 'renewals.dart';
+import 'subscription_answers.dart';
 import 'subscription_face.dart';
 import 'subscription_screen.dart';
 
@@ -32,9 +34,11 @@ class SubscriptionsScreen extends StatefulWidget {
 class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
   int? _held;
 
-  /// Guesses answered here. They are only told to the ledger once the receipt
-  /// has gone, so Undo leaves the question exactly as it was.
-  final _answered = <String, bool>{};
+  /// Guesses answered here, kept so that each can fold away.
+  final _answered = <String, (Subscription, bool)>{};
+
+  /// Late ones said here to be cancelled, for the same reason.
+  final _left = <String>{};
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -51,21 +55,20 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
     final found = subscriptionsOf(widget.viewModel);
     final all = [
       for (final item in found)
-        switch (_answered[item.key]) {
+        switch (_answered[item.key]?.$2) {
           null => item,
           false => null,
           true => _sure(item),
         },
     ].nonNulls.toList();
-    if (found.isEmpty) return const SubscriptionsEmpty();
+    if (found.isEmpty && _answered.isEmpty) return const SubscriptionsEmpty();
 
     final faces = SubscriptionFaces(widget.viewModel);
     final kept = all.where(isKept).toList();
     final guesses = all.where((item) => !item.sure).toList();
-    // An answered one stays while it folds away.
-    final asked = found.where(
-      (item) => !item.sure || _answered.containsKey(item.key),
-    );
+    final asked = [...guesses, for (final (item, _) in _answered.values) item]
+      ..sort((a, b) => '${a.nextAt}${a.key}'.compareTo('${b.nextAt}${b.key}'));
+    final model = widget.viewModel;
     final ended = all.where((item) => item.sure && !isKept(item)).toList();
     final days = RenewalTray.daysFrom(today);
     final renewals = renewalsAhead([...kept, ...guesses], today, days);
@@ -78,6 +81,22 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
         32 + MediaQuery.viewPaddingOf(context).bottom,
       ),
       children: [
+        for (final item in all.where((item) => item.sure))
+          Reveal(
+            key: ValueKey('again ${item.key}'),
+            child: switch (chargedAgain(model, item)) {
+              null => null,
+              final charge => _ChargedAgain(
+                item: item,
+                charge: charge,
+                account: faces.account(item)?.name,
+                face: faces.of(item),
+                home: home,
+                onKeep: () => keepSubscription(context, model, item),
+                onCancelled: () => sayCancelled(context, model, item),
+              ),
+            },
+          ),
         _Answer(
           kept: kept,
           guesses: guesses.length,
@@ -128,10 +147,15 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
               ? null
               : const SizedBox(height: 18, width: double.infinity),
         ),
-        for (final item in kept) _row(item, faces, today, home),
+        for (final item in all)
+          if (isKept(item) || _left.contains(item.key))
+            Reveal(
+              key: ValueKey('kept ${item.key}'),
+              child: isKept(item) ? _row(item, faces, today, home) : null,
+            ),
         if (ended.isNotEmpty) ...[
           const SizedBox(height: 24),
-          const Eyebrow('No longer being paid'),
+          const Eyebrow('Cancelled'),
           const SizedBox(height: 4),
           for (final item in ended) _row(item, faces, today, home),
         ],
@@ -200,9 +224,16 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
     key: ValueKey(item.key),
     builder: (row) => _Arriving(
       // One just said yes to opens its place in the list.
-      from: _answered[item.key] == true ? 0 : 1,
+      from: _answered[item.key]?.$2 == true || _left.contains(item.key) ? 0 : 1,
       child: SubscriptionRow(
         item: item,
+        cancelled: widget.viewModel.subscriptionCancelledOn(item.key),
+        onCancelled: item.state == SubscriptionState.late
+            ? () {
+                _left.add(item.key);
+                sayCancelled(context, widget.viewModel, item);
+              }
+            : null,
         face: faces.withBank(item),
         today: today,
         home: home,
@@ -217,26 +248,24 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
     ),
   );
 
-  Future<void> _answer(Subscription item, bool isOne) async {
+  void _answer(Subscription item, bool isOne) {
     final messenger = ScaffoldMessenger.of(context);
     final model = widget.viewModel;
-    setState(() => _answered[item.key] = isOne);
+    setState(() => _answered[item.key] = (item, isOne));
+    answerFor(model, item.key, isOne);
     HapticFeedback.lightImpact();
     messenger.hideCurrentSnackBar();
-    var undone = false;
-    final receipt = messenger.showSnackBar(
+    messenger.showSnackBar(
       changeReceipt(
         isOne
             ? '${item.name} is a subscription.'
             : '${item.name} will not be asked about again.',
         onUndo: () {
-          undone = true;
+          answerFor(model, item.key, isOne, undo: true);
           if (mounted) setState(() => _answered.remove(item.key));
         },
       ),
     );
-    await receipt.closed;
-    if (!undone) answerFor(model, item.key, isOne);
   }
 }
 
@@ -380,7 +409,15 @@ class SubscriptionRow extends StatelessWidget {
     required this.today,
     required this.home,
     required this.onTap,
+    this.cancelled,
+    this.onCancelled,
   });
+
+  /// The day the owner said it was cancelled.
+  final DateTime? cancelled;
+
+  /// Offered beside one that did not come when expected.
+  final VoidCallback? onCancelled;
 
   final Subscription item;
   final Widget face;
@@ -391,7 +428,7 @@ class SubscriptionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ended = item.state == SubscriptionState.ended;
-    return MergeSemantics(
+    final row = MergeSemantics(
       child: Semantics(
         button: true,
         child: Pressable(
@@ -414,7 +451,7 @@ class SubscriptionRow extends StatelessWidget {
                       ),
                       const SizedBox(height: 1),
                       Text(
-                        standing(item, today),
+                        standing(item, today, cancelled),
                         style: item.state == SubscriptionState.late
                             ? SpendWiseType.meta.copyWith(
                                 color: SpendWiseColors.warning,
@@ -456,7 +493,108 @@ class SubscriptionRow extends StatelessWidget {
         ),
       ),
     );
+    if (onCancelled == null) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        row,
+        Padding(
+          padding: const EdgeInsets.only(left: 54, bottom: 8),
+          child: TextButton(
+            onPressed: onCancelled,
+            style: _soft,
+            child: Text(
+              'Cancelled it?',
+              semanticsLabel: 'I cancelled ${item.name}',
+            ),
+          ),
+        ),
+      ],
+    );
   }
+}
+
+/// A small answer in a list.
+ButtonStyle get _soft => TextButton.styleFrom(
+  backgroundColor: SpendWiseColors.fg.withValues(alpha: .08),
+  foregroundColor: SpendWiseColors.fg,
+  minimumSize: const Size(56, 40),
+);
+
+/// Money taken after the owner said it was over: the one thing here worth
+/// interrupting for, so it stands above everything else.
+class _ChargedAgain extends StatelessWidget {
+  const _ChargedAgain({
+    required this.item,
+    required this.charge,
+    required this.account,
+    required this.face,
+    required this.home,
+    required this.onKeep,
+    required this.onCancelled,
+  });
+
+  final Subscription item;
+  final SubscriptionCharge charge;
+  final String? account;
+  final Widget face;
+  final String home;
+  final VoidCallback onKeep, onCancelled;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 26),
+    child: Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              face,
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${item.name} ${chargedAgainWords(charge)}',
+                      style: SpendWiseType.lead,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${amountWords(charge.minor, charge.currency, home)}'
+                      '${account == null ? '' : ' from $account'}',
+                      style: SpendWiseType.body,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            children: [
+              TextButton(
+                onPressed: onCancelled,
+                style: _soft,
+                child: const Text('It is cancelled'),
+              ),
+              TextButton(
+                onPressed: onKeep,
+                style: TextButton.styleFrom(
+                  foregroundColor: SpendWiseColors.dim,
+                  minimumSize: const Size(48, 40),
+                ),
+                child: const Text('I still have it'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// A guess, and the two things to say to it.
@@ -513,11 +651,7 @@ class _Question extends StatelessWidget {
         ),
         TextButton(
           onPressed: () => onAnswer(true),
-          style: TextButton.styleFrom(
-            backgroundColor: SpendWiseColors.fg.withValues(alpha: .08),
-            foregroundColor: SpendWiseColors.fg,
-            minimumSize: const Size(56, 40),
-          ),
+          style: _soft,
           child: Text('Yes', semanticsLabel: 'Yes, ${item.name} is one'),
         ),
       ],

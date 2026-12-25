@@ -320,5 +320,8 @@ class _FakeViewModel extends ChangeNotifier
   List<SourceViewData> get sources => const [];
 
   @override
+  String? viewPreference(String key) => null;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

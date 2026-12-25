@@ -11,15 +11,34 @@ import '../shell/spendwise_view_model.dart';
 @visibleForTesting
 List<Subscription> Function()? debugSubscriptions;
 @visibleForTesting
-void Function(String key, bool isOne)? debugAnswer;
+void Function(String key, bool isOne, {bool undo})? debugAnswer;
 @visibleForTesting
 DateTime? debugToday;
 
 List<Subscription> subscriptionsOf(SpendWiseViewModel model) =>
     debugSubscriptions?.call() ?? model.subscriptions;
 
-void answerFor(SpendWiseViewModel model, String key, bool isOne) =>
-    (debugAnswer ?? model.answerSubscription)(key, isOne);
+void answerFor(
+  SpendWiseViewModel model,
+  String key,
+  bool isOne, {
+  bool undo = false,
+}) => (debugAnswer ?? model.answerSubscription)(key, isOne, undo: undo);
+
+/// A payment taken after the owner said it was cancelled.
+SubscriptionCharge? chargedAgain(SpendWiseViewModel model, Subscription item) =>
+    switch (model.subscriptionCancelledOn(item.key)) {
+      final day? when item.state != SubscriptionState.ended => chargedSince(
+        item.charges,
+        day,
+      ),
+      _ => null,
+    };
+
+/// "Netflix charged again on 10 Jan, after you cancelled", without the name.
+String chargedAgainWords(SubscriptionCharge charge) =>
+    'charged again on ${DateFormat('d MMM').format(charge.at)}, '
+    'after you cancelled';
 
 DateTime renewalToday() => debugToday ?? DateUtils.dateOnly(DateTime.now());
 
@@ -146,15 +165,22 @@ String namesOf(List<Subscription> items) => switch (items) {
   _ => '${items.first.name} and ${items.length - 1} more',
 };
 
-/// Where it stands, in one line.
-String standing(Subscription item, DateTime today) => switch (item.state) {
+/// Where it stands, in one line. [cancelled] is the day the owner said so.
+String standing(
+  Subscription item,
+  DateTime today, [
+  DateTime? cancelled,
+]) => switch (item.state) {
   SubscriptionState.active =>
     daysUntil(item.nextAt, today) < 0
         ? 'Due ${whenWords(item.nextAt, today)}'
         : 'Renews ${whenWords(item.nextAt, today)}',
   SubscriptionState.late =>
     'Expected ${DateFormat('d MMM').format(item.nextAt)}, not seen',
-  SubscriptionState.ended => 'Looks cancelled',
+  SubscriptionState.ended =>
+    cancelled == null
+        ? 'Looks cancelled'
+        : 'Cancelled ${DateFormat(cancelled.year == today.year ? 'd MMM' : 'd MMM yyyy').format(cancelled)}',
 };
 
 /// The next day anything renews, and what does. One a few days behind is

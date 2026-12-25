@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/motion.dart';
+import '../../app/subscriptions.dart';
 import '../../app/theme.dart';
 import '../../domain/subscriptions/subscription.dart';
 import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
 import '../transactions/transaction_details_screen.dart';
 import 'renewals.dart';
+import 'subscription_answers.dart';
 import 'subscription_face.dart';
 import 'subscriptions_screen.dart';
 
@@ -51,6 +53,8 @@ class SubscriptionScreen extends StatelessWidget {
     final price = _priceChange(item, home);
     final account = faces.account(item);
     final ended = item.state == SubscriptionState.ended;
+    final cancelled = viewModel.subscriptionCancelledOn(item.key);
+    final again = chargedAgain(viewModel, item);
     final since = item.charges.first.at;
 
     return ListView(
@@ -79,7 +83,7 @@ class SubscriptionScreen extends StatelessWidget {
         Text(
           switch (item.state) {
             SubscriptionState.active => _ahead(item, today),
-            _ => standing(item, today),
+            _ => standing(item, today, cancelled),
           },
           style: SpendWiseType.lead.copyWith(
             color: item.state == SubscriptionState.late
@@ -87,6 +91,13 @@ class SubscriptionScreen extends StatelessWidget {
                 : null,
           ),
         ),
+        if (again != null) ...[
+          const SizedBox(height: 2),
+          Text(
+            toBeginningOfSentenceCase(chargedAgainWords(again)),
+            style: SpendWiseType.row.copyWith(color: SpendWiseColors.warning),
+          ),
+        ],
         if (price != null) ...[
           const SizedBox(height: 2),
           Text(price, style: SpendWiseType.body),
@@ -134,21 +145,33 @@ class SubscriptionScreen extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 18),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton(
-            onPressed: () => _refuse(context, item),
-            style: TextButton.styleFrom(
-              foregroundColor: SpendWiseColors.dim,
-              padding: EdgeInsets.zero,
-              minimumSize: const Size(48, 48),
-            ),
-            child: const Text('Not a subscription'),
+        if (cancelled == null || again != null)
+          _action(
+            'I cancelled this',
+            () => sayCancelled(context, viewModel, item),
           ),
-        ),
+        if (cancelled != null)
+          _action(
+            'I still have this',
+            () => keepSubscription(context, viewModel, item),
+          ),
+        _action('Not a subscription', () => _refuse(context, item)),
       ],
     );
   }
+
+  Widget _action(String label, VoidCallback onPressed) => Align(
+    alignment: Alignment.centerLeft,
+    child: TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        foregroundColor: SpendWiseColors.dim,
+        padding: EdgeInsets.zero,
+        minimumSize: const Size(48, 48),
+      ),
+      child: Text(label),
+    ),
+  );
 
   /// "Renews Fri 9 Jan, in 15 days".
   static String _ahead(Subscription item, DateTime today) {

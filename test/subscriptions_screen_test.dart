@@ -7,6 +7,8 @@ import 'package:spendwise/app/palette.dart';
 import 'package:spendwise/app/spendwise_controller.dart';
 import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/data/local_ledger.dart';
+import 'package:spendwise/app/subscriptions.dart';
+import 'package:spendwise/domain/domain.dart' show AccountType, TransactionKind;
 import 'package:spendwise/domain/subscriptions/subscription.dart';
 import 'package:spendwise/features/insights/insights_screen.dart';
 import 'package:spendwise/features/insights/insights_layout.dart';
@@ -24,7 +26,9 @@ void main() {
   setUp(() {
     answers = [];
     debugToday = trayToday;
-    debugAnswer = (key, isOne) => answers.add((key, isOne));
+    debugAnswer = (key, isOne, {undo = false}) => undo
+        ? answers.removeWhere((said) => said.$1 == key)
+        : answers.add((key, isOne));
   });
   tearDown(() {
     debugSubscriptions = null;
@@ -224,9 +228,7 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('a guess answered is kept once its receipt has gone', (
-    tester,
-  ) async {
+  testWidgets('a guess answered yes joins the month at once', (tester) async {
     await open(tester, (_) => asks());
     expect(find.text('None confirmed yet', findRichText: true), findsOneWidget);
     expect(find.text('Likely again Sat 24 Jan'), findsOneWidget);
@@ -239,26 +241,24 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Yes').first);
     await tester.pumpAndSettle();
-    expect(find.text('900'), findsWidgets);
+    expect(find.text('1,800'), findsWidgets);
     await tester.scrollUntilVisible(
-      find.text('Renews Sat 24 Jan'),
+      find.text('Renews Sat 10 Jan'),
       100,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(answers, isEmpty);
-    await tester.pump(const Duration(seconds: 7));
-    await tester.pumpAndSettle();
-    expect(answers, [('apple.com/bill', true)]);
+    expect(answers, [('orchard meal box', true)]);
   });
 
   testWidgets('undo puts the question back unanswered', (tester) async {
     await open(tester, (_) => asks());
     await tester.tap(find.text('No').first);
     await tester.pumpAndSettle();
-    expect(find.text('Apple.com/bill'), findsNothing);
+    expect(find.text('Orchard Meal Box'), findsNothing);
+    expect(answers, [('orchard meal box', false)]);
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
-    expect(find.text('Apple.com/bill'), findsOneWidget);
+    expect(find.text('Orchard Meal Box'), findsOneWidget);
     expect(answers, isEmpty);
   });
 
@@ -348,5 +348,191 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.byType(SubscriptionsDoor), findsNothing);
+  });
+
+  group('cancelled, with the real finder', () {
+    late LocalLedger ledger;
+    late SpendWiseController model;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    /// Weekly, so that "a few days ago" is the same on any day of the year.
+    Future<void> start(
+      WidgetTester tester, {
+      required int lastPaid,
+      int? cancelled,
+      Widget Function(SpendWiseController)? screen,
+      double text = 1,
+    }) async {
+      debugToday = null;
+      debugAnswer = null;
+      tester.view.physicalSize = const Size(360, 760);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = text;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      ledger = LocalLedger.openInMemoryForTests()..completeOnboarding();
+      addTearDown(ledger.close);
+      final account = ledger.addAccount(
+        name: 'Northbank',
+        type: AccountType.bank,
+        openingBalanceMinor: 9000000,
+      );
+      for (var back = 5; back >= 0; back--) {
+        ledger.addManualTransaction(
+          kind: TransactionKind.expense,
+          amountMinor: 110000,
+          occurredAt: DateTime(
+            today.year,
+            today.month,
+            today.day - lastPaid - 7 * back,
+            0,
+            1,
+          ),
+          accountId: account,
+          description: 'Netflix',
+          categoryId: 'subscriptions',
+        );
+      }
+      model = SpendWiseController.forTests(ledger);
+      if (cancelled != null) {
+        final day = DateTime(today.year, today.month, today.day - cancelled);
+        model
+          ..answerSubscription('netflix', true)
+          ..setViewPreference(
+            'subscription_cancelled',
+            '{"netflix":["${day.toIso8601String().substring(0, 10)}"]}',
+          );
+      }
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: SpendWiseTheme.dark,
+          home: Scaffold(
+            body: ListenableBuilder(
+              listenable: model,
+              builder: (_, _) =>
+                  screen?.call(model) ?? SubscriptionsScreen(viewModel: model),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a late one is asked about, and undo asks again', (
+      tester,
+    ) async {
+      await start(tester, lastPaid: 11);
+      final ask = find.text('Cancelled it?');
+      await tester.scrollUntilVisible(
+        ask,
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(ask);
+      await tester.pumpAndSettle();
+      expect(ask, findsNothing);
+      expect(find.textContaining('Nothing is due'), findsOneWidget);
+      expect(model.subscriptionCancelledOn('netflix'), today);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(model.subscriptionCancelledOn('netflix'), isNull);
+      expect(ask, findsOneWidget);
+    });
+
+    testWidgets('its page says it, and takes it back', (tester) async {
+      await start(tester, lastPaid: 2);
+      final row = find.text('Netflix');
+      await tester.scrollUntilVisible(
+        row,
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      final say = find.text('I cancelled this');
+      await tester.scrollUntilVisible(
+        say,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(say);
+      await tester.pumpAndSettle();
+      expect(say, findsNothing);
+      final keep = find.text('I still have this');
+      await tester.ensureVisible(keep);
+      await tester.pumpAndSettle();
+      ScaffoldMessenger.of(tester.element(keep)).clearSnackBars();
+      await tester.pumpAndSettle();
+      await tester.tap(keep);
+      await tester.pumpAndSettle();
+      expect(model.subscriptionCancelledOn('netflix'), isNull);
+    });
+
+    testWidgets('charged again is the first thing said', (tester) async {
+      await start(tester, lastPaid: 2, cancelled: 5, text: 2);
+      expect(tester.takeException(), isNull);
+      final said = find.textContaining('Netflix charged again on');
+      expect(tester.getTopLeft(said).dy, lessThan(200));
+      await tester.ensureVisible(find.text('It is cancelled'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('It is cancelled'));
+      await tester.pumpAndSettle();
+      expect(said, findsNothing);
+      expect(model.subscriptions.single.state, SubscriptionState.ended);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(said, findsOneWidget);
+    });
+
+    testWidgets('Home says it too, until it is answered', (tester) async {
+      Widget home(SpendWiseController model) => RenewsSoon(viewModel: model);
+      await start(tester, lastPaid: 2, cancelled: 5, screen: home);
+      expect(find.textContaining('after you cancelled'), findsOneWidget);
+      model.cancelSubscription('netflix');
+      await tester.pumpAndSettle();
+      expect(find.byType(Text), findsNothing);
+    });
+
+    testWidgets('an entry nobody spotted can be said to be one', (
+      tester,
+    ) async {
+      await start(
+        tester,
+        lastPaid: 2,
+        screen: (model) {
+          final id = ledger.snapshot().accounts.first.id;
+          if (!model.transactions.any((t) => t.title == 'Chenab Gym')) {
+            ledger.addManualTransaction(
+              kind: TransactionKind.expense,
+              amountMinor: 450000,
+              occurredAt: DateTime(today.year, today.month, today.day - 1),
+              accountId: id,
+              description: 'Chenab Gym',
+              categoryId: 'health',
+            );
+            model = SpendWiseController.forTests(ledger);
+          }
+          return TransactionDetailsScreen(
+            viewModel: model,
+            transaction: model.transactions.firstWhere(
+              (item) => item.title == 'Chenab Gym',
+            ),
+          );
+        },
+      );
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('This is a subscription'));
+      await tester.pumpAndSettle();
+      expect(find.text('Chenab Gym is a subscription.'), findsOneWidget);
+      expect(find.textContaining('Subscription renews'), findsOneWidget);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Subscription renews'), findsNothing);
+    });
   });
 }

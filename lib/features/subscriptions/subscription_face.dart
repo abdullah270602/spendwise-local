@@ -24,7 +24,7 @@ class SubscriptionFaces {
   final Map<String, SourceViewData> _apps;
 
   Widget of(Subscription item, {double size = 40}) {
-    final asset = brandAsset(item.name) ?? brandAsset(item.charges.last.payee);
+    final asset = brandAsset(item.name);
     if (asset != null) return IconFace(AssetImage(asset), size: size);
     if (_apps[item.name.trim().toLowerCase()] case final app?) {
       return AppIcon(app, size: size);

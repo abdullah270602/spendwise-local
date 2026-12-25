@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/category_tones.dart';
 import '../../app/motion.dart';
+import '../../app/subscriptions.dart';
 import '../../app/theme.dart';
 import '../../widgets/entry_mark.dart';
 import '../../widgets/glaze_kit.dart';
@@ -10,7 +11,8 @@ import 'renewals.dart';
 import 'subscription_screen.dart';
 import 'subscriptions_screen.dart';
 
-/// Home's line, there only when something renews within the week.
+/// Home's line, there only when something renews within the week, or has taken
+/// money after it was cancelled.
 class RenewsSoon extends StatelessWidget {
   const RenewsSoon({super.key, required this.viewModel});
 
@@ -19,11 +21,31 @@ class RenewsSoon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final today = renewalToday();
-    final next = nextRenewal(subscriptionsOf(viewModel), today);
-    if (next == null || daysUntil(next.$1, today) > 7) {
-      return const SizedBox.shrink();
-    }
-    final (at, items) = next;
+    final all = subscriptionsOf(viewModel);
+    final next = nextRenewal(all, today);
+    void open(BuildContext row) => Navigator.push(
+      row,
+      MaterialPageRoute<void>(
+        builder: (_) => SubscriptionsScreen(viewModel: viewModel),
+      ),
+    );
+    final lines = [
+      for (final item in all)
+        if (chargedAgain(viewModel, item) case final charge?)
+          _Line(
+            name: item.name,
+            tail: chargedAgainWords(charge),
+            warns: true,
+            onTap: open,
+          ),
+      if (next case (final at, final items)? when daysUntil(at, today) <= 7)
+        _Line(
+          name: namesOf(items),
+          tail: renewsWhen(items, at, today),
+          onTap: open,
+        ),
+    ];
+    if (lines.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         SpendWiseTheme.gutter,
@@ -31,15 +53,9 @@ class RenewsSoon extends StatelessWidget {
         SpendWiseTheme.gutter,
         0,
       ),
-      child: _Line(
-        name: namesOf(items),
-        tail: renewsWhen(items, at, today),
-        onTap: (row) => Navigator.push(
-          row,
-          MaterialPageRoute<void>(
-            builder: (_) => SubscriptionsScreen(viewModel: viewModel),
-          ),
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: lines,
       ),
     );
   }
@@ -66,7 +82,11 @@ class PartOfSubscription extends StatelessWidget {
       padding: const EdgeInsets.only(top: 8),
       child: _Line(
         name: 'Subscription',
-        tail: switch (standing(item, renewalToday())) {
+        tail: switch (standing(
+          item,
+          renewalToday(),
+          viewModel.subscriptionCancelledOn(item.key),
+        )) {
           final said => '${said[0].toLowerCase()}${said.substring(1)}',
         },
         onTap: (row) => Navigator.push(
@@ -83,11 +103,17 @@ class PartOfSubscription extends StatelessWidget {
 
 /// One line that goes somewhere: a name in ink, the rest quiet.
 class _Line extends StatelessWidget {
-  const _Line({required this.name, required this.tail, required this.onTap});
+  const _Line({
+    required this.name,
+    required this.tail,
+    required this.onTap,
+    this.warns = false,
+  });
 
   final String name;
   final String tail;
   final ValueChanged<BuildContext> onTap;
+  final bool warns;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -108,7 +134,12 @@ class _Line extends StatelessWidget {
                     color: SpendWiseColors.fg,
                   ),
                 ),
-                TextSpan(text: tail, style: SpendWiseType.body),
+                TextSpan(
+                  text: tail,
+                  style: SpendWiseType.body.copyWith(
+                    color: warns ? SpendWiseColors.warning : null,
+                  ),
+                ),
               ],
             ),
           ),
@@ -131,7 +162,7 @@ class SubscriptionsDoor extends StatelessWidget {
     final all = subscriptionsOf(viewModel);
     final kept = all.where(isKept).toList();
     final guesses = all.where((item) => !item.sure).length;
-    final home = homeCurrency(viewModel);
+    late final home = homeCurrency(viewModel);
     return MergeSemantics(
       child: Semantics(
         button: true,

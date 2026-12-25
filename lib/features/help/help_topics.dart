@@ -544,12 +544,22 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'cancel the subscription itself.\n\n'
         'A few days after the usual day with no payment, it reads "Expected" '
         'with the date and "not seen". It still counts in the monthly '
-        'figure. Once a whole renewal has been missed it reads "Looks '
-        'cancelled", moves to the foot of the list and stops counting.\n\n'
+        'figure, and "Cancelled it?" beside it is there to say it is over. '
+        'Once a whole renewal has been missed it reads "Looks cancelled", '
+        'moves to the foot of the list and stops counting by itself.\n\n'
+        '"I cancelled this", on the page of any subscription, does the same '
+        'at once: it leaves the monthly figure, the calendar and Home, and '
+        'stays under Cancelled with everything it was ever paid. SpendWise '
+        'only takes your word for it; cancelling is done with the company. '
+        'If a payment arrives after that day, SpendWise says so on Home and '
+        'at the top of Subscriptions, "charged again", and it counts again. '
+        'A payment on the same day is taken as the last one.\n\n'
         'Tap one for its next day, what it has cost so far and costs in a '
         'year, the last change in its price, and every payment, each opening '
         'its entry. "Not a subscription" at the foot takes it off the list, '
-        'and the payments stay in the ledger as they were. The row on '
+        'and the payments stay in the ledger as they were. A payment it '
+        'missed can be added from the entry: open it, then the menu at the '
+        'top, "This is a subscription". The row on '
         'Insights can be turned off under "Change what Insights shows".',
     body: () => [
       const HelpProse(
@@ -570,6 +580,10 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         left: 'A few days past its usual day. It still counts.',
         rightLabel: 'Looks cancelled',
         right: 'A whole renewal missed. It stops counting.',
+      ),
+      const HelpProse(
+        'Cancelled one yourself? Say so on its page. If it charges again, '
+        'Home tells you.',
       ),
       const HelpWhere('Insights · Subscriptions'),
     ],

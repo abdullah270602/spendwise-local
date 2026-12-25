@@ -16,7 +16,7 @@ import 'package:spendwise/features/subscriptions/subscriptions_screen.dart';
 
 import '../test/subscriptions_fixture.dart';
 import 'shots.dart' as shots;
-import 'shots.dart' show Steps, shot, tap;
+import 'shots.dart' show Steps, shot;
 
 Future<void> decode(WidgetTester tester) async {
   await tester.runAsync(() async {
@@ -31,7 +31,7 @@ void main() {
   setUpAll(shots.loadFonts);
   setUp(() {
     debugToday = trayToday;
-    debugAnswer = (_, _) {};
+    debugAnswer = (_, _, {undo = false}) {};
   });
   tearDown(() {
     debugSubscriptions = null;
@@ -45,6 +45,7 @@ void main() {
     Steps? then,
     double width = 393,
     double textScale = 1,
+    String? marks,
   }) => shot(
     'subs-$name',
     (tester, shot) async {
@@ -55,6 +56,9 @@ void main() {
     textScale: textScale,
     home: (model) {
       debugSubscriptions = () => items;
+      if (marks != null) {
+        model.setViewPreference('subscription_cancelled', marks);
+      }
       return SubscriptionsScreen(viewModel: model);
     },
   );
@@ -91,6 +95,17 @@ void main() {
       await shot.save('-3');
       await finger.up();
       await tester.pumpAndSettle();
+    },
+  );
+  look(
+    'again',
+    twelve(),
+    marks: '{"netflix":["2025-12-01"],"tapmad":["2025-09-20"]}',
+    then: (tester, shot) async {
+      await shot.save('-1');
+      await tester.drag(find.byType(ListView), const Offset(0, -1400));
+      await tester.pumpAndSettle();
+      await shot.save('-2');
     },
   );
   look('few', few());
