@@ -739,7 +739,7 @@ class _GateRowState extends State<_GateRow> with TickerProviderStateMixin {
                   child: Text(
                     _gateLabel(category),
                     style: TextStyle(
-                      fontFamily: SpendWiseType.mono,
+                      fontFamily: SpendWiseType.sans,
                       fontSize: widget.loud ? 10.5 : 9.5,
                       color: labelColor,
                       fontFeatures: const [FontFeature.tabularFigures()],

@@ -69,7 +69,12 @@ class _HomeSavingsScreenState extends State<HomeSavingsScreen> {
 
     return ChooserScreen(
       title: 'Savings on Home',
-      preview: HomePreview(figures: figures, style: style, extra: extra),
+      preview: HomePreview(
+        viewModel: viewModel,
+        figures: figures,
+        style: style,
+        extra: extra,
+      ),
       children: [
         if (!hasSavings)
           const ChoiceGroup(

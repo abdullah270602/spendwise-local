@@ -492,7 +492,7 @@ class _ChronographPainter extends CustomPainter with GroundAware {
           text: TextSpan(
             text: (data.fraction * 100).toStringAsFixed(1),
             style: TextStyle(
-              fontFamily: SpendWiseType.mono,
+              fontFamily: SpendWiseType.sans,
               fontSize: 8,
               fontWeight: isSelectedTick ? FontWeight.w600 : FontWeight.w400,
               color: (isSelectedTick ? SpendWiseColors.fg : SpendWiseColors.dim)

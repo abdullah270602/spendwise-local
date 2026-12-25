@@ -64,6 +64,8 @@ class _HomePeriodScreenState extends State<HomePeriodScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           HomePreview(
+            viewModel: viewModel,
+            period: current,
             figures: figures,
             style: HomeSavingsStyle.fromId(
               viewModel.uiViewPreference('home_savings'),

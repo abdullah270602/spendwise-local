@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../main.dart';
+import '../../widgets/glaze_kit.dart';
 import '../accounts/accounts_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../insights/insights_screen.dart';
@@ -23,9 +25,9 @@ class SpendWiseShell extends StatefulWidget {
 }
 
 class _SpendWiseShellState extends State<SpendWiseShell> {
+  static const _tabs = ['Home', 'Ledger', 'Insights', 'Accounts'];
+
   int index = 0;
-  late final PageController _pageController;
-  late final List<Widget> _pages;
 
   /// Measured to place the walkthrough's spotlight over each tab.
   final _navKey = GlobalKey();
@@ -34,41 +36,36 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
   void initState() {
     super.initState();
     walkthroughRequested.addListener(_onWalkthroughRequested);
-    _pageController = PageController();
-    _pages = [
-      _ReactivePage(
-        viewModel: widget.viewModel,
-        builder: () => DashboardScreen(
-          viewModel: widget.viewModel,
-          onSeeLedger: () => _selectPage(1),
-          onOpenAccounts: () => _selectPage(4),
-        ),
-      ),
-      _ReactivePage(
-        viewModel: widget.viewModel,
-        builder: () => LedgerScreen(viewModel: widget.viewModel),
-      ),
-      _ReactivePage(
-        viewModel: widget.viewModel,
-        builder: () => ReviewInboxScreen(viewModel: widget.viewModel),
-      ),
-      _ReactivePage(
-        viewModel: widget.viewModel,
-        builder: () => InsightsScreen(viewModel: widget.viewModel),
-      ),
-      _ReactivePage(
-        viewModel: widget.viewModel,
-        builder: () => AccountsScreen(viewModel: widget.viewModel),
-      ),
-    ];
   }
 
   @override
   void dispose() {
     walkthroughRequested.removeListener(_onWalkthroughRequested);
-    _pageController.dispose();
     super.dispose();
   }
+
+  Widget _page(int tab, int decisions) => switch (tab) {
+    0 => DashboardScreen(
+      viewModel: widget.viewModel,
+      onSeeLedger: () => _selectPage(1),
+      onOpenAccounts: () => _selectPage(3),
+      decisions: decisions,
+      onOpenReview: _openReview,
+    ),
+    1 => LedgerScreen(
+      viewModel: widget.viewModel,
+      decisions: decisions,
+      onOpenReview: _openReview,
+    ),
+    2 => InsightsScreen(viewModel: widget.viewModel),
+    _ => AccountsScreen(viewModel: widget.viewModel),
+  };
+
+  void _openReview() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => ReviewPage(viewModel: widget.viewModel),
+    ),
+  );
 
   /// The guide asks for the tour from two routes above here, so unwind back
   /// to the tabs before pointing at them.
@@ -80,28 +77,20 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
     });
   }
 
-  /// Where one tab sits on screen. The bar lays its destinations out in equal
-  /// columns, so the whole bar's box plus an index is enough -- and it stays
-  /// right if the bar moves, which a per-destination key could not be
-  /// attached to anyway.
+  /// Where one tab sits on screen. The bar lays its words out in equal
+  /// columns, so its box plus an index is enough.
   Rect? _tabRect(int destination) {
     final box = _navKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null || !box.attached || !box.hasSize) return null;
     final origin = box.localToGlobal(Offset.zero);
-    final width = box.size.width / _destinations;
-    // Stop short of the gesture inset: the bar's box runs under Android's own
-    // navigation, and a spotlight drawn down there frames the system buttons
-    // as though they were part of the app.
-    final inset = MediaQuery.viewPaddingOf(context).bottom;
+    final width = box.size.width / _tabs.length;
     return Rect.fromLTWH(
       origin.dx + width * destination,
       origin.dy,
       width,
-      (box.size.height - inset).clamp(24.0, box.size.height),
+      box.size.height,
     );
   }
-
-  static const _destinations = 5;
 
   /// Four stops over the live app, in the order money moves through it.
   void startWalkthrough() {
@@ -111,34 +100,33 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
         SpotlightStop(
           title: 'Home',
           body:
-              'Of everything that arrived, how much is still yours. '
-              'Nothing else.',
+              'What is still yours, and the month it came from. One disc a '
+              'day. Drag along them to go back.',
           rect: () => _tabRect(0) ?? Rect.zero,
           onEnter: () => _selectPage(0),
-        ),
-        SpotlightStop(
-          title: 'Review',
-          body:
-              'Anything SpendWise is unsure of waits here. A badge of two '
-              'means two questions, not two alerts.',
-          rect: () => _tabRect(2) ?? Rect.zero,
-          onEnter: () => _selectPage(2),
         ),
         SpotlightStop(
           title: 'Ledger',
           body:
               'Every entry, newest first. Tap one to fix its category, its '
-              'direction or its account.',
+              'direction or its account. If SpendWise is unsure of something, '
+              '"to review" appears at the top.',
           rect: () => _tabRect(1) ?? Rect.zero,
           onEnter: () => _selectPage(1),
+        ),
+        SpotlightStop(
+          title: 'Insights',
+          body: 'Where the money went, and when.',
+          rect: () => _tabRect(2) ?? Rect.zero,
+          onEnter: () => _selectPage(2),
         ),
         SpotlightStop(
           title: 'Accounts',
           body:
               'Where alerts land. Add the last digits and they file '
               'themselves.',
-          rect: () => _tabRect(4) ?? Rect.zero,
-          onEnter: () => _selectPage(4),
+          rect: () => _tabRect(3) ?? Rect.zero,
+          onEnter: () => _selectPage(3),
         ),
       ],
       onDone: () {
@@ -167,13 +155,10 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
       ).length;
 
       return Scaffold(
+        extendBody: true,
         body: Stack(
           children: [
-            PageView(
-              controller: _pageController,
-              physics: const NeverScrollableScrollPhysics(),
-              children: _pages,
-            ),
+            _TabStage(index: index, child: _page(index, decisions)),
             // Inset by hand, because there is nothing above it to do the
             // insetting. The shell has no app bar, so the Scaffold does not
             // push its body down, and the status bar is transparent -- a bar
@@ -192,11 +177,12 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
               Positioned(
                 left: SpendWiseTheme.gutter,
                 right: SpendWiseTheme.gutter,
-                bottom: 12,
+                bottom: SpendWiseTheme.footer(context),
                 child: Material(
                   color: SpendWiseColors.spend,
+                  borderRadius: SpendWiseRadius.control,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+                    padding: const EdgeInsets.fromLTRB(16, 10, 4, 10),
                     child: Row(
                       children: [
                         Expanded(
@@ -224,56 +210,14 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
               ),
           ],
         ),
-        // Ledger only: on Home it floated over the last line of the summary,
-        // and adding an entry by hand is something you do while reading the
-        // register, not while reading the month's shape.
-        floatingActionButton: index == 1 && widget.viewModel.accounts.isNotEmpty
-            ? FloatingActionButton.small(
-                onPressed: () => _showManual(context),
-                tooltip: 'Record something by hand',
-                elevation: 0,
-                shape: const RoundedRectangleBorder(),
-                backgroundColor: SpendWiseColors.fg,
-                foregroundColor: SpendWiseColors.bg,
-                child: const Icon(Icons.add_rounded),
-              )
-            : null,
-        bottomNavigationBar: DecoratedBox(
-          key: _navKey,
-          decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: SpendWiseColors.line)),
-          ),
-          child: NavigationBar(
-            selectedIndex: index,
-            onDestinationSelected: _selectPage,
-            destinations: [
-              const NavigationDestination(
-                icon: Icon(Icons.change_history_outlined),
-                selectedIcon: Icon(Icons.change_history_rounded),
-                label: 'Home',
-              ),
-              const NavigationDestination(
-                icon: Icon(Icons.notes_rounded),
-                selectedIcon: Icon(Icons.subject_rounded),
-                label: 'Ledger',
-              ),
-              NavigationDestination(
-                icon: _DecisionIcon(count: decisions),
-                selectedIcon: _DecisionIcon(count: decisions, selected: true),
-                label: 'Review',
-              ),
-              const NavigationDestination(
-                icon: Icon(Icons.ssid_chart_outlined),
-                selectedIcon: Icon(Icons.ssid_chart_rounded),
-                label: 'Insights',
-              ),
-              const NavigationDestination(
-                icon: Icon(Icons.grid_view_outlined),
-                selectedIcon: Icon(Icons.grid_view_rounded),
-                label: 'Accounts',
-              ),
-            ],
-          ),
+        bottomNavigationBar: _WordBar(
+          barKey: _navKey,
+          words: _tabs,
+          selected: index,
+          onSelected: _selectPage,
+          onAdd: widget.viewModel.accounts.isEmpty
+              ? null
+              : () => _showManual(context),
         ),
       );
     },
@@ -281,11 +225,9 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
 
   void _selectPage(int value) {
     if (value == index) return;
-    // Home's own State persists underneath -- this is the one hook that
-    // fires exactly when the user has come back to it from somewhere else.
+    // Told before Home is rebuilt, so the form knows it has been seen.
     if (value == 0) homeReturnRevision.value++;
     setState(() => index = value);
-    _pageController.jumpToPage(value);
   }
 
   void _showManual(BuildContext context) => showModalBottomSheet<void>(
@@ -297,54 +239,219 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
   );
 }
 
-class _ReactivePage extends StatelessWidget {
-  const _ReactivePage({required this.viewModel, required this.builder});
+/// Shows one tab at a time and moves between them the way they lie in the
+/// bar: going right, the next page comes from the right.
+///
+/// Only the tab on screen exists. The one being left is kept just until it has
+/// finished leaving, so a write never rebuilds four screens to show one.
+class _TabStage extends StatefulWidget {
+  const _TabStage({required this.index, required this.child});
 
-  final SpendWiseViewModel viewModel;
-  final Widget Function() builder;
+  final int index;
+  final Widget child;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: viewModel,
-    builder: (context, _) => RepaintBoundary(child: builder()),
+  State<_TabStage> createState() => _TabStageState();
+}
+
+class _TabStageState extends State<_TabStage> {
+  int _direction = 1;
+
+  @override
+  void didUpdateWidget(_TabStage old) {
+    super.didUpdateWidget(old);
+    if (old.index != widget.index) {
+      _direction = widget.index > old.index ? 1 : -1;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: Motion.of(context, Motion.base),
+    switchInCurve: Motion.curve,
+    switchOutCurve: Curves.easeInCubic,
+    layoutBuilder: (current, previous) =>
+        Stack(fit: StackFit.expand, children: [...previous, ?current]),
+    transitionBuilder: (child, animation) {
+      final arriving = child.key == ValueKey(widget.index);
+      final from = .08 * _direction * (arriving ? 1 : -1);
+      return IgnorePointer(
+        ignoring: !arriving,
+        child: FadeTransition(
+          opacity: CurvedAnimation(
+            parent: animation,
+            // Fade through, not across: two ledgers overlaid is a smear.
+            curve: const Interval(.35, 1),
+          ),
+          child: SlideTransition(
+            position: Tween(
+              begin: Offset(from, 0),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        ),
+      );
+    },
+    child: KeyedSubtree(
+      key: ValueKey(widget.index),
+      child: RepaintBoundary(child: widget.child),
+    ),
   );
 }
 
-class _DecisionIcon extends StatelessWidget {
-  const _DecisionIcon({required this.count, this.selected = false});
+/// Four words and one action.
+///
+/// Words rather than icons, because none of these four has a picture people
+/// already agree on. Adding an entry sits beside them, not among them: it is a
+/// thing to do, not a place to be.
+class _WordBar extends StatelessWidget {
+  const _WordBar({
+    required this.barKey,
+    required this.words,
+    required this.selected,
+    required this.onSelected,
+    required this.onAdd,
+  });
 
-  final int count;
-  final bool selected;
+  final Key barKey;
+  final List<String> words;
+  final int selected;
+  final ValueChanged<int> onSelected;
+
+  /// Null until there is an account to add to.
+  final VoidCallback? onAdd;
+
+  static const _height = 58.0;
 
   @override
-  Widget build(BuildContext context) {
-    final icon = Icon(
-      selected ? Icons.help_center_rounded : Icons.help_center_outlined,
-    );
-    if (count == 0) return icon;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        icon,
-        Positioned(
-          top: -5,
-          right: -9,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-            color: SpendWiseColors.spend,
-            child: Text(
-              count > 9 ? '9+' : '$count',
-              style: TextStyle(
-                fontFamily: SpendWiseType.sans,
-                fontSize: 9,
-                height: 1.3,
-                fontWeight: FontWeight.w700,
-                color: SpendWiseColors.bg,
+  Widget build(BuildContext context) => DecoratedBox(
+    // The page dissolves under the bar instead of being cut by it.
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          SpendWiseColors.bg.withValues(alpha: 0),
+          SpendWiseColors.bg.withValues(alpha: .94),
+        ],
+        stops: const [0, .55],
+      ),
+    ),
+    child: SafeArea(
+      top: false,
+      minimum: const EdgeInsets.only(bottom: 14),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 18, 14, 0),
+        child: Row(
+          children: [
+            Expanded(
+              child: Material(
+                key: barKey,
+                color: SpendWiseColors.surfaceRaised,
+                shape: StadiumBorder(
+                  side: BorderSide(color: SpendWiseColors.line),
+                ),
+                child: SizedBox(
+                  height: _height,
+                  child: Padding(
+                    padding: const EdgeInsets.all(5),
+                    child: Stack(
+                      children: [
+                        AnimatedAlign(
+                          duration: Motion.of(context, Motion.base),
+                          curve: Motion.curve,
+                          alignment: Alignment(
+                            -1 + 2 * selected / (words.length - 1),
+                            0,
+                          ),
+                          child: FractionallySizedBox(
+                            widthFactor: 1 / words.length,
+                            heightFactor: 1,
+                            child: DecoratedBox(
+                              decoration: ShapeDecoration(
+                                color: SpendWiseColors.fg.withValues(
+                                  alpha: .09,
+                                ),
+                                shape: const StadiumBorder(),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            for (var i = 0; i < words.length; i++)
+                              Expanded(child: _word(context, i)),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (onAdd != null) ...[
+              const SizedBox(width: 10),
+              Tooltip(
+                message: 'Record something by hand',
+                child: Pressable(
+                  onTap: onAdd,
+                  borderRadius: BorderRadius.circular(_height / 2),
+                  child: Container(
+                    width: _height,
+                    height: _height,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: SpendWiseColors.keep,
+                    ),
+                    child: Icon(
+                      Icons.add_rounded,
+                      size: 26,
+                      color: SpendWiseColors.ground.isLight
+                          ? Colors.white
+                          : SpendWiseColors.bg,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _word(BuildContext context, int i) => Semantics(
+    selected: i == selected,
+    button: true,
+    child: InkWell(
+      customBorder: const StadiumBorder(),
+      onTap: () => onSelected(i),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: AnimatedDefaultTextStyle(
+              duration: Motion.of(context, Motion.quick),
+              style: SpendWiseType.eyebrow.copyWith(
+                fontSize: 13,
+                letterSpacing: -.1,
+                fontWeight: FontWeight.w600,
+                color: i == selected ? SpendWiseColors.fg : SpendWiseColors.dim,
+              ),
+              // Held near one size: four words shrunk to fit by different
+              // amounts read as four different kinds of thing.
+              child: Text(
+                words[i],
+                maxLines: 1,
+                textScaler: MediaQuery.textScalerOf(context)
+                    .clamp(maxScaleFactor: 1.12),
               ),
             ),
           ),
         ),
-      ],
-    );
-  }
+      ),
+    ),
+  );
 }

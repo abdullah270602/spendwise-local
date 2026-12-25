@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'ground.dart';
+import 'motion.dart';
 import 'palette.dart';
 
 /// The palette is the one signed off in `design/shape.html`: three semantic
@@ -198,52 +199,70 @@ mixin GroundAware on CustomPainter {
       old is! GroundAware || old.groundStamp != groundStamp;
 }
 
-/// Type is the other half of the identity: Archivo set tight and heavy for
-/// figures, JetBrains Mono for anything the user reads as data rather than
-/// prose (dates, evidence, account digits, axis ticks).
+/// Type is one family in two widths. Mona Sans Wide is for money and nothing
+/// else, so a figure is recognisable as a figure before it is read; the
+/// regular width carries every word. There is no monospace and nothing is set
+/// in capitals: figures line up because they are tabular.
 abstract final class SpendWiseType {
-  static const sans = 'Archivo';
-  static const mono = 'JetBrainsMono';
+  static const sans = 'MonaSans';
+  static const wide = 'MonaSansWide';
 
-  /// The one big number on a screen (total tracked, a rule's count).
+  /// Figures share one width so columns line up. The set's tabular zero is
+  /// slashed, which reads as code; stylistic set 8 is the plain one.
+  static const _tabular = [
+    FontFeature.tabularFigures(),
+    FontFeature.stylisticSet(8),
+  ];
+
+  /// The answer on Home. One per app.
+  static const hero = TextStyle(
+    fontFamily: wide,
+    fontSize: 54,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -2.2,
+    height: 1.02,
+    fontFeatures: _tabular,
+  );
+
+  /// The one big number on any other screen.
   static const figure = TextStyle(
-    fontFamily: sans,
-    fontSize: 34,
-    fontWeight: FontWeight.w700,
-    letterSpacing: -1.2,
+    fontFamily: wide,
+    fontSize: 38,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -1.3,
     height: 1.05,
-    fontFeatures: [FontFeature.tabularFigures()],
+    fontFeatures: _tabular,
   );
 
   /// Screen-opening statement ("14 alerts, 2 decisions.").
   static const statement = TextStyle(
     fontFamily: sans,
-    fontSize: 27,
-    fontWeight: FontWeight.w700,
+    fontSize: 28,
+    fontWeight: FontWeight.w600,
     letterSpacing: -.7,
-    height: 1.2,
+    height: 1.18,
   );
 
-  /// A month name, a screen title.
+  /// A screen title.
   static const title = TextStyle(
     fontFamily: sans,
-    fontSize: 24,
-    fontWeight: FontWeight.w700,
+    fontSize: 26,
+    fontWeight: FontWeight.w600,
     letterSpacing: -.6,
     height: 1.15,
   );
 
-  /// Legend values on Home, balances in a block.
+  /// Secondary figures: in, gone, a balance.
   static const amount = TextStyle(
-    fontFamily: sans,
-    fontSize: 22,
-    fontWeight: FontWeight.w700,
+    fontFamily: wide,
+    fontSize: 20,
+    fontWeight: FontWeight.w600,
     letterSpacing: -.5,
-    height: 1.15,
-    fontFeatures: [FontFeature.tabularFigures()],
+    height: 1.2,
+    fontFeatures: _tabular,
   );
 
-  /// Lead line inside a card or rule.
+  /// Lead line inside a sheet, panel or question.
   static const lead = TextStyle(
     fontFamily: sans,
     fontSize: 17,
@@ -252,55 +271,74 @@ abstract final class SpendWiseType {
     height: 1.35,
   );
 
-  /// Register rows, block names -- the densest readable size.
-  static const row = TextStyle(fontFamily: sans, fontSize: 15, height: 1.25);
+  /// Names in a list.
+  static const row = TextStyle(
+    fontFamily: sans,
+    fontSize: 15.5,
+    fontWeight: FontWeight.w500,
+    letterSpacing: -.1,
+    height: 1.3,
+  );
 
   static const rowStrong = TextStyle(
     fontFamily: sans,
-    fontSize: 15,
+    fontSize: 15.5,
     fontWeight: FontWeight.w600,
-    height: 1.25,
-    fontFeatures: [FontFeature.tabularFigures()],
+    letterSpacing: -.1,
+    height: 1.3,
+    fontFeatures: _tabular,
   );
 
   static TextStyle get body => TextStyle(
     fontFamily: sans,
-    fontSize: 14,
+    fontSize: 14.5,
     height: 1.45,
     color: SpendWiseColors.dim,
   );
 
-  /// Uppercase tracked eyebrow, e.g. SEPTEMBER / WHAT HAPPENED TO IT.
+  /// The quiet label over a figure or a group. Sentence case, always.
   static TextStyle get eyebrow => TextStyle(
     fontFamily: sans,
-    fontSize: 11,
-    fontWeight: FontWeight.w600,
-    letterSpacing: 2.0,
-    height: 1.3,
+    fontSize: 13.5,
+    fontWeight: FontWeight.w500,
+    height: 1.35,
+    fontFeatures: _tabular,
     color: SpendWiseColors.dim,
   );
 
-  /// Data, not prose: day headers, account digits, evidence text.
+  /// Dates, times, account digits.
   static TextStyle get meta => TextStyle(
-    fontFamily: mono,
-    fontSize: 11,
-    letterSpacing: .5,
+    fontFamily: sans,
+    fontSize: 13,
     height: 1.4,
+    fontFeatures: _tabular,
     color: SpendWiseColors.dim,
   );
 
   static TextStyle get metaTight => TextStyle(
-    fontFamily: mono,
-    fontSize: 10,
-    letterSpacing: 1.4,
+    fontFamily: sans,
+    fontSize: 12.5,
+    fontWeight: FontWeight.w500,
     height: 1.3,
+    fontFeatures: _tabular,
     color: SpendWiseColors.dim,
   );
 }
 
+/// Three radii: things you press, things that hold rows, things that rise.
+abstract final class SpendWiseRadius {
+  static const control = BorderRadius.all(Radius.circular(14));
+  static const panel = BorderRadius.all(Radius.circular(22));
+  static const sheet = BorderRadius.vertical(top: Radius.circular(30));
+}
+
 abstract final class SpendWiseTheme {
   /// Horizontal page gutter. Every screen uses this and only this.
-  static const gutter = 22.0;
+  static const gutter = 24.0;
+
+  /// Room a tab leaves at its foot so its last line clears the floating bar.
+  static double footer(BuildContext context) =>
+      104 + MediaQuery.viewPaddingOf(context).bottom;
 
   /// The app on graphite.
   ///
@@ -343,9 +381,20 @@ abstract final class SpendWiseTheme {
       scaffoldBackgroundColor: SpendWiseColors.bg,
       fontFamily: SpendWiseType.sans,
       useMaterial3: true,
+      // Pressing is answered by the thing itself, not by a ripple.
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: SpendWiseColors.fg.withValues(alpha: .05),
     );
 
     return base.copyWith(
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {TargetPlatform.android: GlazePageTransitions()},
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: SpendWiseColors.keep,
+        selectionColor: SpendWiseColors.keep.withValues(alpha: .28),
+        selectionHandleColor: SpendWiseColors.keep,
+      ),
       dividerColor: SpendWiseColors.line,
       dividerTheme: DividerThemeData(
         color: SpendWiseColors.line,
@@ -404,18 +453,14 @@ abstract final class SpendWiseTheme {
           letterSpacing: -.4,
         ),
       ),
-      // Cards are square-cornered outlines, never raised panels: the design
-      // reads as printed matter, and a rounded radius on every block is what
-      // made the old build read as a generic app.
+      // A card holds a group of rows and is told apart by its fill alone: no
+      // outline, no shadow.
       cardTheme: CardThemeData(
-        color: SpendWiseColors.bg,
+        color: SpendWiseColors.surfaceRaised,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.zero,
-          side: BorderSide(color: SpendWiseColors.edge),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: SpendWiseRadius.panel),
       ),
       listTileTheme: ListTileThemeData(
         iconColor: SpendWiseColors.dim,
@@ -430,94 +475,71 @@ abstract final class SpendWiseTheme {
         contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       ),
       inputDecorationTheme: InputDecorationTheme(
-        filled: false,
+        filled: true,
+        fillColor: SpendWiseColors.fg.withValues(alpha: .05),
         hintStyle: TextStyle(color: SpendWiseColors.dim),
-        contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.zero,
-          borderSide: BorderSide(color: SpendWiseColors.edge),
+        labelStyle: TextStyle(color: SpendWiseColors.dim),
+        floatingLabelStyle: TextStyle(color: SpendWiseColors.dim),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
         ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.zero,
-          borderSide: BorderSide(color: SpendWiseColors.edge),
+        border: const OutlineInputBorder(
+          borderRadius: SpendWiseRadius.control,
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: const OutlineInputBorder(
+          borderRadius: SpendWiseRadius.control,
+          borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.zero,
-          borderSide: BorderSide(color: SpendWiseColors.fg, width: 1.5),
-        ),
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: SpendWiseColors.bg,
-        surfaceTintColor: Colors.transparent,
-        indicatorColor: Colors.transparent,
-        elevation: 0,
-        height: 62,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        iconTheme: WidgetStateProperty.resolveWith(
-          (states) => IconThemeData(
-            size: 21,
-            color: states.contains(WidgetState.selected)
-                ? SpendWiseColors.fg
-                : SpendWiseColors.dim,
-          ),
-        ),
-        labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => TextStyle(
-            fontFamily: SpendWiseType.sans,
-            fontSize: 10,
-            letterSpacing: .3,
-            fontWeight: states.contains(WidgetState.selected)
-                ? FontWeight.w700
-                : FontWeight.w500,
-            color: states.contains(WidgetState.selected)
-                ? SpendWiseColors.fg
-                : SpendWiseColors.dim,
-          ),
+          borderRadius: SpendWiseRadius.control,
+          borderSide: BorderSide(color: SpendWiseColors.keep, width: 1.5),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: SpendWiseColors.fg,
           foregroundColor: SpendWiseColors.bg,
-          minimumSize: const Size(48, 48),
-          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+          minimumSize: const Size(48, 52),
+          shape: const StadiumBorder(),
           textStyle: const TextStyle(
             fontFamily: SpendWiseType.sans,
-            fontWeight: FontWeight.w700,
-            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            fontSize: 15,
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: SpendWiseColors.fg,
-          minimumSize: const Size(48, 48),
+          minimumSize: const Size(48, 52),
           side: BorderSide(color: SpendWiseColors.edge),
-          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+          shape: const StadiumBorder(),
           textStyle: const TextStyle(
             fontFamily: SpendWiseType.sans,
             fontWeight: FontWeight.w600,
-            fontSize: 14,
+            fontSize: 15,
           ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: SpendWiseColors.keep,
-          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+          shape: const StadiumBorder(),
           textStyle: const TextStyle(
             fontFamily: SpendWiseType.sans,
             fontWeight: FontWeight.w600,
-            fontSize: 14,
+            fontSize: 15,
           ),
         ),
       ),
       chipTheme: base.chipTheme.copyWith(
-        backgroundColor: SpendWiseColors.bg,
+        backgroundColor: SpendWiseColors.surfaceRaised,
         selectedColor: SpendWiseColors.fg,
         checkmarkColor: SpendWiseColors.bg,
-        side: BorderSide(color: SpendWiseColors.edge),
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+        side: BorderSide.none,
+        shape: const StadiumBorder(),
         labelStyle: const TextStyle(
           fontFamily: SpendWiseType.sans,
           fontSize: 12,
@@ -531,19 +553,16 @@ abstract final class SpendWiseTheme {
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: SpendWiseColors.bg,
+        backgroundColor: SpendWiseColors.surfaceRaised,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.zero,
-          side: BorderSide(color: SpendWiseColors.edge),
-        ),
-        titleTextStyle: SpendWiseType.lead,
+        shape: RoundedRectangleBorder(borderRadius: SpendWiseRadius.panel),
+        titleTextStyle: SpendWiseType.lead.copyWith(color: SpendWiseColors.fg),
         contentTextStyle: SpendWiseType.body,
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: SpendWiseColors.bg,
+        backgroundColor: SpendWiseColors.surfaceRaised,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+        shape: RoundedRectangleBorder(borderRadius: SpendWiseRadius.sheet),
         dragHandleColor: SpendWiseColors.edge,
       ),
       snackBarTheme: SnackBarThemeData(
@@ -554,7 +573,7 @@ abstract final class SpendWiseTheme {
           fontSize: 13.5,
           fontWeight: FontWeight.w600,
         ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+        shape: RoundedRectangleBorder(borderRadius: SpendWiseRadius.control),
         behavior: SnackBarBehavior.floating,
       ),
       switchTheme: SwitchThemeData(

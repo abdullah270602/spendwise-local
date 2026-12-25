@@ -38,21 +38,19 @@ flutter:
   assets:
     - assets/fonts/
   fonts:
-    - family: Archivo
+    - family: MonaSans
       fonts:
-        - asset: assets/fonts/Archivo-Regular.ttf
+        - asset: assets/fonts/MonaSans-400.ttf
           weight: 400
-        - asset: assets/fonts/Archivo-Medium.ttf
+        - asset: assets/fonts/MonaSans-500.ttf
           weight: 500
-        - asset: assets/fonts/Archivo-SemiBold.ttf
+        - asset: assets/fonts/MonaSans-600.ttf
           weight: 600
-        - asset: assets/fonts/Archivo-Bold.ttf
+        - asset: assets/fonts/MonaSans-700.ttf
           weight: 700
-        - asset: assets/fonts/Archivo-ExtraBold.ttf
-          weight: 800
-    - family: JetBrainsMono
+    - family: MonaSansWide
       fonts:
-        - asset: assets/fonts/JetBrainsMono-Regular.ttf
-          weight: 400
-        - asset: assets/fonts/JetBrainsMono-Medium.ttf
+        - asset: assets/fonts/MonaSansWide-500.ttf
           weight: 500
+        - asset: assets/fonts/MonaSansWide-600.ttf
+          weight: 600

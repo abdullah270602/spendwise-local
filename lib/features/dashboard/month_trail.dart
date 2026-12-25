@@ -1,0 +1,102 @@
+import '../../app/period_figures.dart';
+import '../shell/spendwise_view_model.dart';
+import 'home_savings.dart';
+
+/// One evening of the period: what was still yours when the day closed.
+class DayClose {
+  const DayClose({
+    required this.day,
+    required this.kept,
+    required this.saved,
+    required this.received,
+    required this.spent,
+  });
+
+  final DateTime day;
+
+  /// Running, from the start of the period to the end of this day.
+  final int kept;
+  final int saved;
+
+  /// This day alone.
+  final int received;
+  final int spent;
+}
+
+/// The period Home covers, evening by evening.
+///
+/// Each evening is the same sum [homeFigures] makes, stopped earlier, so the
+/// last one is Home's own figure by construction and the form can never
+/// disagree with the number above it.
+List<DayClose> monthTrail(SpendWiseViewModel viewModel, HomeFigures figures) {
+  final held = {
+    for (final debt in viewModel.uiDebts)
+      if (debt.isHeld) debt.id,
+  };
+  final savings = {
+    for (final account in viewModel.accounts)
+      if (!account.isIncluded) account.id,
+  };
+  final inside = [
+    for (final item in viewModel.transactions)
+      if (!item.occurredAt.toLocal().isBefore(figures.from) &&
+          item.occurredAt.toLocal().isBefore(figures.to))
+        item,
+  ];
+
+  final trail = <DayClose>[];
+  var day = figures.from;
+  var received = 0, spent = 0;
+  while (day.isBefore(figures.to)) {
+    final next = DateTime(day.year, day.month, day.day + 1);
+    final until = periodFigures(
+      transactions: inside,
+      from: figures.from,
+      to: next,
+      heldDebtIds: held,
+    );
+    trail.add(
+      DayClose(
+        day: day,
+        kept: until.kept,
+        saved: savedInWindow(
+          transactions: inside,
+          savingsAccountIds: savings,
+          from: figures.from,
+          to: next,
+        ),
+        received: until.received - received,
+        spent: until.spent - spent,
+      ),
+    );
+    received = until.received;
+    spent = until.spent;
+    day = next;
+  }
+  return trail;
+}
+
+/// How many days the period will have when it is over.
+///
+/// Only a calendar month and a payday cycle have an end to look forward to; a
+/// rolling window is always already full.
+int daysInPeriod(HomePeriod period, HomeFigures figures) {
+  final elapsed = figures.to.difference(figures.from).inHours / 24;
+  final from = figures.from;
+  final end = switch (period.kind) {
+    HomePeriodKind.calendarMonth => DateTime(from.year, from.month + 1),
+    HomePeriodKind.dayRange when period.endDay <= 0 => DateTime(
+      from.year,
+      from.month + 1,
+      from.day,
+    ),
+    HomePeriodKind.dayRange => DateTime(
+      from.year,
+      period.endDay >= period.startDay ? from.month : from.month + 1,
+      period.endDay + 1,
+    ),
+    _ => figures.to,
+  };
+  final whole = end.difference(from).inHours / 24;
+  return whole > elapsed ? whole.round() : elapsed.round();
+}

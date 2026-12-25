@@ -808,7 +808,7 @@ class _SeismographPainter extends CustomPainter with GroundAware {
         text: TextSpan(
           text: row.labelText,
           style: TextStyle(
-            fontFamily: SpendWiseType.mono,
+            fontFamily: SpendWiseType.sans,
             fontSize: 8.5,
             fontWeight: row.isClamped ? FontWeight.w700 : FontWeight.w400,
             color: row.labelColor.withValues(alpha: labelAlpha),

@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../../app/category_tones.dart';
+import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
 import 'dashboard_screen.dart';
 import 'home_categories.dart';
 import 'home_savings.dart';
+import 'month_form.dart';
+import 'month_trail.dart';
 
 /// Home, at Home's size, drawn by Home's own widgets.
 ///
@@ -18,11 +21,18 @@ import 'home_savings.dart';
 class HomePreview extends StatelessWidget {
   const HomePreview({
     super.key,
+    required this.viewModel,
     required this.figures,
     required this.style,
     required this.extra,
+    this.period,
     this.label,
   });
+
+  final SpendWiseViewModel viewModel;
+
+  /// The window being tried on, when it is not the one in force.
+  final HomePeriod? period;
 
   final HomeFigures figures;
   final HomeSavingsStyle style;
@@ -34,52 +44,32 @@ class HomePreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final kept = figures.kept;
-    final saved = figures.saved;
-    // "Only what I can spend" reduces the ribbon it is dividing rather than
-    // adding a branch to it: choosing not to see savings means not seeing them.
-    final asideFromShape = style == HomeSavingsStyle.available
-        ? saved.clamp(0, kept < 0 ? 0 : kept)
-        : 0;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Eyebrow(
-          label ?? 'On Home',
-          trailing: Text(
-            '${formatMinor(figures.received, cents: false)} in',
-            style: SpendWiseType.eyebrow,
-          ),
+        MonthHeadline(
+          kept: figures.kept,
+          savedMinor: figures.saved,
+          setsSavingAside: style.setsSavingAside,
+          on: label,
         ),
-        const SizedBox(height: 10),
-        FlowShape(
-          // A new key on every choice, so the ribbon draws itself in again
-          // rather than blinking into its new arrangement. The choice and its
-          // answer then feel like one gesture.
-          key: ValueKey('${style.id}|${extra.id}'),
+        const SizedBox(height: 8),
+        // The same form Home draws, morphing between choices rather than
+        // replaying, so what a choice changes is what is seen to move.
+        MonthForm(
+          trail: monthTrail(viewModel, figures),
+          days: daysInPeriod(period ?? viewModel.uiHomePeriod, figures),
           height: 132,
-          // Quicker than Home's own pour on purpose -- this replays on every
-          // option tap, and a preview that took Home's full 1300ms to answer
-          // each choice would feel sluggish rather than considered.
-          duration: const Duration(milliseconds: 560),
-          receivedMinor: figures.received,
-          keptMinor: kept - asideFromShape,
-          spentMinor: figures.spent,
-          savedMinor: saved,
-          saved: switch (style) {
-            HomeSavingsStyle.siblings => SavedTreatment.branch,
-            HomeSavingsStyle.divided => SavedTreatment.inset,
-            HomeSavingsStyle.seam => SavedTreatment.seam,
-            _ => SavedTreatment.none,
-          },
+          duration: Motion.hero * .5,
+          setsSavingAside: style.setsSavingAside,
+          showsSaving: style == HomeSavingsStyle.divided,
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         MonthLegend(
           received: figures.received,
-          kept: kept,
+          kept: figures.kept,
           spent: figures.spent,
-          savedMinor: saved,
+          savedMinor: figures.saved,
           setsSavingAside: style.setsSavingAside,
           namesTheSaving: style.namesTheSaving,
         ),
@@ -108,10 +98,7 @@ class _Underneath extends StatelessWidget {
     final saved = figures.saved;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.only(top: 11),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: SpendWiseColors.line)),
-      ),
+      padding: const EdgeInsets.only(top: 4),
       child: switch (extra) {
         HomeSavingsExtra.balance => Eyebrow(
           'Savings',

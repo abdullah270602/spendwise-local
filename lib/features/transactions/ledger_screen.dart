@@ -27,9 +27,18 @@ import 'transaction_details_screen.dart';
 final ledgerCategoryRequest = ValueNotifier<String?>(null);
 
 class LedgerScreen extends StatefulWidget {
-  const LedgerScreen({super.key, required this.viewModel});
+  const LedgerScreen({
+    super.key,
+    required this.viewModel,
+    this.decisions = 0,
+    this.onOpenReview,
+  });
 
   final SpendWiseViewModel viewModel;
+
+  /// Questions waiting in Review, and the way to them.
+  final int decisions;
+  final VoidCallback? onOpenReview;
 
   @override
   State<LedgerScreen> createState() => _LedgerScreenState();

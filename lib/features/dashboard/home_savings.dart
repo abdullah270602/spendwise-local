@@ -32,22 +32,15 @@ enum HomeSavingsStyle {
   /// Received splits three ways at once.
   siblings(
     id: 'siblings',
-    title: 'Saving gets its own branch',
-    detail: 'Beside kept and gone. "Still yours" then means what is liquid.',
+    title: 'Saving counted on its own',
+    detail: 'Out of the figure, and named beside what came in and what left.',
   ),
 
   /// Kept keeps its meaning; the saved part is bracketed inside it.
   divided(
     id: 'divided',
     title: 'Marked inside what is still yours',
-    detail: 'Saved money is yours, so it divides that figure, not rivals it.',
-  ),
-
-  /// The same division, drawn as a seam within the kept ribbon.
-  seam(
-    id: 'seam',
-    title: 'A seam in the shape',
-    detail: 'The same, drawn inside the ribbon instead of beneath it.',
+    detail: 'The figure keeps it. The form shows it as the rim of each disc.',
   );
 
   const HomeSavingsStyle({
@@ -61,8 +54,7 @@ enum HomeSavingsStyle {
   final String detail;
 
   /// Whether the shape itself has to draw the saved portion.
-  bool get changesTheShape =>
-      this == siblings || this == divided || this == seam;
+  bool get changesTheShape => this == siblings || this == divided;
 
   /// Whether saving is counted out of the headline figure, which is what
   /// turns "still yours" into "available".
@@ -82,6 +74,8 @@ enum HomeSavingsStyle {
     for (final style in values) {
       if (style.id == id) return style;
     }
+    // A second way of drawing the same thing, folded into the first.
+    if (id == 'seam') return divided;
     if (id == 'balance' || id == 'moved') return off;
     return available;
   }

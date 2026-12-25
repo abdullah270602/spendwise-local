@@ -46,6 +46,7 @@ class _BrightnessScreenState extends State<BrightnessScreen> {
     return ChooserScreen(
       title: 'Light or dark',
       preview: HomePreview(
+        viewModel: viewModel,
         figures: figures,
         style: HomeSavingsStyle.fromId(
           viewModel.uiViewPreference('home_savings'),

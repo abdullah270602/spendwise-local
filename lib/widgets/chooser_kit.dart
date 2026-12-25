@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../app/motion.dart';
 import '../app/theme.dart';
+import 'glaze_kit.dart';
 import 'shape_kit.dart';
 
 /// One preview, held still, and the choices that change it.
@@ -58,9 +60,6 @@ class ChooserScreen extends StatelessWidget {
           Container(
             width: double.infinity,
             padding: _previewPadding,
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: SpendWiseColors.line)),
-            ),
             child: _PinnedPreview(
               maxHeight:
                   constraints.maxHeight * _previewShareOfScreen -
@@ -221,72 +220,52 @@ class ChoiceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mark = tone ?? SpendWiseColors.keep;
-    // AnimatedContainer does not consult the platform's reduced-motion flag
-    // by itself -- honouring it is opt-in, per widget -- so the border that
-    // thickens and takes the accent went on thickening for someone who had
-    // asked the whole system to stop moving. The choice still lands and still
-    // looks selected; it simply arrives rather than travels.
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 140);
+    final duration = Motion.of(context, Motion.base);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: InkWell(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: duration,
-          curve: Curves.easeOut,
-          padding: const EdgeInsets.fromLTRB(13, 13, 14, 13),
-          decoration: BoxDecoration(
-            border: Border.all(
-              color: selected ? mark : SpendWiseColors.edge,
-              width: selected ? 1.4 : 1,
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Semantics(
+        selected: selected,
+        child: Pressable(
+          onTap: onTap,
+          borderRadius: SpendWiseRadius.control,
+          child: AnimatedContainer(
+            duration: duration,
+            curve: Motion.curve,
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            decoration: BoxDecoration(
+              color: selected
+                  ? mark.withValues(alpha: .13)
+                  : mark.withValues(alpha: 0),
+              borderRadius: SpendWiseRadius.control,
             ),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              if (leading != null) ...[
-                leading!,
-                const SizedBox(width: 13),
-              ] else ...[
-                Container(
-                  width: 14,
-                  height: 14,
-                  margin: const EdgeInsets.only(right: 13),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: selected ? mark : SpendWiseColors.edge,
-                      width: 1.5,
-                    ),
-                    color: selected ? mark : Colors.transparent,
+            child: Row(
+              children: [
+                if (leading != null) ...[leading!, const SizedBox(width: 14)],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(title, style: SpendWiseType.rowStrong),
+                      if (detail != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          detail!,
+                          style: SpendWiseType.body.copyWith(fontSize: 13.5),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      title,
-                      style: SpendWiseType.rowStrong.copyWith(fontSize: 14),
-                    ),
-                    if (detail != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        detail!,
-                        style: SpendWiseType.body.copyWith(
-                          fontSize: 12.5,
-                          color: SpendWiseColors.dim,
-                        ),
-                      ),
-                    ],
-                  ],
+                const SizedBox(width: 12),
+                AnimatedScale(
+                  scale: selected ? 1 : 0,
+                  duration: duration,
+                  curve: Motion.curve,
+                  child: Icon(Icons.check_rounded, size: 20, color: mark),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

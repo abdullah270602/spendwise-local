@@ -42,6 +42,7 @@ class _PaletteScreenState extends State<PaletteScreen> {
     return ChooserScreen(
       title: 'Colour',
       preview: HomePreview(
+        viewModel: viewModel,
         figures: figures,
         style: HomeSavingsStyle.fromId(
           viewModel.uiViewPreference('home_savings'),

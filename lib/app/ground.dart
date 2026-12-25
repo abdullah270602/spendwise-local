@@ -57,7 +57,7 @@ final class Ground {
   final String id;
   final Brightness brightness;
 
-  /// Everything sits on this; there is no second surface colour.
+  /// Everything sits on this.
   final Color bg;
 
   /// Primary text and the only "solid block" fill.
@@ -72,7 +72,7 @@ final class Ground {
   /// Visible edge: borders that must read as a boundary.
   final Color edge;
 
-  /// The one panel fill that is not the ground, used by Notification sources.
+  /// What rises off the ground: the bar, a sheet, a panel of rows.
   final Color raised;
 
   /// A pale wash of the accent. Legacy; kept so the alias still resolves.
@@ -101,47 +101,41 @@ final class Ground {
 
   bool get isLight => brightness == Brightness.light;
 
-  /// The ground the app has always had: near-black, signed off in
-  /// `design/shape.html`.
+  /// Kiln-dark: a black with petrol in it, so the glazes sit in something
+  /// rather than on nothing.
   static const graphite = Ground(
     id: 'graphite',
     brightness: Brightness.dark,
-    bg: Color(0xFF0F1113),
-    fg: Color(0xFFE9E7E2),
-    dim: Color(0xFF7A8084),
-    line: Color(0xFF1C2023),
-    edge: Color(0xFF282D31),
-    raised: Color(0xFF15181B),
-    accentMuted: Color(0xFF1A2321),
-    warning: Color(0xFFC9A45A),
+    bg: Color(0xFF0B1113),
+    fg: Color(0xFFEDF3F2),
+    dim: Color(0xFF8A9A9C),
+    line: Color(0xFF172023),
+    edge: Color(0xFF2A373A),
+    raised: Color(0xFF131B1E),
+    accentMuted: Color(0xFF16282C),
+    warning: Color(0xFFE3B95F),
     keptBranchAlpha: .30,
     spentBranchAlpha: .48,
     savedBranchAlpha: .34,
     seamAlpha: .30,
   );
 
-  /// Warm paper: the ground the app already prints on.
-  ///
-  /// `0xFFFAF9F6` and `0xFF17191A` are `_paper` and `_ink` from
-  /// `lib/features/reports/spending_report.dart`, byte for byte, and `dim` is
-  /// its `_muted`. This is the whole argument for choosing it over a pure
-  /// white or a cool grey: anybody who has opened a SpendWise PDF has already
-  /// seen this ground carrying this typography, so a light screen is the app
-  /// agreeing with its own export rather than becoming a second product.
+  /// Bisque under daylight: a cool off-white, with pure white kept for the
+  /// surfaces that rise off it.
   static const paper = Ground(
     id: 'paper',
     brightness: Brightness.light,
-    bg: Color(0xFFFAF9F6),
-    fg: Color(0xFF17191A),
-    dim: Color(0xFF6B7176),
-    line: Color(0xFFE8E6DF),
-    edge: Color(0xFFD2CFC6),
-    raised: Color(0xFFF2F0EA),
-    accentMuted: Color(0xFFE5EBE6),
+    bg: Color(0xFFF1F4F3),
+    fg: Color(0xFF0D1719),
+    dim: Color(0xFF55656A),
+    line: Color(0xFFDFE6E5),
+    edge: Color(0xFFC2CDCC),
+    raised: Color(0xFFFFFFFF),
+    accentMuted: Color(0xFFDCEBEC),
     // Relit like every other tone, then darkened until it clears 4.5:1: the
     // amber that reads as a warning on graphite is 2.2:1 on paper, which is
     // decoration rather than a warning.
-    warning: Color(0xFF926C20),
+    warning: Color(0xFF82600F),
     keptBranchAlpha: .44,
     spentBranchAlpha: .51,
     savedBranchAlpha: .33,

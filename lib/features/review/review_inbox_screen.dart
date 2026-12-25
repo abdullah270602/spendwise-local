@@ -16,6 +16,22 @@ import 'review_rules.dart';
 /// of the question being answered was still open.
 typedef _Reading = ({int entries, int waiting});
 
+/// Review as a place you go to, not a tab you live beside.
+class ReviewPage extends StatelessWidget {
+  const ReviewPage({super.key, required this.viewModel});
+
+  final SpendWiseViewModel viewModel;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(),
+    body: ListenableBuilder(
+      listenable: viewModel,
+      builder: (context, _) => ReviewInboxScreen(viewModel: viewModel),
+    ),
+  );
+}
+
 /// Review asks questions, not permissions. Fourteen uncertain alerts are not
 /// fourteen decisions — they are usually two, and answering one settles the
 /// whole group. One-by-one is still there for anyone who wants it.

@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../app/motion.dart';
 import '../app/theme.dart';
 import '../features/shell/spendwise_view_model.dart';
+import 'glaze_kit.dart';
 
 /// Amount without the currency code. Every dense surface in the redesign shows
 /// bare figures -- the currency is stated once per screen, not once per row,
@@ -39,7 +41,7 @@ class Eyebrow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = Text(
-      text.toUpperCase(),
+      text,
       style: SpendWiseType.eyebrow.copyWith(color: color),
     );
     if (trailing == null) return label;
@@ -69,81 +71,79 @@ class ViewToggle extends StatelessWidget {
   final ValueChanged<int> onSelected;
 
   @override
-  Widget build(BuildContext context) {
-    // AnimatedContainer does not consult the platform's reduced-motion flag
-    // by itself -- honouring it is opt-in, per widget -- so the fill sliding
-    // from one segment to the other kept sliding for someone who had asked
-    // the whole system to stop moving. Every other implicit animation in the
-    // app already gates its duration on this; these two segments were the
-    // only ones that opted out by saying nothing.
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 120);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border.all(color: SpendWiseColors.edge),
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Container(
+      padding: const EdgeInsets.all(4),
+      decoration: ShapeDecoration(
+        color: SpendWiseColors.fg.withValues(alpha: .06),
+        shape: const StadiumBorder(),
       ),
-      // Wraps rather than overflows. Three segments named honestly at twice
-      // the default text size are wider than a 360dp phone on their own, and
-      // a Row's answer to that is the yellow-and-black stripe. The screen
-      // that hit it first could only shrink the whole control from outside,
-      // which fixed the overflow by taking the tap targets back below the
-      // minimum -- the fault has to be fixed here, where the layout is.
-      child: Wrap(
-        children: [
-          for (var i = 0; i < options.length; i++)
-            Semantics(
-              selected: i == selected,
-              button: true,
-              child: InkWell(
-                onTap: i == selected ? null : () => onSelected(i),
-                child: AnimatedContainer(
-                  duration: duration,
-                  // Deliberately compact, and deliberately under the 48dp
-                  // Android tap-target guideline.
-                  //
-                  // Raising it to 48 was tried and reverted: it is a control
-                  // in a header beside a screen title, and at 48 it reads as
-                  // a slab rather than a switch. The owner made that call
-                  // knowing the guideline. Do not raise it again without
-                  // asking -- and if it is raised, the segments must be
-                  // centred with an Align, never with the Container's own
-                  // `alignment`, which makes a Container with no explicit
-                  // width expand to every pixel it is offered: that turned
-                  // three segments into three stacked full-width rows.
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 11,
-                    vertical: 7,
-                  ),
-                  color: i == selected
-                      ? SpendWiseColors.fg
-                      : Colors.transparent,
-                  child: Align(
-                    alignment: Alignment.center,
-                    widthFactor: 1,
-                    heightFactor: 1,
-                    child: Text(
-                      options[i].toUpperCase(),
-                      style: TextStyle(
-                        fontFamily: SpendWiseType.sans,
-                        fontSize: 10,
-                        letterSpacing: 1.2,
-                        fontWeight: i == selected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        color: i == selected
-                            ? SpendWiseColors.bg
-                            : SpendWiseColors.dim,
-                      ),
+      child: IntrinsicWidth(
+        child: Stack(
+          children: [
+            // One pill that travels, rather than one per option taking turns.
+            Positioned.fill(
+              child: AnimatedAlign(
+                duration: Motion.of(context, Motion.base),
+                curve: Motion.curve,
+                alignment: Alignment(
+                  options.length < 2
+                      ? 0
+                      : -1 + 2 * selected / (options.length - 1),
+                  0,
+                ),
+                child: FractionallySizedBox(
+                  widthFactor: 1 / options.length,
+                  heightFactor: 1,
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: SpendWiseColors.fg,
+                      shape: const StadiumBorder(),
                     ),
                   ),
                 ),
               ),
             ),
-        ],
+            Row(
+              children: [
+                for (var i = 0; i < options.length; i++)
+                  Expanded(
+                    child: Semantics(
+                      selected: i == selected,
+                      button: true,
+                      child: InkWell(
+                        customBorder: const StadiumBorder(),
+                        onTap: i == selected ? null : () => onSelected(i),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 40),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Center(
+                              widthFactor: 1,
+                              child: AnimatedDefaultTextStyle(
+                                duration: Motion.of(context, Motion.quick),
+                                style: SpendWiseType.eyebrow.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: i == selected
+                                      ? SpendWiseColors.bg
+                                      : SpendWiseColors.dim,
+                                ),
+                                child: Text(options[i], maxLines: 1),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// The Home screen in one object: a bar of everything that came in, splitting
@@ -878,8 +878,8 @@ class SegmentBar extends StatelessWidget {
     super.key,
     required this.weights,
     required this.colors,
-    this.height = 34,
-    this.gap = 2,
+    this.height = 10,
+    this.gap = 3,
     this.ids,
   });
 
@@ -932,7 +932,14 @@ class SegmentBar extends StatelessWidget {
                   curve: Curves.easeOutQuint,
                   builder: (context, width, _) => SizedBox(
                     width: width,
-                    child: ColoredBox(color: colors[i % colors.length]),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors[i % colors.length],
+                        borderRadius: BorderRadius.circular(
+                          math.min(height / 2, 6),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -953,39 +960,34 @@ class RegisterDay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(0, 15, 0, 7),
+    padding: const EdgeInsets.fromLTRB(0, 22, 0, 6),
     child: LayoutBuilder(
       builder: (context, space) => Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: [
-          // The date carries the sage tone the rest of the register never
-          // uses, so the eye finds the day boundary without a heavier rule
-          // or a gap.
-          //
-          // Bounded rather than made flexible. The label is not always
-          // "WED 16" -- out of the month scope it carries the month and the
-          // year, which at twice the text size is wider than a phone -- but
-          // a Flexible here would share the free space with the rule beside
-          // it, and the half the label did not use collected at the end of
-          // the row and pushed the day's net into the middle, out of line
-          // with every other figure on the screen.
           ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: space.maxWidth * .45),
+            constraints: BoxConstraints(maxWidth: space.maxWidth * .55),
             child: Text(
-              label.toUpperCase(),
+              label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: SpendWiseType.metaTight.copyWith(
-                color: SpendWiseColors.keep,
-                fontWeight: FontWeight.w500,
+              style: SpendWiseType.eyebrow.copyWith(
+                color: SpendWiseColors.fg,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
-          const SizedBox(width: 10),
-          Expanded(child: Container(height: 1, color: SpendWiseColors.line)),
-          const SizedBox(width: 10),
-          Text(total, style: SpendWiseType.metaTight),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              total,
+              textAlign: TextAlign.end,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: SpendWiseType.eyebrow,
+            ),
+          ),
         ],
       ),
     ),
@@ -1025,7 +1027,15 @@ class RegisterRow extends StatelessWidget {
     this.ownTransfer = false,
     this.onTap,
     this.pending = false,
+    this.disc,
+    this.share = 0,
   });
+
+  /// The tone of the entry's disc, usually its category's. Null draws none.
+  final Color? disc;
+
+  /// How large this entry is against the largest beside it, 0..1.
+  final double share;
 
   final String name;
   final String meta;
@@ -1119,34 +1129,23 @@ class RegisterRow extends StatelessWidget {
       // label above them: read out as they are drawn they would shout the
       // metadata in capitals, give the amount without saying which way it
       // went, and say nothing whatsoever about the pending dot.
-      child: InkWell(
+      child: Pressable(
         onTap: onTap,
         child: ExcludeSemantics(
-          child: Container(
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: SpendWiseColors.line)),
-            ),
-            padding: const EdgeInsets.symmetric(vertical: 9),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (disc != null) ...[
+                  Disc(color: disc!, share: share),
+                  const SizedBox(width: 14),
+                ],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          if (ownTransfer)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 5),
-                              child: Text(
-                                '⇄',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: SpendWiseColors.mine,
-                                ),
-                              ),
-                            ),
                           Flexible(
                             child: Text(
                               name,
@@ -1157,35 +1156,40 @@ class RegisterRow extends StatelessWidget {
                           ),
                           if (pending)
                             Container(
-                              margin: const EdgeInsets.only(left: 6),
-                              width: 5,
-                              height: 5,
+                              margin: const EdgeInsets.only(left: 7),
+                              width: 6,
+                              height: 6,
                               decoration: BoxDecoration(
-                                color: SpendWiseColors.spend,
+                                color: SpendWiseColors.warning,
                                 shape: BoxShape.circle,
                               ),
                             ),
                         ],
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        meta.toUpperCase(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: SpendWiseType.metaTight,
-                      ),
+                      if (meta.isNotEmpty) ...[
+                        const SizedBox(height: 1),
+                        Text(
+                          meta,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: SpendWiseType.meta,
+                        ),
+                      ],
                     ],
                   ),
                 ),
-                const SizedBox(width: 10),
-                // Deliberately not flexible. It is laid out at its natural
-                // width first and the name takes whatever is left, because a
-                // figure is the one thing on this row that must never be
-                // abbreviated -- an ellipsised amount is a wrong amount,
-                // while a clipped shop name is still the same shop.
+                const SizedBox(width: 12),
+                // Most of a ledger is money going out, so going out is plain
+                // ink and the sign carries it. Only what arrived is coloured.
                 Text(
                   _printedAmount,
-                  style: SpendWiseType.rowStrong.copyWith(color: amountColor),
+                  style: SpendWiseType.rowStrong.copyWith(
+                    color: switch (_direction) {
+                      RegisterDirection.outgoing => SpendWiseColors.fg,
+                      RegisterDirection.ownTransfer => SpendWiseColors.dim,
+                      _ => amountColor,
+                    },
+                  ),
                 ),
               ],
             ),
@@ -1317,54 +1321,35 @@ class PrimaryAction extends StatelessWidget {
   final Color? tone;
 
   @override
-  Widget build(BuildContext context) {
-    final background = tone ?? SpendWiseColors.fg;
-    return Semantics(
-      button: true,
-      enabled: onPressed != null && !busy,
-      child: InkWell(
-        onTap: busy ? null : onPressed,
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          color: onPressed == null
-              ? background.withValues(alpha: .32)
-              : background,
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  label,
-                  style: SpendWiseType.rowStrong.copyWith(
-                    color: SpendWiseColors.bg,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              if (busy)
-                SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 1.8,
-                    color: SpendWiseColors.bg,
-                  ),
-                )
-              else
-                Text(
-                  '→',
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: SpendWiseColors.bg,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-            ],
-          ),
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: FilledButton(
+      onPressed: busy ? null : onPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: tone,
+        disabledBackgroundColor: (tone ?? SpendWiseColors.fg).withValues(
+          alpha: busy ? .7 : .2,
         ),
+        disabledForegroundColor: busy
+            ? SpendWiseColors.bg
+            : SpendWiseColors.dim,
+        minimumSize: const Size(48, 56),
       ),
-    );
-  }
+      child: AnimatedSwitcher(
+        duration: Motion.of(context, Motion.quick),
+        child: busy
+            ? SizedBox.square(
+                key: const ValueKey('busy'),
+                dimension: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: SpendWiseColors.bg,
+                ),
+              )
+            : Text(label, textAlign: TextAlign.center),
+      ),
+    ),
+  );
 }
 
 /// Quiet full-bleed state for "there is nothing here, and that is fine".
@@ -1389,8 +1374,8 @@ class RestState extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(width: 34, height: 2, color: SpendWiseColors.edge),
-        const SizedBox(height: 18),
+        CustomPaint(size: const Size(150, 56), painter: _BareRodPainter()),
+        const SizedBox(height: 26),
         Text(headline, style: SpendWiseType.statement),
         const SizedBox(height: 10),
         Text(detail, style: SpendWiseType.body),
@@ -1398,4 +1383,35 @@ class RestState extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Home's rod with nothing turned on it yet: one hollow disc, waiting.
+class _BareRodPainter extends CustomPainter with GroundAware {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final middle = size.height / 2;
+    final line = Paint()
+      ..color = SpendWiseColors.edge
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    canvas
+      ..drawLine(Offset(12, middle), Offset(size.width - 3, middle), line)
+      ..drawCircle(
+        Offset(size.width - 3, middle),
+        3,
+        Paint()..color = SpendWiseColors.edge,
+      );
+    final disc = Rect.fromCenter(
+      center: Offset(12, middle),
+      width: 20,
+      height: size.height - 4,
+    );
+    canvas
+      ..drawOval(disc, Paint()..color = SpendWiseColors.bg)
+      ..drawOval(disc, line..color = SpendWiseColors.keep);
+  }
+
+  @override
+  bool shouldRepaint(_BareRodPainter old) => groundMoved(old);
 }
