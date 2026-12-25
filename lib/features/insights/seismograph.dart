@@ -4,7 +4,9 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 
 import '../../app/category_tones.dart';
+import '../../app/motion.dart';
 import '../../app/theme.dart';
+import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
 import 'spending_analytics.dart';
@@ -44,8 +46,7 @@ class Seismograph extends StatelessWidget {
   final String? selected;
 
   /// Called with the tapped row's category, or null when the row that was
-  /// already selected is tapped again -- the trace's own way back to
-  /// everything, alongside the filter chips above it.
+  /// already selected is tapped again.
   final ValueChanged<String?> onSelect;
   final String currency;
 
@@ -62,13 +63,13 @@ class Seismograph extends StatelessWidget {
   /// rule Home already applies to its own category tail.
   static const _foldThreshold = 16;
 
-  static const _namesWidth = 84.0;
+  static const _namesWidth = 104.0;
 
   /// Reserved so a label near the lane's edge never collides with the next
   /// row's own text.
-  static const _labelReserve = 48.0;
-  static const _rowHeight = 25.0;
-  static const _foldedRowHeight = 18.0;
+  static const _labelReserve = 50.0;
+  static const _rowHeight = 32.0;
+  static const _foldedRowHeight = 26.0;
   static const _verticalPad = 10.0;
 
   /// The swing that exactly reaches the lane's edge under the fixed scale.
@@ -85,126 +86,127 @@ class Seismograph extends StatelessWidget {
     final totalHeight = _verticalPad * 2 + rowHeight * rows.length;
     final targetFracs = {for (final row in rows) row.category: row.devFrac};
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Eyebrow(
-          'What changed',
-          trailing: Text('VS LAST PERIOD', style: SpendWiseType.eyebrow),
-        ),
-        const SizedBox(height: 12),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final totalWidth = constraints.maxWidth.isFinite
-                ? constraints.maxWidth
-                : 360.0;
-            final curveWidth = math.max(40.0, totalWidth - _namesWidth);
-            final centerX = curveWidth / 2;
-            final maxDeviation = math.max(6.0, centerX - _labelReserve);
+    return MediaQuery.withClampedTextScaling(
+      // Fixed rows, so the type grows only as far as they hold.
+      maxScaleFactor: 1.25,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Eyebrow('Against the period before'),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final totalWidth = constraints.maxWidth.isFinite
+                  ? constraints.maxWidth
+                  : 360.0;
+              final curveWidth = math.max(40.0, totalWidth - _namesWidth);
+              final centerX = curveWidth / 2;
+              final maxDeviation = math.max(6.0, centerX - _labelReserve);
 
-            return SizedBox(
-              height: totalHeight,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: _namesWidth,
-                    child: Column(
-                      children: [
-                        for (final row in rows)
-                          _NameCell(
-                            row: row,
-                            height: rowHeight,
-                            selected: selected,
-                            tone: row.isAggregate
-                                ? SpendWiseColors.edge
-                                : tones.of(row.category),
-                            reduceMotion: reduceMotion,
-                            currency: currency,
-                            onTap: row.isAggregate
-                                ? null
-                                : () => _toggle(row.category),
-                          ),
-                      ],
+              return SizedBox(
+                height: totalHeight,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: _namesWidth,
+                      child: Column(
+                        children: [
+                          // The trace starts this far down too.
+                          const SizedBox(height: _verticalPad),
+                          for (final row in rows)
+                            _NameCell(
+                              row: row,
+                              height: rowHeight,
+                              selected: selected,
+                              tone: row.isAggregate
+                                  ? SpendWiseColors.edge
+                                  : tones.of(row.category),
+                              reduceMotion: reduceMotion,
+                              currency: currency,
+                              onTap: row.isAggregate
+                                  ? null
+                                  : () => _toggle(row.category),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                  Expanded(
-                    child: TweenAnimationBuilder<Map<String, double>>(
-                      tween: _DevFracTween(end: targetFracs),
-                      duration: reduceMotion
-                          ? Duration.zero
-                          : const Duration(milliseconds: 800),
-                      curve: Curves.easeOutQuint,
-                      builder: (context, fracs, _) {
-                        final geometry = _buildGeometry(
-                          rows: rows,
-                          fracs: fracs,
-                          rowHeight: rowHeight,
-                          centerX: centerX,
-                          maxDeviation: maxDeviation,
-                          curveWidth: curveWidth,
-                        );
-                        // First arrival draws the whole month in once,
-                        // top to bottom, the way paper actually feeds
-                        // through a real seismograph -- never touched
-                        // again after that, so a later selection or a
-                        // period switch does not replay it.
-                        return TweenAnimationBuilder<double>(
-                          tween: Tween(
-                            begin: reduceMotion ? 1.0 : 0.0,
-                            end: 1.0,
-                          ),
-                          duration: reduceMotion
-                              ? Duration.zero
-                              : const Duration(milliseconds: 1300),
-                          curve: Curves.easeOutQuint,
-                          builder: (context, reveal, _) {
-                            // A quick, independent reply to a tap, not a
-                            // value changing -- its own clock, sized like
-                            // the sibling concepts' own selection replies
-                            // rather than the long, settled entrance
-                            // above it.
-                            return TweenAnimationBuilder<double>(
-                              tween: Tween(end: selected == null ? 0.0 : 1.0),
-                              duration: reduceMotion
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 220),
-                              curve: Curves.easeOutCubic,
-                              builder: (context, dim, _) => GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTapUp: (details) {
-                                  final index = geometry.rowIndexAt(
-                                    details.localPosition,
-                                  );
-                                  if (index == null) return;
-                                  final row = geometry.rows[index];
-                                  if (row.isAggregate) return;
-                                  _toggle(row.category);
-                                },
-                                child: CustomPaint(
-                                  size: Size(curveWidth, totalHeight),
-                                  painter: _SeismographPainter(
-                                    rows: geometry.rows,
-                                    centerX: centerX,
-                                    maxDeviation: maxDeviation,
-                                    reveal: reveal,
-                                    dim: dim,
-                                    selected: selected,
+                    Expanded(
+                      child: TweenAnimationBuilder<Map<String, double>>(
+                        tween: _DevFracTween(end: targetFracs),
+                        duration: reduceMotion ? Duration.zero : Motion.slow,
+                        curve: Motion.curve,
+                        builder: (context, fracs, _) {
+                          final geometry = _buildGeometry(
+                            rows: rows,
+                            fracs: fracs,
+                            rowHeight: rowHeight,
+                            centerX: centerX,
+                            maxDeviation: maxDeviation,
+                            curveWidth: curveWidth,
+                          );
+                          // First arrival draws the whole month in once,
+                          // top to bottom, the way paper actually feeds
+                          // through a real seismograph -- never touched
+                          // again after that, so a later selection or a
+                          // period switch does not replay it.
+                          return TweenAnimationBuilder<double>(
+                            tween: Tween(
+                              begin: reduceMotion ? 1.0 : 0.0,
+                              end: 1.0,
+                            ),
+                            duration: reduceMotion
+                                ? Duration.zero
+                                : Motion.hero,
+                            curve: Motion.curve,
+                            builder: (context, reveal, _) {
+                              // A quick, independent reply to a tap, not a
+                              // value changing -- its own clock, sized like
+                              // the sibling concepts' own selection replies
+                              // rather than the long, settled entrance
+                              // above it.
+                              return TweenAnimationBuilder<double>(
+                                tween: Tween(end: selected == null ? 0.0 : 1.0),
+                                duration: reduceMotion
+                                    ? Duration.zero
+                                    : Motion.quick,
+                                curve: Motion.curve,
+                                builder: (context, dim, _) => GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTapUp: (details) {
+                                    final index = geometry.rowIndexAt(
+                                      details.localPosition,
+                                    );
+                                    if (index == null) return;
+                                    final row = geometry.rows[index];
+                                    if (row.isAggregate) return;
+                                    _toggle(row.category);
+                                  },
+                                  child: CustomPaint(
+                                    size: Size(curveWidth, totalHeight),
+                                    painter: _SeismographPainter(
+                                      rows: geometry.rows,
+                                      centerX: centerX,
+                                      maxDeviation: maxDeviation,
+                                      reveal: reveal,
+                                      dim: dim,
+                                      selected: selected,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            );
-                          },
-                        );
-                      },
+                              );
+                            },
+                          );
+                        },
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-      ],
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 
@@ -396,14 +398,18 @@ class Seismograph extends StatelessWidget {
       )..close();
 
       final tapRadius = math.min(rowHeight / 2 - 1, 14.0);
-      final hitPath = Path()
-        ..addPath(areaPath, Offset.zero)
-        ..addOval(
+      // A union, not two subpaths: a falling row's curve winds the other way
+      // round from the circle, and where they overlapped they cancelled out.
+      final hitPath = Path.combine(
+        PathOperation.union,
+        areaPath,
+        Path()..addOval(
           Rect.fromCircle(
             center: Offset(x, yMid),
             radius: math.max(tapRadius, 8.0),
           ),
-        );
+        ),
+      );
 
       final Path markerShape;
       if (row.isFlat) {
@@ -433,31 +439,32 @@ class Seismograph extends StatelessWidget {
           ..close();
       }
 
-      final color = row.isNew || row.isFlat
-          ? SpendWiseColors.mine
-          : ((row.pct ?? 0) > 0 ? SpendWiseColors.spend : SpendWiseColors.keep);
+      final color = row.isFlat
+          ? SpendWiseColors.dim
+          : (row.isNew || (row.pct ?? 0) > 0
+                ? SpendWiseColors.spend
+                : SpendWiseColors.keep);
       final fillColor = (row.isNew || (row.pct ?? 0) > 0)
           ? SpendWiseColors.spend
           : SpendWiseColors.keep;
 
       final String labelText;
       if (row.isNew) {
-        labelText = 'NEW';
+        labelText = 'New';
       } else if (row.pct == 0) {
         labelText = '0%';
       } else {
-        labelText =
-            _formatPercent(row.pct!) + (row.isStopped ? ' · stopped' : '');
+        labelText = row.isStopped ? 'Stopped' : _formatPercent(row.pct!);
       }
 
       final Color labelColor;
       if (row.isClamped) {
         labelColor = color;
       } else if (row.isNew) {
-        labelColor = SpendWiseColors.mine;
+        labelColor = color;
       } else {
         labelColor = (row.pct?.abs() ?? 0) >= 25
-            ? _loudLabel
+            ? SpendWiseColors.fg
             : SpendWiseColors.dim;
       }
 
@@ -660,12 +667,6 @@ class _SeismographGeometry {
   }
 }
 
-/// A tone distinguishing a loud reading from an ordinary one on the printed
-/// percentage labels. Not a palette colour -- this is a display-only nuance
-/// scoped to this one file, not a semantic the rest of the app needs to
-/// agree on the way it must agree on keep/spend/mine.
-const _loudLabel = Color(0xFFA6ABAE);
-
 /// Lerps a whole map of per-category deviations at once, walking the union
 /// of both sides' keys and defaulting a key missing from either side to
 /// zero -- a category that just appeared or just stopped moves from (or to)
@@ -780,7 +781,7 @@ class _SeismographPainter extends CustomPainter with GroundAware {
       if (row.isFlat) {
         canvas.drawPath(
           row.markerShape,
-          Paint()..color = SpendWiseColors.mine.withValues(alpha: lineAlpha),
+          Paint()..color = row.color.withValues(alpha: lineAlpha),
         );
       } else if (row.isNew) {
         canvas.drawPath(
@@ -788,7 +789,7 @@ class _SeismographPainter extends CustomPainter with GroundAware {
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.4
-            ..color = SpendWiseColors.mine.withValues(alpha: lineAlpha),
+            ..color = row.color.withValues(alpha: lineAlpha),
         );
       } else {
         canvas.drawPath(
@@ -809,8 +810,9 @@ class _SeismographPainter extends CustomPainter with GroundAware {
           text: row.labelText,
           style: TextStyle(
             fontFamily: SpendWiseType.sans,
-            fontSize: 8.5,
-            fontWeight: row.isClamped ? FontWeight.w700 : FontWeight.w400,
+            fontSize: 11.5,
+            fontFeatures: const [FontFeature.tabularFigures()],
+            fontWeight: row.isClamped ? FontWeight.w600 : FontWeight.w500,
             color: row.labelColor.withValues(alpha: labelAlpha),
           ),
         ),
@@ -880,9 +882,7 @@ class _NameCell extends StatelessWidget {
         !row.isAggregate &&
         (row.pct?.abs() ?? 0) >= 25;
     final color = isSelected || loud ? SpendWiseColors.fg : SpendWiseColors.dim;
-    final duration = reduceMotion
-        ? Duration.zero
-        : const Duration(milliseconds: 220);
+    final duration = reduceMotion ? Duration.zero : Motion.quick;
 
     return Semantics(
       button: onTap != null,
@@ -895,25 +895,23 @@ class _NameCell extends StatelessWidget {
           height: height,
           child: AnimatedOpacity(
             duration: duration,
-            curve: Curves.easeOutCubic,
+            curve: Motion.curve,
             opacity: isDimmed ? 0.30 : 1.0,
             child: Row(
               children: [
                 if (!row.isAggregate) ...[
-                  Container(width: 6, height: 6, color: tone),
-                  const SizedBox(width: 5),
+                  Disc(color: tone, size: 14),
+                  const SizedBox(width: 6),
                 ],
                 Expanded(
                   child: AnimatedDefaultTextStyle(
                     duration: duration,
-                    curve: Curves.easeOutCubic,
-                    style: TextStyle(
-                      fontFamily: SpendWiseType.sans,
-                      fontSize: 10.5,
+                    curve: Motion.curve,
+                    style: SpendWiseType.meta.copyWith(
                       color: color,
                       fontWeight: (isSelected || loud)
                           ? FontWeight.w600
-                          : FontWeight.w400,
+                          : FontWeight.w500,
                       decoration: row.isStopped
                           ? TextDecoration.lineThrough
                           : TextDecoration.none,

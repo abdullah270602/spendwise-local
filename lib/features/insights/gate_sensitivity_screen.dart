@@ -91,10 +91,7 @@ class _GateSensitivityScreenState extends State<GateSensitivityScreen> {
           "this period never counts as loud. The corridor decides what's "
           "unusual — this floor decides what's trivial — and a setting can "
           'only tune the first one.',
-          style: SpendWiseType.body.copyWith(
-            fontSize: 12,
-            color: SpendWiseColors.dim,
-          ),
+          style: SpendWiseType.meta,
         ),
       ),
     ],

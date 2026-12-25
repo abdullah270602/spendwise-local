@@ -14,14 +14,14 @@
 /// different questions.
 library;
 
-/// The shape of the days: money in and money out, bucket by bucket.
+/// The shape of the days: what left, bucket by bucket.
 enum InsightsOverTime {
   spine(
     id: 'spine',
     title: 'Show the days',
-    detail: 'What came in and what left, one bar per day.',
+    detail: 'What left on each one. Drag along them to read a day.',
   ),
-  off(id: 'off', title: 'Skip it', detail: 'Insights starts at the figures.');
+  off(id: 'off', title: 'Skip it', detail: 'The figure, then where it went.');
 
   const InsightsOverTime({
     required this.id,
@@ -35,17 +35,13 @@ enum InsightsOverTime {
 
   bool get isOn => this == spine;
 
-  /// Off by default, so Insights opens on one drawing rather than three.
-  ///
-  /// The share of a period is the question people come to this screen with;
-  /// the shape of the days and the comparison against last period are both
-  /// worth having and neither is worth meeting unasked. Each is one tap away
-  /// under Appearance.
+  /// On unless it was turned off: when it went and where it went are read
+  /// against each other, and tapping a category redraws the days for it.
   static InsightsOverTime fromId(String? id) {
     for (final value in values) {
       if (value.id == id) return value;
     }
-    return off;
+    return spine;
   }
 }
 
@@ -53,8 +49,8 @@ enum InsightsOverTime {
 enum InsightsShare {
   bars(
     id: 'bars',
-    title: 'Bars',
-    detail: 'One bar to true proportion, then every category by name.',
+    title: 'Ranked',
+    detail: 'Every category, largest first, each with its share.',
   ),
   chronograph(
     id: 'chronograph',
@@ -84,7 +80,7 @@ enum InsightsShare {
     for (final value in values) {
       if (value.id == id) return value;
     }
-    return chronograph;
+    return bars;
   }
 }
 
@@ -98,6 +94,11 @@ enum InsightsChange {
     id: 'off',
     title: 'Skip it',
     detail: 'Insights reports this period only.',
+  ),
+  amounts(
+    id: 'amounts',
+    title: 'In words',
+    detail: 'How much more or less, beside each category.',
   ),
   seismograph(
     id: 'seismograph',

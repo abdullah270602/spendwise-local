@@ -13,8 +13,17 @@ extension AnalyticsResolutionCopy on AnalyticsResolution {
   String get shortLabel => switch (this) {
     AnalyticsResolution.thisWeek => 'This week',
     AnalyticsResolution.thisMonth => 'This month',
-    AnalyticsResolution.months => 'Months',
-    AnalyticsResolution.years => 'Years',
+    AnalyticsResolution.months => 'Last twelve months',
+    AnalyticsResolution.years => 'Year by year',
+  };
+
+  /// What the comparison is made against, to follow "4,200 less than". Null
+  /// where there is no earlier stretch to compare with.
+  String? get before => switch (this) {
+    AnalyticsResolution.thisWeek => 'this point last week',
+    AnalyticsResolution.thisMonth => 'this point last month',
+    AnalyticsResolution.months => 'the twelve months before',
+    AnalyticsResolution.years => null,
   };
 
   /// The unit one bar covers.
@@ -86,8 +95,9 @@ final class SpendingAnalytics {
     required this.totalSpendingMinor,
     required this.totalIncomeMinor,
     required this.previousSpendingMinor,
-    required this.averagePerBucketMinor,
+    required this.endExclusive,
     required this.currency,
+    this.comparable = false,
   });
 
   final AnalyticsResolution resolution;
@@ -109,8 +119,40 @@ final class SpendingAnalytics {
   final int totalSpendingMinor;
   final int totalIncomeMinor;
   final int previousSpendingMinor;
-  final int averagePerBucketMinor;
+
+  /// Midnight after the last day counted.
+  final DateTime endExclusive;
   final String currency;
+
+  /// Whether the ledger was already being kept when the comparison window
+  /// opened. Half a month of records set against a whole one is not a rise.
+  final bool comparable;
+
+  /// Buckets the whole period will have, including days still to come.
+  int get slots => switch (resolution) {
+    AnalyticsResolution.thisWeek => 7,
+    AnalyticsResolution.thisMonth => DateTime(
+      buckets.first.start.year,
+      buckets.first.start.month + 1,
+      0,
+    ).day,
+    _ => buckets.length,
+  };
+
+  /// This period's spending in [category], newest first. The same rule the
+  /// totals above are added up by, so the list always sums to the figure.
+  List<TransactionViewData> entriesFor(
+    String category,
+    List<TransactionViewData> transactions,
+  ) => [
+    for (final item in transactions)
+      if (item.category == category &&
+          item.kind == TransactionKind.expense &&
+          !item.isLoanMovement &&
+          !item.occurredAt.toLocal().isBefore(buckets.first.start) &&
+          item.occurredAt.toLocal().isBefore(endExclusive))
+        item,
+  ]..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
 
   double? get spendingChangePercent {
     if (previousSpendingMinor == 0) return null;
@@ -164,9 +206,16 @@ final class SpendingAnalytics {
     final categoryTotals = <String, int>{};
     final previousCategoryTotals = <String, int>{};
     var previousSpending = 0;
+    var comparable = false;
+    final recordedBy = DateTime(
+      previousStart.year,
+      previousStart.month,
+      previousStart.day + 1,
+    );
     var currency = transactions.firstOrNull?.amount.currency ?? 'PKR';
 
     for (final transaction in transactions) {
+      comparable |= transaction.occurredAt.toLocal().isBefore(recordedBy);
       // Lending is not spending and borrowing is not income, on this screen
       // for the same reason as on Home: the money is coming back.
       if (transaction.isLoanMovement) continue;
@@ -273,10 +322,9 @@ final class SpendingAnalytics {
       totalSpendingMinor: totalSpending,
       totalIncomeMinor: totalIncome,
       previousSpendingMinor: previousSpending,
-      averagePerBucketMinor: starts.isEmpty
-          ? 0
-          : (totalSpending / starts.length).round(),
+      endExclusive: endExclusive,
       currency: currency,
+      comparable: comparable && resolution.before != null,
     );
   }
 

@@ -77,9 +77,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('WHAT MOVED'), findsOneWidget);
-        final loudHead = topOf(tester, 'WHAT MOVED');
-        final quietHead = topOf(tester, 'HELD STEADY');
+        expect(find.text('What moved'), findsOneWidget);
+        final loudHead = topOf(tester, 'What moved');
+        final quietHead = topOf(tester, 'Held steady');
         final utilities = topOf(tester, 'Utilities');
         final parking = topOf(tester, 'Parking');
 
@@ -110,10 +110,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('HELD STEADY'), findsOneWidget);
+      expect(find.text('Held steady'), findsOneWidget);
       expect(
         topOf(tester, 'Subscriptions'),
-        greaterThan(topOf(tester, 'HELD STEADY')),
+        greaterThan(topOf(tester, 'Held steady')),
       );
     });
   });
@@ -139,8 +139,8 @@ void main() {
       // Both cleared the 1%-of-80,000 = 800 floor by a wide margin, and
       // neither has an honest percentage to be held to a corridor, so both
       // are loud regardless of which sensitivity is chosen.
-      final loudHead = topOf(tester, 'WHAT MOVED');
-      final quietHead = topOf(tester, 'HELD STEADY');
+      final loudHead = topOf(tester, 'What moved');
+      final quietHead = topOf(tester, 'Held steady');
       expect(
         topOf(tester, 'Vending & snacks'),
         allOf(greaterThan(loudHead), lessThan(quietHead)),
@@ -172,8 +172,8 @@ void main() {
         find.text('Nothing moved more than usual this period.'),
         findsOneWidget,
       );
-      expect(find.text('WHAT MOVED'), findsNothing);
-      expect(find.text('HELD STEADY'), findsOneWidget);
+      expect(find.text('What moved'), findsNothing);
+      expect(find.text('Held steady'), findsOneWidget);
     });
 
     testWidgets('everything moving is stated, not left blank', (tester) async {
@@ -193,8 +193,8 @@ void main() {
         find.text('Nothing held steady — every category moved this period.'),
         findsOneWidget,
       );
-      expect(find.text('HELD STEADY'), findsNothing);
-      expect(find.text('WHAT MOVED'), findsOneWidget);
+      expect(find.text('Held steady'), findsNothing);
+      expect(find.text('What moved'), findsOneWidget);
     });
   });
 
@@ -250,7 +250,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           topOf(tester, 'Shifter'),
-          greaterThan(topOf(tester, 'HELD STEADY')),
+          greaterThan(topOf(tester, 'Held steady')),
           reason: '+30% does not clear a ±40% corridor',
         );
         final quietTop = topOf(tester, 'Shifter');

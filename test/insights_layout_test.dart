@@ -32,19 +32,28 @@ void main() {
   test('an unset preference lands on the agreed defaults', () {
     // Nothing stored, and a value stored by a version that no longer exists.
     for (final absent in <String?>[null, '', 'donut']) {
-      expect(InsightsOverTime.fromId(absent), InsightsOverTime.off);
-      expect(InsightsShare.fromId(absent), InsightsShare.chronograph);
+      expect(InsightsOverTime.fromId(absent), InsightsOverTime.spine);
+      expect(InsightsShare.fromId(absent), InsightsShare.bars);
       expect(InsightsChange.fromId(absent), InsightsChange.off);
     }
   });
 
-  test('Insights opens on one drawing, not three', () {
-    // The share of a period is the question people arrive with. The shape of
-    // the days and the comparison against last period are both worth having
-    // and neither is worth meeting unasked, so each is opted into.
+  test('Insights opens on when and where, and not on what changed', () {
+    // The days and the categories are read against each other. The comparison
+    // makes a claim about the past, so it is still opted into.
     expect(InsightsChange.fromId(null).isOn, isFalse);
-    expect(InsightsOverTime.fromId(null).isOn, isFalse);
+    expect(InsightsOverTime.fromId(null).isOn, isTrue);
     expect(InsightsShare.fromId(null).isOn, isTrue);
+  });
+
+  test('a choice made before the redesign is still that choice', () {
+    // These strings are in people's databases.
+    expect(InsightsOverTime.fromId('off'), InsightsOverTime.off);
+    expect(InsightsOverTime.fromId('spine'), InsightsOverTime.spine);
+    expect(InsightsShare.fromId('chronograph'), InsightsShare.chronograph);
+    expect(InsightsShare.fromId('desk'), InsightsShare.mixingDesk);
+    expect(InsightsChange.fromId('seismograph'), InsightsChange.seismograph);
+    expect(InsightsChange.fromId('gate'), InsightsChange.gate);
   });
 
   test('preference keys are distinct and namespaced', () {

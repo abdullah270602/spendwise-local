@@ -71,13 +71,10 @@ Finder _dialPaint() => find.byWidgetPredicate(
 
 void main() {
   group('degenerate counts', () {
-    testWidgets('no categories states the heading and a plain message', (
-      tester,
-    ) async {
+    testWidgets('no categories is a plain message', (tester) async {
       await tester.pumpWidget(_harness(categories: const [], onSelect: (_) {}));
       await tester.pumpAndSettle();
 
-      expect(find.text('WHERE YOUR MONEY WENT'), findsOneWidget);
       expect(
         find.text('Categorised spending will appear here.'),
         findsOneWidget,
@@ -96,7 +93,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('185'), findsOneWidget);
-      expect(find.textContaining('100.0% · GROCERIES'), findsOneWidget);
+      expect(find.textContaining('100.0% · Groceries'), findsOneWidget);
       // A single point cannot show a spread; the floor keeps the dial (and
       // therefore any wedge geometry a tap could land on) off the tree.
       expect(_dialPaint(), findsNothing);
@@ -251,7 +248,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Transport'));
+      // The hub names it too now, so the row is the second of the two.
+      await tester.tap(find.text('Transport').last);
       await tester.pumpAndSettle();
       expect(selected, isNull);
     });
@@ -274,7 +272,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        expect(find.text('CASH WITHDRAWAL'), findsOneWidget);
+        expect(find.text('Cash Withdrawal'), findsOneWidget);
       },
     );
   });
@@ -419,7 +417,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.text('Bills & Utilities'), findsOneWidget);
+      // In the hub, and on its row.
+      expect(find.text('Bills & Utilities'), findsNWidgets(2));
     });
   });
 }

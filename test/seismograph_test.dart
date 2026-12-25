@@ -65,7 +65,11 @@ void main() {
 
   Finder paintFinder() => find.descendant(
     of: find.byType(Seismograph),
-    matching: find.byType(CustomPaint),
+    matching: find.byWidgetPredicate(
+      (widget) =>
+          widget is CustomPaint &&
+          '${widget.painter}'.startsWith('_SeismographPainter'),
+    ),
   );
 
   // The painter's geometry is private; its `toString` carries the one frame
@@ -271,12 +275,12 @@ void main() {
     // and a brand-new category with no honest percentage at all. Coordinates
     // below are the same formulas `seismograph.dart` computes them with,
     // mirrored here the way `flow_shape_flow_and_wobble_test` mirrors
-    // `_buildFlowGeometry` -- at this harness's 360px stage, minus the 22px
-    // gutter on each side and the 84px names column, the lane is centred at
-    // x=116 with a 68px half-width.
-    const centerX = 116.0;
-    const laneHalfWidth = 68.0;
-    const rowHeight = 25.0;
+    // `_buildFlowGeometry` -- at this harness's 360px stage, minus the 24px
+    // gutter on each side and the 104px names column, the lane is centred at
+    // x=104 with a 54px half-width.
+    const centerX = 104.0;
+    const laneHalfWidth = 54.0;
+    const rowHeight = 32.0;
     const topPad = 10.0;
 
     final rows = [
@@ -350,6 +354,12 @@ void main() {
       await tester.pump();
       final origin = tester.getTopLeft(paintFinder());
       await tester.tapAt(origin + Offset(betaX, yMidOf(1)));
+      expect(selected, 'Beta');
+
+      // Just inside the tip, where the curve and the circle round its marker
+      // overlap and used to cancel each other out.
+      selected = null;
+      await tester.tapAt(origin + Offset(betaX + 3, yMidOf(1)));
       expect(selected, 'Beta');
     });
 

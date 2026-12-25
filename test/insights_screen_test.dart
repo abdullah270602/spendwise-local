@@ -1,103 +1,191 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/theme.dart';
-import 'package:spendwise/features/insights/chronograph.dart';
+import 'package:spendwise/features/insights/category_entries_screen.dart';
+import 'package:spendwise/features/insights/category_ranking.dart';
+import 'package:spendwise/features/insights/day_columns.dart';
 import 'package:spendwise/features/insights/insights_screen.dart';
+import 'package:spendwise/features/insights/spending_analytics.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
 
 void main() {
-  testWidgets('insights switches resolution and filters a category', (
-    tester,
-  ) async {
+  /// A real phone. At the 800x600 default a header can hold almost anything.
+  Future<void> pump(
+    WidgetTester tester, {
+    _InsightsModel? model,
+    double textScale = 1,
+  }) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
     await tester.pumpWidget(
       MaterialApp(
         theme: SpendWiseTheme.dark,
-        home: Scaffold(body: InsightsScreen(viewModel: _InsightsModel())),
+        home: Scaffold(
+          body: InsightsScreen(viewModel: model ?? _InsightsModel()),
+        ),
       ),
     );
     await tester.pumpAndSettle();
+  }
 
-    expect(find.text('Insights'), findsOneWidget);
+  testWidgets('the period is the title, and changes from there', (
+    tester,
+  ) async {
+    await pump(tester);
 
-    // One view. There is no River/Flow/Detail toggle any more: River asked
-    // the question Ledger owns, and Flow drew the same buckets as Detail
-    // through a second chart widget.
-    expect(find.text('RIVER'), findsNothing);
-    expect(find.text('FLOW'), findsNothing);
-    expect(find.text('DETAIL'), findsNothing);
-
-    // Balances are not repeated here. Insights is about what money did over
-    // a period; what is left in each account is what Accounts is for.
+    // Balances are what Accounts is for; they are not repeated here.
     expect(find.text('Total tracked'), findsNothing);
-    expect(find.text('SPENT IN THIS VIEW'), findsOneWidget);
+    expect(find.text('Spent'), findsOneWidget);
+    expect(find.text('3,900'), findsOneWidget);
 
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
-    await tester.pumpAndSettle();
-    expect(find.text('WHERE YOUR MONEY WENT'), findsOneWidget);
-
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, 1000));
-    await tester.pumpAndSettle();
-
-    // The period is chosen on its own screen now, with a preview, because
-    // four segments named honestly do not fit across a phone.
-    expect(find.text('THIS MONTH'), findsOneWidget);
-    await tester.tap(find.text('THIS MONTH'));
+    await tester.tap(find.text('This month'));
     await tester.pumpAndSettle();
     expect(find.text('How far back Insights looks'), findsOneWidget);
-
     await tester.tap(find.text('This week'));
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    expect(find.text('THIS WEEK'), findsOneWidget);
-    expect(find.text('Average per day'), findsOneWidget);
+    expect(find.text('This week'), findsOneWidget);
+    expect(find.text('This month'), findsNothing);
   });
 
-  testWidgets('the headline figure says what it is filtered to', (
+  testWidgets('tapping a category asks the whole screen about it', (
     tester,
   ) async {
-    // The filter used to be named only in an eyebrow *below* the figure, so
-    // anyone reading the big number had already passed the one line saying
-    // what it counted.
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: SpendWiseTheme.dark,
-        home: Scaffold(body: InsightsScreen(viewModel: _InsightsModel())),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('SPENT IN THIS VIEW'), findsOneWidget);
-
-    // The filter strip comes first in the tree; the same word also appears
-    // as a row in the breakdown below it.
-    await tester.tap(find.text('Entertainment').first);
+    await pump(tester);
+    await tester.tap(find.text('Food & dining'));
     await tester.pumpAndSettle();
 
-    expect(find.text('SPENT ON ENTERTAINMENT'), findsOneWidget);
-    expect(find.text('SPENT IN THIS VIEW'), findsNothing);
+    expect(find.text('Spent on Food & dining'), findsOneWidget);
+    // Once as the figure, once on its row, which has not moved or changed.
+    expect(find.text('1,500'), findsNWidgets(2));
     expect(
-      find.text('WHERE YOUR MONEY WENT'),
+      find.text('Entertainment'),
       findsOneWidget,
       reason:
-          'the breakdown stays: it is computed across every category '
-          'regardless of the filter, so taking the whole picture away at '
-          'the moment someone examines one part of it cost them context '
-          'and bought nothing',
+          'the others dim but stay: the breakdown is computed across every '
+          'category whatever is selected',
     );
+    expect(find.text('2,400'), findsOneWidget);
+
+    await tester.tap(find.text('Show all spending'));
+    await tester.pumpAndSettle();
+    expect(find.text('Spent'), findsOneWidget);
+    expect(find.text('3,900'), findsOneWidget);
+  });
+
+  testWidgets('its entries are the ones the figure was added up from', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      model: _InsightsModel(before: [(1, 90000, 'Food & dining')]),
+    );
+    await tester.tap(find.text('Food & dining'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('See 2 entries'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CategoryEntriesScreen), findsOneWidget);
+    expect(find.text('Corner shop'), findsOneWidget);
+    expect(find.text('Bakery'), findsOneWidget);
+    expect(find.text('1,500'), findsOneWidget);
+    expect(
+      find.text('Earlier'),
+      findsNothing,
+      reason: 'last month is not part of this month',
+    );
+    expect(find.text('Cinema'), findsNothing);
+  });
+
+  testWidgets('dragging along the days reads one, and lets it go', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      model: _InsightsModel(before: [(1, 90000, 'Food & dining')]),
+    );
+    expect(find.textContaining('than this point last month.'), findsOneWidget);
+
+    final days = tester.getRect(find.byType(DayColumns));
+    final finger = await tester.startGesture(
+      days.centerRight - const Offset(5, 0),
+    );
+    await finger.moveBy(const Offset(-30, 0));
+    await finger.moveBy(const Offset(40, 0));
+    await tester.pumpAndSettle();
+    // Past the last day there is, so it reads today.
+    expect(find.textContaining('Spent, '), findsOneWidget);
+    expect(find.text('3,900'), findsOneWidget);
+
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(find.text('Spent'), findsOneWidget);
+  });
+
+  testWidgets('a tap holds a day and a second tap lets go', (tester) async {
+    await pump(tester);
+    final today = tester.getRect(find.byType(DayColumns)).centerRight;
+    await tester.tapAt(today - const Offset(2, 0));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Spent, '), findsOneWidget);
+    await tester.tapAt(today - const Offset(2, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Spent'), findsOneWidget);
+  });
+
+  group('the comparison', () {
+    testWidgets('is one plain sentence', (tester) async {
+      await pump(
+        tester,
+        model: _InsightsModel(before: [(1, 510000, 'Food & dining')]),
+      );
+      expect(
+        find.text('1,200 less than this point last month.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Entertainment'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('last month'),
+        findsNothing,
+        reason: 'nothing went on it then, and more than nothing is not news',
+      );
+    });
+
+    testWidgets('is absent without an earlier period', (tester) async {
+      await pump(tester);
+      expect(find.textContaining('last month'), findsNothing);
+    });
+
+    test('is not made against a month the ledger was started partway into', () {
+      SpendingAnalytics read(int firstDay) => SpendingAnalytics.calculate(
+        transactions: [
+          _InsightsModel._spent('Now', 100, 'Food', DateTime(2026, 3, 20)),
+          _InsightsModel._spent(
+            'Then',
+            100,
+            'Food',
+            DateTime(2026, 2, firstDay),
+          ),
+        ],
+        resolution: AnalyticsResolution.thisMonth,
+        now: DateTime(2026, 3, 20),
+      );
+      expect(read(1).comparable, isTrue);
+      expect(read(12).comparable, isFalse);
+      expect(read(12).previousSpendingMinor, 100);
+    });
   });
 
   testWidgets('what it leaves out is stated, all of it', (tester) async {
-    // Loans were excluded from the totals in silence. Lend a large sum and
-    // the figure is smaller than you remember with nothing saying why --
-    // which is the exact class of mismatch this app has been burned by.
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: SpendWiseTheme.dark,
-        home: Scaffold(body: InsightsScreen(viewModel: _InsightsModel())),
-      ),
-    );
-    await tester.pumpAndSettle();
+    // Lend a large sum and the figure is smaller than you remember; this is
+    // the line that says why.
+    await pump(tester);
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
     await tester.pumpAndSettle();
 
@@ -105,90 +193,158 @@ void main() {
     expect(find.textContaining('lent, borrowed or held'), findsOneWidget);
   });
 
-  testWidgets('the breakdown opens on the dial', (tester) async {
-    // This used to assert the bar, back when the bar was the only breakdown
-    // there was. There are now three, chosen in settings, and which one each
-    // choice produces is covered in insights_sections_honoured_test. What is
-    // worth pinning here is the default a first run meets.
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: SpendWiseTheme.dark,
-        home: Scaffold(body: InsightsScreen(viewModel: _InsightsModel())),
-      ),
+  testWidgets('nothing overflows at twice the text size', (tester) async {
+    await pump(
+      tester,
+      textScale: 2,
+      model: _InsightsModel(before: [(1, 90000, 'Food & dining')]),
     );
+    expect(tester.takeException(), isNull);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(Chronograph), findsOneWidget);
-    expect(
-      find.byType(CategoryBars),
-      findsNothing,
-      reason: 'two answers to one question drawn at once',
+    final row = find.descendant(
+      of: find.byType(CategoryRanking),
+      matching: find.text('Food & dining'),
     );
-  });
-
-  testWidgets('the header survives a 360px phone', (tester) async {
-    // The resolution toggle sits in a Row beside the title, so its labels
-    // and the title compete for one line. At the test default of 800x600
-    // there is room for anything; on a real phone there is not, and a
-    // RenderFlex overflow here fails this test rather than shipping a
-    // black-and-yellow bar down the side of Insights.
-    _phoneSized(tester);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: SpendWiseTheme.dark,
-        home: Scaffold(body: InsightsScreen(viewModel: _InsightsModel())),
-      ),
-    );
+    await tester.ensureVisible(row);
     await tester.pumpAndSettle();
-
-    expect(find.text('THIS MONTH'), findsOneWidget);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.text('Spent on Food & dining'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-}
 
-/// Every previous widget test here ran at the 800x600 default, where a header
-/// can hold almost anything. The four-way period toggle overflowed a real
-/// 360px phone by 108 pixels and no test noticed, because no test was ever
-/// the size of a phone.
-void _phoneSized(WidgetTester tester) {
-  tester.view.physicalSize = const Size(1080, 2400);
-  tester.view.devicePixelRatio = 3;
-  addTearDown(tester.view.reset);
+  group('the days', () {
+    SpendingAnalytics analytics(List<int> spent, {int slots = 31}) =>
+        SpendingAnalytics(
+          resolution: slots == 31
+              ? AnalyticsResolution.thisMonth
+              : AnalyticsResolution.years,
+          category: null,
+          buckets: [
+            for (final (i, minor) in spent.indexed)
+              AnalyticsBucket(
+                start: DateTime(2026, 1, i + 1),
+                label: '',
+                spendingMinor: minor,
+                incomeMinor: 0,
+              ),
+          ],
+          categories: const [],
+          categoryChanges: const [],
+          weekdaySpending: const [],
+          totalSpendingMinor: spent.fold(0, (a, b) => a + b),
+          totalIncomeMinor: 0,
+          previousSpendingMinor: 0,
+          endExclusive: DateTime(2027),
+          currency: 'PKR',
+        );
+
+    Future<void> draw(WidgetTester tester, SpendingAnalytics value) =>
+        tester.pumpWidget(
+          MaterialApp(
+            theme: SpendWiseTheme.dark,
+            home: Scaffold(body: DayColumns(analytics: value)),
+          ),
+        );
+
+    List<double> heights(WidgetTester tester) {
+      final painter = tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((paint) => '${paint.painter}')
+          .firstWhere((text) => text.startsWith('DayColumns('));
+      return painter
+          .substring('DayColumns('.length, painter.indexOf(';'))
+          .split(' ')
+          .map(double.parse)
+          .toList();
+    }
+
+    testWidgets('stand in proportion to what was spent', (tester) async {
+      await draw(tester, analytics([100, 0, 400]));
+      await tester.pumpAndSettle();
+      expect(heights(tester), [.25, 0, 1]);
+    });
+
+    testWidgets('survive nothing spent, one day and a hundred and twenty', (
+      tester,
+    ) async {
+      for (final spent in [
+        [0],
+        List.filled(31, 0),
+        List.generate(120, (i) => i % 7 * 100),
+      ]) {
+        await draw(tester, analytics(spent, slots: spent.length));
+        await tester.pumpAndSettle();
+        expect(heights(tester), hasLength(spent.length));
+        expect(tester.takeException(), isNull);
+      }
+    });
+
+    testWidgets('travel to a new period instead of being replaced', (
+      tester,
+    ) async {
+      await draw(tester, analytics([100, 100, 100, 400]));
+      await tester.pumpAndSettle();
+      await draw(tester, analytics([400, 100], slots: 2));
+      await tester.pump();
+      expect(heights(tester).last, 1, reason: 'still where today was');
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(heights(tester).last, allOf(lessThan(1), greaterThan(.25)));
+      await tester.pumpAndSettle();
+      expect(heights(tester), [1, .25]);
+    });
+  });
 }
 
 class _InsightsModel extends ChangeNotifier implements SpendWiseViewModel {
+  _InsightsModel({this.before = const []});
+
+  /// Entries from the month before, as (day, minor units, category).
+  final List<(int, int, String)> before;
+
+  /// Everything this month is dated today, so the fixture means the same thing
+  /// on the 1st as on the 31st.
   @override
-  List<TransactionViewData> get transactions => [
-    TransactionViewData(
-      id: 'movie',
-      title: 'Cinema',
-      subtitle: 'Daily',
-      amount: const MoneyViewData(-240000),
-      kind: TransactionKind.expense,
-      occurredAt: DateTime.now().subtract(const Duration(days: 1)),
-      category: 'Entertainment',
-    ),
-    TransactionViewData(
-      id: 'food',
-      title: 'Groceries',
-      subtitle: 'Daily',
-      amount: const MoneyViewData(-150000),
-      kind: TransactionKind.expense,
-      occurredAt: DateTime.now().subtract(const Duration(days: 2)),
-      category: 'Food & dining',
-    ),
-    TransactionViewData(
-      id: 'income',
-      title: 'Salary',
-      subtitle: 'Daily',
-      amount: const MoneyViewData(5000000),
-      kind: TransactionKind.income,
-      occurredAt: DateTime.now().subtract(const Duration(days: 3)),
-      category: 'Income',
-    ),
-  ];
+  List<TransactionViewData> get transactions {
+    final now = DateTime.now();
+    return [
+      _spent('Cinema', 240000, 'Entertainment', now),
+      _spent('Corner shop', 100000, 'Food & dining', now),
+      _spent('Bakery', 50000, 'Food & dining', now),
+      TransactionViewData(
+        id: 'income',
+        title: 'Salary',
+        subtitle: 'Daily',
+        amount: const MoneyViewData(5000000),
+        kind: TransactionKind.income,
+        occurredAt: now,
+        category: 'Income',
+      ),
+      for (final (day, minor, category) in before)
+        _spent(
+          'Earlier',
+          minor,
+          category,
+          DateTime(now.year, now.month - 1, day),
+        ),
+    ];
+  }
+
+  static TransactionViewData _spent(
+    String title,
+    int minor,
+    String category,
+    DateTime at,
+  ) => TransactionViewData(
+    id: '$title $category',
+    title: title,
+    subtitle: 'Daily',
+    amount: MoneyViewData(-minor),
+    kind: TransactionKind.expense,
+    occurredAt: at,
+    category: category,
+  );
 
   @override
   bool get onboardingComplete => true;
