@@ -174,15 +174,12 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
             ),
             if (looksLab && (index == 0 || index == 3))
               Positioned(
-                left: 0,
-                right: 0,
-                bottom: SpendWiseTheme.footer(context) - 26,
-                child: Center(
-                  child: LookSwitcher(
-                    viewModel: widget.viewModel,
-                    screen: index == 0 ? 'home' : 'accounts',
-                    onReplay: () => setState(() => _replay++),
-                  ),
+                right: 66,
+                top: MediaQuery.viewPaddingOf(context).top + 28,
+                child: LookSwitcher(
+                  viewModel: widget.viewModel,
+                  screen: index == 0 ? 'home' : 'accounts',
+                  onReplay: () => setState(() => _replay++),
                 ),
               ),
             // Inset by hand, because there is nothing above it to do the

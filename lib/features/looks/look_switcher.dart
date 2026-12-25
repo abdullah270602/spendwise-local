@@ -36,7 +36,7 @@ class LookSwitcher extends StatelessWidget {
           Pressable(
             onTap: onReplay,
             child: SizedBox(
-              width: 116,
+              width: 78,
               height: 40,
               child: Center(
                 child: Text(
