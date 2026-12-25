@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:spendwise/app/motion.dart';
 import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/widgets/chooser_kit.dart';
 
@@ -184,7 +185,7 @@ void main() {
 
     testWidgets('travels to its selected state by default', (tester) async {
       await pump(tester, chooser(lines: 3));
-      expect(durationOn(tester), const Duration(milliseconds: 140));
+      expect(durationOn(tester), Motion.base);
     });
 
     testWidgets('and arrives at once when motion is turned off', (

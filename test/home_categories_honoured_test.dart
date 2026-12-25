@@ -58,11 +58,9 @@ void main() {
     // month, far down a busy one, never twice in the same place.
     await pumpHome(tester, 'off');
 
-    // The button, not its label: the icon sits left of the text, so the
-    // text's own centre is not the control's centre.
     final button = tester.getRect(
       find.ancestor(
-        of: find.textContaining('SCAN THE TRAY'),
+        of: find.textContaining('Scan the tray'),
         matching: find.byType(InkWell),
       ),
     );
@@ -90,7 +88,7 @@ void main() {
     // button is genuinely below it rather than pinned -- exactly the
     // behaviour asked for. Reach it the way a person would.
     await tester.scrollUntilVisible(
-      find.textContaining('SCAN THE TRAY'),
+      find.textContaining('Scan the tray'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
@@ -98,7 +96,7 @@ void main() {
 
     final button = tester.getRect(
       find.ancestor(
-        of: find.textContaining('SCAN THE TRAY'),
+        of: find.textContaining('Scan the tray'),
         matching: find.byType(InkWell),
       ),
     );
@@ -127,7 +125,7 @@ void main() {
 
   testWidgets('the five biggest means five, plus the line that keeps it '
       'honest', (tester) async {
-    await pumpHome(tester, 'top');
+    await pumpHome(tester, 'top', height: 1600);
     expect(rowsOn(tester), topCategoryCount + 1);
     expect(find.text('Groceries'), findsOneWidget);
     expect(find.text(everythingElse), findsOneWidget);

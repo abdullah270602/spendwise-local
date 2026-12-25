@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:spendwise/app/ground.dart';
 import 'package:spendwise/app/palette.dart';
 import 'package:spendwise/features/reports/spending_report.dart';
 
@@ -9,15 +8,11 @@ import 'package:spendwise/features/reports/spending_report.dart';
 /// SpendWise has ever made, and `paperCap` in `palette.dart`, which lights the
 /// screen.
 ///
-/// One copy would be better. It is two because the exporter was already right
-/// and is outside what this change is allowed to touch, and because the screen
-/// needs a `Color` where the exporter needs a `PdfColor`. That is a reason to
-/// keep them, not a reason to let them drift: the entire argument for choosing
-/// warm paper over a pure white or a cool grey was that the report a person
-/// shares and the screen they read it on would finally be the same document.
-/// If these two functions ever disagree, that stops being true silently, on
-/// every tone at once, and the only place it shows is a printout next to a
-/// phone.
+/// It is two because the screen needs a `Color` where the exporter needs a
+/// `PdfColor`. The grounds beneath them differ now, on purpose: the PDF prints
+/// on warm paper and the app's light ground is cooler. The tones do not: a
+/// category that is one colour in the app and another in the report it exports
+/// is the drift this catches.
 void main() {
   test(
     'every palette tone relights to the same colour on screen as on paper',
@@ -40,18 +35,6 @@ void main() {
           );
         }
       }
-    },
-  );
-
-  test(
-    'the screen and the exporter print on the same ground and the same ink',
-    () {
-      // Both constants are hard-coded on either side, so this is the only thing
-      // holding them level. The design note that chose this ground chose it
-      // because it is `_paper` byte for byte; that claim is worth a test.
-      expect(Ground.paper.bg.toARGB32(), 0xFFFAF9F6);
-      expect(Ground.paper.fg.toARGB32(), 0xFF17191A);
-      expect(Ground.paper.dim.toARGB32(), 0xFF6B7176);
     },
   );
 }
