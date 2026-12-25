@@ -38,6 +38,8 @@ flutter:
   assets:
     - assets/fonts/
     - assets/brands/
+  shaders:
+    - shaders/wallet_leather.frag
   fonts:
     - family: GlazeSans
       fonts:
