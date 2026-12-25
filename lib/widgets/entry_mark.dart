@@ -49,6 +49,8 @@ class CategoryMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final glyph = _glyphs[category];
+    // The deepest tones of the ramp sink into their own tint on dark.
+    final ink = Color.lerp(tone, SpendWiseColors.fg, .3)!;
     final name = category.trim();
     return ExcludeSemantics(
       child: Container(
@@ -60,14 +62,14 @@ class CategoryMark extends StatelessWidget {
           borderRadius: BorderRadius.circular(size * .28),
         ),
         child: glyph != null
-            ? Icon(glyph, size: size * .5, color: tone)
+            ? Icon(glyph, size: size * .5, color: ink)
             : Text(
                 name.isEmpty ? '' : name.characters.first.toUpperCase(),
                 textScaler: TextScaler.noScaling,
                 style: SpendWiseType.rowStrong.copyWith(
                   fontSize: size * .42,
                   height: 1,
-                  color: tone,
+                  color: ink,
                 ),
               ),
       ),
