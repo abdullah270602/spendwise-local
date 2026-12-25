@@ -32,6 +32,25 @@ class HelpTopic {
   final List<Widget> Function() body;
 }
 
+/// One fact as the entry screen lists it.
+class _Fact extends StatelessWidget {
+  const _Fact(this.label, this.value);
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Row(
+      children: [
+        Expanded(child: Eyebrow(label)),
+        Text(value, style: SpendWiseType.row),
+      ],
+    ),
+  );
+}
+
 /// The manual: what comes in, what SpendWise makes of it, what you do about
 /// it, and what it will never do.
 ///
@@ -54,8 +73,10 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'most alerts have neither. Money moved between your own accounts is '
         'neither earning nor spending, and SpendWise can only recognise it if '
         'it knows what your bank calls you. Promotional messages, prize '
-        'draws and one-time codes carry amounts too; those are dropped before '
-        'they reach the ledger.',
+        'draws and one-time codes carry amounts too; those are skipped before '
+        'they reach the ledger. Skipped alerts are kept rather than deleted, '
+        'and Settings, Reading accuracy lists them under the app that sent '
+        'them.',
     body: () => [
       AlertDemo(example: AlertExample.purchase),
       const HelpProse(
@@ -80,91 +101,93 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         rightLabel: 'Kept',
         right: 'Rs 2,450.00 debited from A/C ****4821 at VALLEY MART.',
       ),
-      const HelpProse('Dropped alerts are still kept, in Review · Alerts.'),
+      const HelpProse(
+        'What it skipped is kept, listed app by app, so you can check the '
+        'claim.',
+      ),
+      const HelpWhere('Settings · Reading accuracy'),
     ],
   ),
 
   HelpTopic(
     title: 'Home',
     summary: 'Of what arrived, how much is still yours',
-    glyph: Icons.change_history_rounded,
+    glyph: Icons.home_outlined,
     brief:
-        'Home answers a single question and draws the answer to true '
-        'proportion: of everything that came in over a stretch of time, this '
-        'much stayed and this much left. Home stops there unless you ask for '
-        'more: under Appearance the part that left can also be broken down by '
-        'category, in full or as the five biggest with the rest grouped into '
-        'one line. That middle option keeps a line for everything it does not '
-        'name, because the bar is drawn to true proportion and dropping the '
-        'tail would stretch the rest to fill it. "Left" means everything that '
-        'left, not only '
-        'what was spent: money lent out, a borrowing handed back and money '
-        'moved into savings all empty the account without being spending, and '
-        'leaving any of them out makes the figure drift from the balances. '
+        'Home is the first of the four screens named along the bottom: '
+        'Home, Ledger, Insights and Accounts. The round button beside them '
+        'records an entry by hand from any of them. Home answers a single '
+        'question: of everything that came in over a stretch of time, how '
+        'much is still yours. The large figure is the answer.\n\n'
+        'Under it is the month as a turned form, one glazed disc for each '
+        'day, left to right, as wide as what was still yours that evening. '
+        'It swells where money arrived and narrows as money leaves. If more '
+        'has gone out than came in, the disc takes the colour of money '
+        'gone. The thin rod beyond the last disc is the part of the period '
+        'still to come. Drag along the form to go back: the figures above '
+        'and below it become that evening\'s, and lifting the finger returns '
+        'to today.\n\n'
+        'Below that, one bar and two figures set what came in against what '
+        'has gone. Home stops there unless you ask for more: under '
+        'Appearance the part that left can also be broken down by category, '
+        'in full or as the five biggest with the rest grouped into one '
+        'line, so the breakdown always adds up. "Gone" means everything '
+        'that left, not only what was spent: money lent out, a borrowing '
+        'handed back and money moved into savings all empty the account '
+        'without being spending, and leaving any of them out would make the '
+        'figure drift from the balances.\n\n'
         'Home shows a change over a window, never a balance, so it will not '
-        'match Accounts and is not meant to — Accounts also carries '
+        'match Accounts and is not meant to: Accounts also carries '
         'everything from before the window opened. Which stretch of time is '
-        'yours to choose, because a proportion needs a denominator that '
-        'exists. A calendar month has an unstable one: nearly nothing on the '
-        '1st, full after payday. If you are paid on the 3rd, then on the 1st '
-        'of the next month the money you are spending arrived four weeks ago. '
-        'Options include the calendar month, rolling 7, 14 or 30 days, and a '
-        'window anchored to the day you get paid; anyone paid every two weeks '
-        'should choose the rolling fortnight. Savings are two further '
-        'choices, kept apart because they do different work: whether saving '
-        'comes out of the figure, and whether a line appears beneath the '
-        'shape. They combine freely. Every one of these settings shows a live '
-        'preview of Home itself, so you can see the answer before you keep '
-        'it.',
+        'yours to choose. A calendar month holds nearly nothing on the 1st '
+        'and is full after payday; if you are paid on the 3rd, then on the '
+        '1st the money you are spending arrived four weeks ago. Options '
+        'include the calendar month, rolling 7, 14 or 30 days, and a window '
+        'anchored to the day you get paid. Anyone paid every two weeks '
+        'should choose the rolling fortnight.\n\n'
+        'Savings are two further choices. The first is whether saving '
+        'counts: not at all, taken out of the figure, taken out and named '
+        'on its own beside what came in and what left, or kept in the '
+        'figure and drawn as the rim of each disc. The second is an extra '
+        'line underneath, showing either the total in your savings accounts '
+        'or what moved into them over the window. They combine freely. '
+        'Every one of these settings shows a live preview of Home itself, '
+        'drawn from your own figures.\n\n'
+        'When something needs a decision, a small "to review" label appears '
+        'on Home and on Ledger. It is gone when nothing does.',
     body: () => [
-      HelpExample(
+      const HelpExample(
+        framed: false,
         caption:
-            'The bar is everything that arrived. Turn the breakdown on and '
-            'the strip under it is the part that left, by category.',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SegmentBar(
-              weights: const [0.62, 0.38],
-              colors: [SpendWiseColors.keep, SpendWiseColors.spend],
-              height: 12,
-              gap: 3,
-            ),
-            const SizedBox(height: 12),
-            SegmentBar(
-              weights: const [0.4, 0.28, 0.2, 0.12],
-              colors: SpendWiseColors.categoryRamp.take(4).toList(),
-              height: 8,
-              gap: 2,
-            ),
-          ],
-        ),
+            'One disc a day, as wide as what was still yours that evening. '
+            'Drag along it to go back.',
+        child: MonthDemo(),
+      ),
+      const HelpProse(
+        'It swells where money arrived and narrows as it leaves. The rod is '
+        'the days still to come.',
       ),
       const HelpHeading('Which stretch of time'),
       const HelpContrast(
-        leftLabel: 'On the 1st',
-        left:
-            'A calendar month has almost nothing in it yet, so the share '
-            'means nothing.',
-        rightLabel: 'Your cycle',
-        right: 'A window that opens on payday always has one full cycle in it.',
+        leftLabel: 'Calendar month',
+        left: 'Nearly empty on the 1st, whatever you are living on.',
+        rightLabel: 'From payday',
+        right: 'Always holds one full cycle of pay.',
       ),
-      const HelpProse(
-        'Each of these settings previews Home itself, drawn from your own '
-        'figures, and redraws as you choose.',
-      ),
-      const HelpHeading('Home is a change, not a balance'),
+      const HelpHeading('A change, not a balance'),
       const HelpContrast(
         leftLabel: 'Home',
-        left:
-            'What happened inside the window you picked. Nothing from before '
-            'it counts.',
+        left: 'What happened inside the time you picked.',
         rightLabel: 'Accounts',
-        right:
-            'What you have right now, carried in from before the window and '
-            'all. The two are meant to differ.',
+        right: 'What you have now, from before it and all.',
       ),
-      const HelpWhere('Settings · Home'),
+      const HelpProse('The two are meant to differ.'),
+      const HelpHeading('Savings'),
+      const HelpProse(
+        'Leave them out of the figure, name them on their own, or keep them '
+        'in and see them as the rim of each disc.',
+      ),
+      const HelpWhere('Settings · Appearance'),
     ],
   ),
 
@@ -173,54 +196,67 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
     summary: 'One question that settles ten things',
     glyph: Icons.help_center_outlined,
     brief:
-        'When SpendWise is unsure it does not queue every uncertain line for '
-        'you to confirm one at a time. If ten alerts are uncertain for the '
-        'same reason, that is one question, not ten. Each item in Review '
-        'names the reason, quotes a real alert so you can check the claim, '
-        'and carries the answers that settle it for the whole group. The '
-        'number on the Review tab counts decisions, not alerts. Opening a '
-        'group shows the individual entries, where swiping right confirms, '
-        'swiping left deletes, and tapping opens the alert it came from, word '
-        'for word.\n\n'
-        'Everything one app failed to deliver is a single question, whichever '
-        'way it failed, and it always offers the same three answers. Attach '
-        'them to an account, for alerts that read as money but named a bank '
-        'SpendWise does not know. File them as transactions, saying which way '
-        'the money went and which account it landed in, for alerts it could '
-        'not read at all — usually real payments it read the amount of but '
-        'not the direction. Or drop them, '
-        'for the ones that were never transactions: a promotion, a balance '
-        'notice, a delivery text.\n\n'
-        'Dropping is the only answer with no other way back, so it is the one '
-        'that offers Undo. The answer appears where the question was and '
-        'waits a few seconds before clearing, which is your chance to take it '
-        'back. Nothing is erased either way — a dropped alert is set aside, '
-        'not deleted.\n\n'
+        'Review is where SpendWise asks when it is unsure. It is not one of '
+        'the four screens along the bottom. A small label such as "2 to '
+        'review" appears on Home and on Ledger while something is waiting, '
+        'and opens it; when nothing is, the label is gone. Settings also '
+        'has a Review row that is always there. The number counts '
+        'questions, not alerts.\n\n'
+        'It shows one question at a time and says how many remain. If ten '
+        'alerts are uncertain for the same reason, that is one question, '
+        'not ten. Each names the reason, quotes a real alert so you can '
+        'check the claim, and carries the answers that settle the whole '
+        'group. Answering brings the next one. Later sends a question to '
+        'the back without answering it.\n\n'
+        'Looking closer at a group shows the individual entries, where '
+        'swiping right confirms, swiping left deletes, and tapping opens '
+        'the entry with the alert it came from, word for word.\n\n'
+        'Everything one app failed to deliver is a single question, '
+        'whichever way it failed, and it always offers the same three '
+        'answers. Attach them to an account, for alerts that read as money '
+        'but named a bank SpendWise does not know. File them as '
+        'transactions, saying which way the money went and which account it '
+        'landed in, for alerts it could not read at all: usually real '
+        'payments it read the amount of but not the direction. Or drop '
+        'them, for the ones that were never transactions: a promotion, a '
+        'balance notice, a delivery text.\n\n'
+        'Dropping offers Undo for a few seconds. Nothing is erased either '
+        'way: a dropped alert is set aside, not deleted.\n\n'
         'What the answer reports is counted, not assumed. If some of the '
         'alerts could not be read even after you said which way the money '
-        'went, it says so — "3 of 5 settled" — rather than clearing the list '
-        'and claiming all five.',
+        'went, it says so, as in "3 of 5 settled", rather than claiming all '
+        'five.',
     body: () => [
+      const HelpProse(
+        'One question at a time. Ten alerts uncertain for the same reason are '
+        'one question, not ten.',
+      ),
+      const HelpProse(
+        '"To review" appears on Home and Ledger while something is waiting, '
+        'and leaves when nothing is.',
+      ),
+      const HelpWhere('Settings · Review'),
+      const HelpHeading('Entry by entry'),
       const HelpExample(
         framed: false,
-        caption:
-            'Right confirms, left deletes. A tap opens the alert behind it.',
+        caption: 'Right confirms, left deletes. A tap opens the entry.',
         child: SwipeDemo(),
       ),
-      const HelpProse(
-        'Ten alerts uncertain for the same reason are one question, not ten. '
-        'The badge counts questions.',
+      const HelpHeading('Alerts that never arrived'),
+      const HelpStep(
+        index: 1,
+        title: 'Attach',
+        detail: 'It read the money but not the account. Say which one.',
       ),
-      const HelpHeading('Alerts that reached nowhere'),
-      const HelpProse(
-        'Readable, but with no account to land in. Say which account, and '
-        'they are read again properly.',
+      const HelpStep(
+        index: 2,
+        title: 'File',
+        detail: 'A real payment in new wording. Say which way it went.',
       ),
-      const HelpHeading('Alerts it could not read'),
-      const HelpProse(
-        'Usually a real payment in wording SpendWise does not know yet. Say '
-        'whether the money went out or came in and it files them, using the '
-        'amount it did read.',
+      const HelpStep(
+        index: 3,
+        title: 'Drop',
+        detail: 'It was never a transaction. Undo waits a few seconds.',
       ),
     ],
   ),
@@ -230,48 +266,61 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
     summary: 'Category, direction, account',
     glyph: Icons.edit_outlined,
     brief:
-        'Ledger is the register: every entry, newest first, grouped by day. '
-        'Tap any line to see what it was built from and change anything that '
-        'is wrong. You can change who it was with — banks abbreviate and pad '
-        'names, so "CAKES BAKES L" is worth fixing — the category (the picker '
-        'has a search box, and you can add your own categories at the bottom '
-        'of it), the direction when money read as spending was actually '
-        'income or the reverse, and the account it was filed against. '
-        'Correcting one entry usually prompts Review to offer to fix every '
-        'other entry of the same shape. Filing a person or shop under a '
-        'category files the next one from them the same way — there is a '
-        'box under the category saying so, ticked, and unticking it keeps '
-        'this payment where you put it while leaving future ones alone. The '
-        'box always shows whether that payee files itself, so unticking it '
-        'later stops it. Ledger shows one month at a time — the control '
-        'beside search opens the whole ledger when you are looking for '
-        'something older. Cash spending leaves no alert at all, so add it by '
-        'hand with the + button on Ledger; it sits in the same register as '
-        'everything else.',
+        'Ledger is the register: one list of every entry, newest first, '
+        'grouped by day. The month is named at the top. The arrows beside '
+        'it step to the month before or after, and tapping the month itself '
+        'chooses one, or all of them. Search looks through names, accounts '
+        'and categories. The filter button opens one sheet with every '
+        'filter in it, and a filter that is on shows above the list, where '
+        'a tap takes it off.\n\n'
+        'Tap any line to open the entry. There is no separate form for '
+        'editing: each fact on the screen is the control that changes it. '
+        'Tap the name, the amount, the kind, the category or the account '
+        'and pick or type the right one. It is kept straight away, with '
+        'Undo for a few seconds. Banks abbreviate and pad names, so "CAKES '
+        'BAKES L" is worth fixing. The category picker has a search box, '
+        'and you can add your own categories at the bottom of it. The kind '
+        'is where money read as spending becomes income, or a move between '
+        'your own accounts.\n\n'
+        'An entry SpendWise was unsure of asks to be confirmed at the top. '
+        'It already counts in the month while it waits.\n\n'
+        'Filing a person or shop under a category files the next one from '
+        'them the same way. The entry has a switch for that, "Always file '
+        'this payee here"; turning it off keeps this payment where you put '
+        'it and leaves future ones alone. The switch always shows whether '
+        'that payee files itself, so it can be turned off later too.\n\n'
+        'Further down, the entry shows the alert it came from, word for '
+        'word, and how it was read. Cash spending leaves no alert at all, '
+        'so add it by hand with the round + button, which sits beside the '
+        'names along the bottom of every screen.',
     body: () => [
-      const HelpStep(
-        index: 1,
-        title: 'Wrong category',
-        detail: 'Open the entry and pick another. The picker has a search box.',
+      const HelpProse(
+        'Tap an entry, then tap whatever is wrong. There is no form to open '
+        'and nothing to save.',
       ),
-      const HelpStep(
-        index: 2,
-        title: 'Wrong direction',
-        detail:
-            'Spending that was really income, or the reverse. Review usually '
-            'offers to fix the rest of the same shape.',
-      ),
-      const HelpStep(
-        index: 3,
-        title: 'Wrong account',
-        detail: 'Move it, and future alerts of that shape follow.',
-      ),
-      const SizedBox(height: 6),
-      const HelpNote(
-        'Your own categories go at the bottom of the picker, and stay.',
+      const HelpExample(
+        caption: 'Each of these is a control on the entry itself.',
+        child: Column(
+          children: [
+            _Fact('Name', 'Valley Mart'),
+            _Fact('Kind', 'Expense'),
+            _Fact('Category', 'Groceries'),
+            _Fact('Account', 'Everyday'),
+          ],
+        ),
       ),
       const HelpProse(
-        'Cash leaves no alert. Add it with the + button on Ledger.',
+        'Your own categories go at the bottom of the picker, and stay. Filing '
+        'a payee teaches the next one, unless you switch that off.',
+      ),
+      const HelpHeading('Finding one'),
+      const HelpProse(
+        'Tap the month to choose another, or all of them. Every filter is in '
+        'one sheet.',
+      ),
+      const HelpHeading('Cash'),
+      const HelpProse(
+        'Cash leaves no alert. Record it with the round + button.',
       ),
     ],
   ),
@@ -279,7 +328,7 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
   HelpTopic(
     title: 'Accounts',
     summary: 'Why the last digits matter',
-    glyph: Icons.grid_view_outlined,
+    glyph: Icons.account_balance_wallet_outlined,
     brief:
         'An account is where money sits, and every automatic entry has to '
         'land in one. The last few digits of the account number are how '
@@ -288,8 +337,12 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'entered the digits, their alerts cannot be told apart; this is the '
         'single most useful field on the account form. Marking an account as '
         'Savings takes it out of the available-to-spend figure without hiding '
-        'it, and savings are drawn as a separate zone in Accounts, scaled on '
-        'its own so a large balance does not squash everything else. Money '
+        'it. Accounts draws every account as a plate whose area is its '
+        'balance, all on one scale and nested from the same edge, so a plate '
+        'twice the size is twice the money. An empty account has no plate. '
+        'Touching a plate lifts it out of the stack; tapping an account opens '
+        'a page of its own, with what it holds, how this month moved it, its '
+        'latest entries, and its settings. Money '
         'you are holding for somebody else comes off that figure too, with a '
         'line saying so, because a balance is not a permission to spend. An '
         'app that carries several banks, such as your messages app, is never '
@@ -309,48 +362,21 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         caption:
             'Two accounts at one bank are told apart only by the digits the '
             'alert quotes.',
-        child: Column(
+        child: const Column(
           children: [
-            for (final row in const [
-              ('Everyday', '4821', 'Rs 2,450 at VALLEY MART · ****4821'),
-              ('Savings', '9036', 'Rs 20,000 credited · ****9036'),
-            ])
-              Padding(
-                padding: const EdgeInsets.only(bottom: 9),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 74,
-                      child: Text(row.$1, style: SpendWiseType.row),
-                    ),
-                    Text(
-                      row.$2,
-                      style: SpendWiseType.meta.copyWith(
-                        color: SpendWiseColors.mine,
-                        fontSize: 12,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        row.$3,
-                        style: SpendWiseType.meta.copyWith(fontSize: 10.5),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            _Fact('Rs 2,450 at VALLEY MART, ****4821', 'Everyday'),
+            _Fact('Rs 20,000 credited, ****9036', 'Savings'),
           ],
         ),
       ),
       const HelpProse(
-        'Savings sit in their own zone, scaled on their own, so a big balance '
-        'does not squash everything else.',
-      ),
-      const HelpNote(
         'Your messages app carries every bank, plus your dentist. It is never '
         'tied to one account.',
+      ),
+      const HelpHeading('The plates'),
+      const HelpProse(
+        'Every account is a plate as large as its balance, on one scale. '
+        'Touch one to lift it. Tap an account for its own page.',
       ),
       const HelpWhere('Settings · Notification sources'),
     ],
@@ -363,9 +389,8 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
     brief:
         'A bank alert cannot tell a loan from a purchase. Both read "Rs '
         '20,000 sent". Only you know what it was, so it is marked by hand: '
-        'open the entry in Ledger, open "Whose money was this?" and answer '
-        'it. There are three answers, and any one entry is offered the two '
-        'its direction allows — money that left your account can only have '
+        'open the entry in Ledger and answer "Whose money was this?" there. There are three answers, and any one entry is offered the two '
+        'its direction allows: money that left your account can only have '
         'been lent or held, money that arrived can only have been borrowed or '
         'held, and money moving between your own accounts is none of them. '
         '"I lent it out" is money that left and '
@@ -375,7 +400,7 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'never yours: somebody parking money with you, or a collection you '
         'are the keeper of. '
         'That third one is not a kind of borrowing, and the difference is the '
-        'one that matters — borrowed money is available to spend and held '
+        'one that matters: borrowed money is available to spend and held '
         'money never is, so held money comes off the top of Available to '
         'spend and both its legs stay out of Home entirely. Record repayments '
         'or hand-overs in part or in full whenever they happen. One that '
@@ -405,19 +430,8 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
               amount: '20,000.00',
               amountColor: SpendWiseColors.mine,
               ownTransfer: true,
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Container(width: 14, height: 2, color: SpendWiseColors.keep),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Text(
-                    'Out of Home, the breakdown and Insights',
-                    style: SpendWiseType.body.copyWith(fontSize: 12),
-                  ),
-                ),
-              ],
+              disc: SpendWiseColors.mine,
+              share: .8,
             ),
           ],
         ),
@@ -455,49 +469,48 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
     glyph: Icons.insights_rounded,
     brief:
         'Insights answers three separate questions, and each one can be '
-        'turned off. Over time draws the days themselves, what came in and '
-        'what left, one bar apiece. Where your money went splits the period '
-        'by category — as bars, as a dial, or as a fader per category, the '
-        'same figures drawn three ways. What changed measures this period '
-        'against the one before it, either as a single continuous trace '
-        'where a quiet period is nearly a straight line, or as a corridor '
-        'that only draws what moved enough to be worth your attention. That '
-        'last one is off until you ask for it. The period is yours to '
-        'choose: this week runs Monday to today, this month the 1st to '
-        'today, and both are compared against the same number of days in the '
-        'week or month before — so early in a month you are not shown a '
-        'collapse in spending that is really just a shorter stretch of days. '
-        'Tapping a category narrows the whole screen to it without taking '
-        'the rest of the picture away. Every choice shows a live preview '
-        'drawn from your own figures, in Settings under Appearance or at the '
-        'foot of Insights itself.',
+        'turned off. One figure at the top is what was spent over the '
+        'period, and it changes to answer whatever you are pointing at.\n\n'
+        'Over time draws the days themselves, a column for what left on '
+        'each one. Drag along them and the figure becomes that day\'s; lift, '
+        'and it is the whole period again. Longer periods draw weeks, '
+        'months or years instead of days.\n\n'
+        'Where your money went splits the period by category: as a ranked '
+        'list with each share, as a dial, or as a fader per category. These '
+        'are the same figures drawn three ways. Tap a category to focus on '
+        'it: the figure and the columns become that category\'s while the '
+        'rest stay on screen, dimmed, and from there you can open the '
+        'entries behind it or go back to all spending.\n\n'
+        'What changed measures this period against the one before it: in '
+        'words beside each category, as a single continuous trace where a '
+        'quiet period is nearly a straight line, or as a corridor that only '
+        'draws what moved enough to be worth your attention. It is off '
+        'until you ask for it.\n\n'
+        'The period is yours to choose, by tapping its name at the top: '
+        'this week runs Monday to today, this month the 1st to today, and '
+        'both are compared against the same number of days in the week or '
+        'month before, so early in a month you are not shown a collapse in '
+        'spending that is really just a shorter stretch of days. Moves '
+        'between your own accounts are left out. Every choice shows a live '
+        'preview drawn from your own figures, in Settings under Appearance '
+        'or at the foot of Insights itself.',
     body: () => [
       const HelpProse(
         'Three questions, asked separately. Turn off the ones you do not ask.',
       ),
       const HelpHeading('Over time'),
       const HelpProse(
-        'The days themselves: what came in, what left, one bar a day.',
+        'What left, a column a day. Drag along them to read one.',
       ),
       const HelpHeading('Where your money went'),
       const HelpProse(
-        'The period split by category. Bars, a dial, or a fader per '
-        'category — the same figures, drawn the way you prefer to read them.',
+        'The period by category: ranked, on a dial, or a fader each. Tap one '
+        'to focus on it. The rest stay, dimmed, so you can see where it sits.',
       ),
       const HelpHeading('What changed'),
       const HelpProse(
-        'This period against the one before. A trace of the whole period, or '
-        'only the categories that moved enough to matter. Off until you ask.',
-      ),
-      const HelpNote(
-        'This week is Monday to today and this month is the 1st to today, '
-        'each measured against the same number of days in the one before. '
-        'Three days are never compared against a whole month.',
-      ),
-      const HelpHeading('Looking at one category'),
-      const HelpProse(
-        'Tap it. The figures narrow to that category and the breakdown stays '
-        'on screen, dimmed, so you can still see where it sits.',
+        'This period against the one before, over the same number of days. '
+        'Three days are never compared with a whole month. Off until you ask.',
       ),
       const HelpWhere('Settings · Appearance · What Insights shows'),
     ],
@@ -509,9 +522,8 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
     glyph: Icons.picture_as_pdf_outlined,
     brief:
         'A spending report is a PDF of a month, a '
-        'quarter or any range you pick, opening with whichever drawing the app '
-        'already uses that you read best -- the ribbon, the dial, the desk or '
-        'the trace -- generated on '
+        'quarter or any range you pick, opening with the drawing you read '
+        'best (the ribbon, the dial, the desk or the trace), made on '
         'the phone and saved to a file you choose. An export is the whole '
         'ledger as CSV or JSON, filtered by date, account, kind or category, '
         'optionally including the raw alert behind every entry. Nothing is '
@@ -519,9 +531,8 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
     body: () => [
       const HelpHeading('A PDF you can hand over'),
       const HelpProse(
-        'A month, a quarter or any range. It opens with a drawing you already '
-        'read on Insights, unless you say otherwise, and every entry follows '
-        'underneath. Made on the phone.',
+        'A month, a quarter or any range. It opens with the drawing you '
+        'choose, and every entry follows underneath. Made on the phone.',
       ),
       const HelpWhere('Settings · Spending report'),
       const HelpHeading('The whole thing, as data'),
@@ -558,7 +569,7 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         child: PermissionsFigure(viewModel: viewModel),
       ),
       const HelpProse(
-        'Not disabled, not opted out of — never requested. There is no server '
+        'Not disabled, not opted out of. Never requested. There is no server '
         'to send anything to.',
       ),
       const HelpStep(

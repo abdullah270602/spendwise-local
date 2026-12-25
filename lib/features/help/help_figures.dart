@@ -1,18 +1,88 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/motion.dart';
 import '../../app/theme.dart';
+import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
+import '../dashboard/month_form.dart';
+import '../dashboard/month_trail.dart';
 import '../shell/spendwise_view_model.dart';
+
+/// Home's own form, on an invented month, with the drag switched on.
+///
+/// Dragging along it has no visible handle on Home, which makes it worth
+/// teaching, and doing it once teaches it better than a sentence would.
+class MonthDemo extends StatefulWidget {
+  const MonthDemo({super.key});
+
+  @override
+  State<MonthDemo> createState() => _MonthDemoState();
+}
+
+class _MonthDemoState extends State<MonthDemo> {
+  static final _trail = _month();
+  int? day;
+
+  /// Paid on the 3rd, with rent on the 5th. Whole units, in minor.
+  static List<DayClose> _month() {
+    const spent = [
+      1200, 800, 2600, 1900, 38000, 0, 2450, 5200, 900, 1400, //
+      3100, 6800, 0, 1250, 2700, 900, 4300, 1100, 7400, 600,
+    ];
+    var kept = 0;
+    return [
+      for (final (i, out) in spent.indexed)
+        () {
+          final received = switch (i) {
+            0 => 9000,
+            2 => 140000,
+            _ => 0,
+          };
+          kept += received - out;
+          return DayClose(
+            day: DateTime(2026, 9, i + 1),
+            kept: kept * 100,
+            saved: 0,
+            received: received * 100,
+            spent: out * 100,
+          );
+        }(),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final at = day == null ? null : _trail[day!.clamp(0, _trail.length - 1)];
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Eyebrow(
+            at == null ? 'Still yours' : 'Still yours, ${at.day.day} September',
+          ),
+          Text(
+            formatMinor((at ?? _trail.last).kept, cents: false),
+            style: SpendWiseType.figure,
+          ),
+          const SizedBox(height: 14),
+          MonthForm(
+            trail: _trail,
+            days: 30,
+            height: 130,
+            onDay: (value) => setState(() => day = value),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// The swipe gestures, as a thing you do rather than a thing you read.
 ///
-/// Swiping a row to confirm or delete has no real-world analogue, which is
-/// the one case the usability literature agrees is worth teaching explicitly.
-/// It is also the case where doing beats watching: the classic animated-demo
-/// experiments found people who watched performed well immediately and then
-/// failed the retention test, because watching encodes almost nothing. So
-/// this is a real row, with the real gesture, that really answers.
+/// People who watch a gesture demonstrated do well at once and then forget
+/// it, because watching encodes almost nothing. So this is a real row, with
+/// the real gesture, that really answers.
 class SwipeDemo extends StatefulWidget {
   const SwipeDemo({super.key});
 
@@ -25,82 +95,68 @@ class _SwipeDemoState extends State<SwipeDemo> {
   int generation = 0;
   DismissDirection? outcome;
 
-  void _reset() => setState(() {
-    outcome = null;
-    generation++;
-  });
-
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Container(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        decoration: BoxDecoration(
-          border: Border.all(color: SpendWiseColors.edge),
-        ),
-        child: outcome == null
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Eyebrow('Try it · swipe the row'),
-                  const SizedBox(height: 10),
-                  Dismissible(
-                    key: ValueKey(generation),
-                    background: _Hint(
-                      icon: Icons.check_rounded,
-                      label: 'Confirm',
-                      tone: SpendWiseColors.keep,
-                      alignment: Alignment.centerLeft,
-                    ),
-                    secondaryBackground: _Hint(
-                      icon: Icons.close_rounded,
-                      label: 'Delete',
-                      tone: SpendWiseColors.spend,
-                      alignment: Alignment.centerRight,
-                    ),
-                    onDismissed: (direction) =>
-                        setState(() => outcome = direction),
-                    child: RegisterRow(
-                      name: 'Valley Mart',
-                      meta: 'Groceries · Everyday',
-                      amount: '−2,450.00',
-                      amountColor: SpendWiseColors.spend,
-                    ),
+  Widget build(BuildContext context) => Panel(
+    child: AnimatedSize(
+      duration: Motion.of(context, Motion.base),
+      curve: Motion.curve,
+      child: outcome == null
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Eyebrow('Try it. Swipe the row.'),
+                const SizedBox(height: 6),
+                Dismissible(
+                  key: ValueKey(generation),
+                  background: _Hint(
+                    label: 'Confirm',
+                    tone: SpendWiseColors.keep,
+                    alignment: Alignment.centerLeft,
                   ),
-                ],
-              )
-            : _Outcome(direction: outcome!, onReset: _reset),
-      ),
-    ],
+                  secondaryBackground: _Hint(
+                    label: 'Delete',
+                    tone: SpendWiseColors.spend,
+                    alignment: Alignment.centerRight,
+                  ),
+                  onDismissed: (direction) =>
+                      setState(() => outcome = direction),
+                  child: RegisterRow(
+                    name: 'Valley Mart',
+                    meta: 'Groceries',
+                    amount: '−2,450.00',
+                    amountColor: SpendWiseColors.fg,
+                    disc: SpendWiseColors.spend,
+                    share: .6,
+                  ),
+                ),
+              ],
+            )
+          : _Outcome(
+              direction: outcome!,
+              onReset: () => setState(() {
+                outcome = null;
+                generation++;
+              }),
+            ),
+    ),
   );
 }
 
 class _Hint extends StatelessWidget {
   const _Hint({
-    required this.icon,
     required this.label,
     required this.tone,
     required this.alignment,
   });
 
-  final IconData icon;
   final String label;
   final Color tone;
   final Alignment alignment;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => Align(
     alignment: alignment,
-    padding: const EdgeInsets.symmetric(horizontal: 6),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 16, color: tone),
-        const SizedBox(width: 6),
-        Text(label, style: SpendWiseType.metaTight.copyWith(color: tone)),
-      ],
-    ),
+    child: Text(label, style: SpendWiseType.rowStrong.copyWith(color: tone)),
   );
 }
 
@@ -111,33 +167,19 @@ class _Outcome extends StatelessWidget {
   final VoidCallback onReset;
 
   @override
-  Widget build(BuildContext context) {
-    final confirmed = direction == DismissDirection.startToEnd;
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            confirmed
-                ? 'Confirmed. It is locked in.'
-                : 'Deleted. It was never a transaction.',
-            style: SpendWiseType.row.copyWith(
-              fontSize: 14,
-              color: confirmed ? SpendWiseColors.keep : SpendWiseColors.spend,
-            ),
-          ),
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Text(
+          direction == DismissDirection.startToEnd
+              ? 'Confirmed, and it stays that way.'
+              : 'Deleted. It was never a transaction.',
+          style: SpendWiseType.row,
         ),
-        TextButton(
-          onPressed: onReset,
-          style: TextButton.styleFrom(
-            foregroundColor: SpendWiseColors.dim,
-            padding: EdgeInsets.zero,
-            visualDensity: VisualDensity.compact,
-          ),
-          child: const Text('Again'),
-        ),
-      ],
-    );
-  }
+      ),
+      TextButton(onPressed: onReset, child: const Text('Again')),
+    ],
+  );
 }
 
 /// The privacy claim, checked against the installed package.
@@ -163,61 +205,40 @@ class _PermissionsFigureState extends State<PermissionsFigure> {
     future: permissions,
     builder: (context, snapshot) {
       final granted = snapshot.data;
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(14, 13, 14, 14),
-        decoration: BoxDecoration(
-          border: Border.all(color: SpendWiseColors.edge),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Eyebrow('What this app may do, per Android'),
-            const SizedBox(height: 11),
-            if (granted == null)
-              Text('Reading…', style: SpendWiseType.meta)
-            else ...[
-              for (final name in granted)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 5),
-                  child: Text(
-                    name.replaceFirst('android.permission.', ''),
-                    style: SpendWiseType.meta.copyWith(
-                      color: SpendWiseColors.fg,
-                      fontSize: 11.5,
+      final online = granted?.any((name) => name.endsWith('INTERNET')) ?? false;
+      return Panel(
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Eyebrow('What this app may do, per Android'),
+              const SizedBox(height: 10),
+              if (granted == null)
+                Text('Reading…', style: SpendWiseType.body)
+              else ...[
+                for (final name in granted)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      name.replaceFirst('android.permission.', ''),
+                      style: SpendWiseType.meta,
                     ),
+                  ),
+                const SizedBox(height: 8),
+                Text(
+                  online
+                      // Only reachable if a dependency ever slipped one in,
+                      // which is exactly why this is read and not typed.
+                      ? 'INTERNET is present. That should not be possible.'
+                      : 'No INTERNET. There is nowhere to send anything.',
+                  style: SpendWiseType.row.copyWith(
+                    color: online ? SpendWiseColors.spend : null,
                   ),
                 ),
-              const SizedBox(height: 8),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    margin: const EdgeInsets.only(top: 6),
-                    width: 14,
-                    height: 2,
-                    color: SpendWiseColors.keep,
-                  ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Text(
-                      granted.any((name) => name.endsWith('INTERNET'))
-                          // Only reachable if a dependency ever slipped one in,
-                          // which is exactly why this is read and not typed.
-                          ? 'INTERNET is present. That should not be possible.'
-                          : 'No INTERNET. There is nowhere to send anything.',
-                      style: SpendWiseType.body.copyWith(
-                        fontSize: 12.5,
-                        color: granted.any((name) => name.endsWith('INTERNET'))
-                            ? SpendWiseColors.spend
-                            : SpendWiseColors.keep,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       );
     },
@@ -270,32 +291,16 @@ class CopyPromptButton extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Paste it into ChatGPT, Claude, Gemini or any other assistant '
-              'and ask away.',
-              style: SpendWiseType.body.copyWith(fontSize: 13.5),
-            ),
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.fromLTRB(12, 11, 12, 12),
-              decoration: BoxDecoration(
-                border: Border.all(color: SpendWiseColors.line),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Eyebrow('What went on the clipboard'),
-                  const SizedBox(height: 9),
-                  const _Bullet('What SpendWise is, and that it works offline'),
-                  _Bullet('This whole section: $title'),
-                  _Bullet('A blank line for your question at the end'),
-                ],
-              ),
+              'Paste it into ChatGPT, Claude, Gemini or any other assistant, '
+              'and put your question at the end. It carries what SpendWise is '
+              'and this whole section: $title.',
+              style: SpendWiseType.body,
             ),
             const SizedBox(height: 14),
             Text(
-              'Nothing was sent anywhere. SpendWise cannot reach the network; '
-              'it only put text on your clipboard.',
-              style: SpendWiseType.body.copyWith(fontSize: 12),
+              'Nothing was sent anywhere. SpendWise only put text on your '
+              'clipboard.',
+              style: SpendWiseType.meta,
             ),
           ],
         ),
@@ -310,78 +315,42 @@ class CopyPromptButton extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    if (dense) {
-      return IconButton(
-        onPressed: () => _copy(context),
-        tooltip: 'Copy a prompt about this',
-        icon: const Icon(Icons.content_copy_rounded, size: 18),
-      );
-    }
-    return InkWell(
-      onTap: () => _copy(context),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(15, 14, 15, 15),
-        decoration: BoxDecoration(
-          border: Border.all(color: SpendWiseColors.edge),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Icon(
-                Icons.auto_awesome_outlined,
-                size: 18,
-                color: SpendWiseColors.keep,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Ask an AI about this',
-                    style: SpendWiseType.rowStrong.copyWith(fontSize: 14.5),
+  Widget build(BuildContext context) => dense
+      ? IconButton(
+          onPressed: () => _copy(context),
+          tooltip: 'Copy a prompt about this',
+          icon: const Icon(Icons.content_copy_rounded, size: 20),
+        )
+      : Pressable(
+          onTap: () => _copy(context),
+          borderRadius: SpendWiseRadius.panel,
+          child: Panel(
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Ask an AI about this',
+                        style: SpendWiseType.row,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Copies this section, ready to paste into any chatbot',
+                        style: SpendWiseType.meta,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    'Copies this section, ready to paste into any chatbot',
-                    style: SpendWiseType.body.copyWith(fontSize: 12),
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 14),
+                Icon(
+                  Icons.content_copy_rounded,
+                  size: 20,
+                  color: SpendWiseColors.dim,
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Bullet extends StatelessWidget {
-  const _Bullet(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 5),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          margin: const EdgeInsets.only(top: 7),
-          width: 10,
-          height: 2,
-          color: SpendWiseColors.keep,
-        ),
-        const SizedBox(width: 9),
-        Expanded(
-          child: Text(text, style: SpendWiseType.body.copyWith(fontSize: 12.5)),
-        ),
-      ],
-    ),
-  );
+          ),
+        );
 }
