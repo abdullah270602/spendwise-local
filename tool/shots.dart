@@ -16,6 +16,7 @@ import 'package:spendwise/app/ground.dart';
 import 'package:spendwise/app/spendwise_controller.dart';
 import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/data/local_ledger.dart';
+import 'package:spendwise/features/looks/looks.dart';
 import 'package:spendwise/features/insights/day_columns.dart';
 import 'package:spendwise/domain/domain.dart' show AccountType;
 import 'package:spendwise/domain/domain.dart' as domain;
@@ -39,7 +40,6 @@ import 'package:spendwise/features/settings/settings_screen.dart';
 import 'package:spendwise/features/settings/source_selection_screen.dart';
 import 'package:spendwise/features/shell/spendwise_shell.dart';
 import 'package:spendwise/features/transactions/ledger_screen.dart';
-import 'package:spendwise/features/transactions/ledger_summary.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
 import 'package:spendwise/features/transactions/transaction_details_screen.dart';
 import 'package:spendwise/features/tour/spotlight.dart';
@@ -274,14 +274,53 @@ void main() {
     ),
   );
 
-  shot('ledger-held', (tester, shot) async {
-    await tap(tester, find.text('Ledger'));
-    await tester.tapAt(
-      tester.getTopLeft(find.byType(LedgerTrace)) + const Offset(60, 20),
-    );
-    await tester.pumpAndSettle();
-    await shot.save();
-  });
+  // Each look on Home and Accounts: the entrance frame by frame, at rest,
+  // and with a finger on it. `--plain-name "look kiln"` draws one look.
+  for (final look in Look.values) {
+    for (final screen in ['home', 'accounts']) {
+      shot('look ${look.name} $screen', (tester, shot) async {
+        final model = tester
+            .widget<SpendWiseShell>(find.byType(SpendWiseShell))
+            .viewModel;
+        if (screen == 'accounts') await tap(tester, find.text('Accounts'));
+        model.uiSetViewPreference('look_$screen', look.name);
+        await tester.pump();
+        var at = 0;
+        for (final ms in [80, 240, 480, 800, 1200]) {
+          await tester.pump(Duration(milliseconds: ms - at));
+          at = ms;
+          await shot.save('-t$ms');
+        }
+        await tester.pumpAndSettle();
+        await shot.save();
+        final finger = await tester.startGesture(const Offset(300, 380));
+        await tester.pump(const Duration(milliseconds: 50));
+        for (var i = 0; i < 6; i++) {
+          await finger.moveBy(const Offset(-25, 0));
+          await tester.pump(const Duration(milliseconds: 40));
+        }
+        await shot.save('-drag');
+        await tester.pump(const Duration(milliseconds: 600));
+        await shot.save('-held');
+        await finger.up();
+        await tester.pumpAndSettle();
+      });
+      shot(
+        'look ${look.name} $screen large',
+        (tester, shot) async {
+          final model = tester
+              .widget<SpendWiseShell>(find.byType(SpendWiseShell))
+              .viewModel;
+          if (screen == 'accounts') await tap(tester, find.text('Accounts'));
+          model.uiSetViewPreference('look_$screen', look.name);
+          await tester.pumpAndSettle();
+          await shot.save();
+        },
+        textScale: 2,
+        size: const Size(360, 740),
+      );
+    }
+  }
 
   shot(
     'ledger-large',

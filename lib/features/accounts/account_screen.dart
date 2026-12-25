@@ -11,8 +11,9 @@ import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
 import '../transactions/transaction_details_screen.dart';
 import 'account_plates.dart';
+import 'account_mark.dart';
 import 'account_sheets.dart';
-import 'accounts_screen.dart';
+import 'accounts_shared.dart';
 
 /// "Wallet ··9012": what an account is and which one.
 String accountDetail(AccountViewData account) => [
@@ -268,6 +269,11 @@ class _AccountScreenState extends State<AccountScreen> {
           warns: true,
           onTap: () => editAccount(context, viewModel, account),
         ),
+        _setting(
+          'Icon',
+          onTap: () => chooseAccountIcon(context, viewModel, account),
+          mark: AccountMark(viewModel: viewModel, account: account, size: 30),
+        ),
         // Banknotes send no alerts, so cash is not asked who sends its.
         if (!account.isCash || account.sources.isNotEmpty)
           _setting(
@@ -296,6 +302,7 @@ class _AccountScreenState extends State<AccountScreen> {
     String? detail,
     bool warns = false,
     Color? color,
+    Widget? mark,
     required VoidCallback onTap,
   }) => Pressable(
     onTap: onTap,
@@ -304,18 +311,25 @@ class _AccountScreenState extends State<AccountScreen> {
       constraints: const BoxConstraints(minHeight: 52),
       padding: const EdgeInsets.symmetric(vertical: 8),
       alignment: Alignment.centerLeft,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Text(name, style: SpendWiseType.row.copyWith(color: color)),
-          if (detail != null)
-            Text(
-              detail,
-              style: SpendWiseType.meta.copyWith(
-                color: warns ? SpendWiseColors.warning : null,
-              ),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: SpendWiseType.row.copyWith(color: color)),
+                if (detail != null)
+                  Text(
+                    detail,
+                    style: SpendWiseType.meta.copyWith(
+                      color: warns ? SpendWiseColors.warning : null,
+                    ),
+                  ),
+              ],
             ),
+          ),
+          ?mark,
         ],
       ),
     ),

@@ -452,10 +452,6 @@ class _LedgerScreenState extends State<LedgerScreen> {
               balance: _currentBalance,
               moneyIn: moneyIn,
               moneyOut: moneyOut,
-              month: scoped && visible.isNotEmpty ? month : null,
-              points: scoped && visible.isNotEmpty
-                  ? _balanceSeries(visible)
-                  : const [],
               review: widget.onOpenReview == null
                   ? null
                   : ReviewChip(
@@ -679,84 +675,6 @@ class _LedgerScreenState extends State<LedgerScreen> {
               (item.accountId == null || spendable.contains(item.accountId)),
         )
         .fold<int>(0, (sum, item) => sum + item.outstanding.minorUnits);
-  }
-
-  /// How much one entry moved the figure printed above the line.
-  ///
-  /// The walk-back below is only honest if it un-applies exactly what
-  /// `_currentBalance` counts and nothing else. That figure is the total of
-  /// the everyday accounts -- `LedgerSnapshot.spendableBalanceMinor` sums the
-  /// accounts that are not savings, which is what [AccountViewData.isIncluded]
-  /// marks -- less money held for somebody else. So there are exactly two
-  /// things an entry can move, and three cases where an entry moves neither:
-  ///
-  /// * A transfer into savings leaves the total; a transfer out of savings
-  ///   rejoins it; a transfer between two everyday accounts moves money the
-  ///   total already contains on both sides and changes nothing. Skipping
-  ///   every transfer -- which this did -- drew a line that contradicted the
-  ///   number directly above it the moment anybody saved.
-  /// * Spending from a savings account, or income landing in one, never
-  ///   touches the spendable total either.
-  /// * Held money moves the account and the held total by the same amount in
-  ///   the same direction, so what is left over is unchanged whether it is
-  ///   arriving or being handed on. (Settling a held debt by typing an amount
-  ///   rather than attaching an entry moves the held total with no entry to
-  ///   find; nothing in the register can represent that.)
-  int _spendableDelta(
-    TransactionViewData item,
-    Set<String> spendable,
-    Set<String> heldDebts,
-  ) {
-    if (heldDebts.contains(item.debtId)) return 0;
-    final amount = item.amount.minorUnits.abs();
-    switch (item.kind) {
-      case TransactionKind.income:
-        return spendable.contains(item.accountId) ? amount : 0;
-      case TransactionKind.expense:
-        return spendable.contains(item.accountId) ? -amount : 0;
-      case TransactionKind.transfer:
-        var delta = 0;
-        if (spendable.contains(item.accountId)) delta -= amount;
-        if (spendable.contains(item.toAccountId)) delta += amount;
-        return delta;
-    }
-  }
-
-  /// End-of-day balances for the scoped month, reconstructed backwards from
-  /// today's balance so the right-hand end of the line is always the number
-  /// printed above it.
-  List<int> _balanceSeries(List<TransactionViewData> visible) {
-    final spendable = {
-      for (final account in widget.viewModel.accounts)
-        if (account.isIncluded) account.id,
-    };
-    final heldDebts = {
-      for (final debt in widget.viewModel.uiDebts)
-        if (debt.isHeld) debt.id,
-    };
-    final days = DateTime(month.year, month.month + 1, 0).day;
-    final deltas = List<int>.filled(days, 0);
-    for (final item in visible) {
-      final local = item.occurredAt.toLocal();
-      deltas[local.day - 1] += _spendableDelta(item, spendable, heldDebts);
-    }
-    // Only the current month ends at today's balance; a past month ends where
-    // the months after it began, which we walk back to from today.
-    var running = _currentBalance;
-    if (!_atCurrentMonth) {
-      final cutoff = DateTime(month.year, month.month + 1);
-      for (final item in widget.viewModel.transactions) {
-        final local = item.occurredAt.toLocal();
-        if (local.isBefore(cutoff)) continue;
-        running -= _spendableDelta(item, spendable, heldDebts);
-      }
-    }
-    final series = List<int>.filled(days, 0);
-    for (var i = days - 1; i >= 0; i--) {
-      series[i] = running;
-      running -= deltas[i];
-    }
-    return series;
   }
 
   int _net(List<TransactionViewData> rows) => rows.fold<int>(0, (sum, item) {

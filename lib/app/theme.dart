@@ -336,7 +336,7 @@ abstract final class SpendWiseTheme {
 
   /// Room a tab leaves at its foot so its last line clears the floating bar.
   static double footer(BuildContext context) =>
-      104 + MediaQuery.viewPaddingOf(context).bottom;
+      112 + MediaQuery.viewPaddingOf(context).bottom;
 
   /// The app on graphite.
   ///

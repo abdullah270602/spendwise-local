@@ -107,7 +107,10 @@ class _BrightnessScopeState extends State<BrightnessScope>
           return AnnotatedRegion<SystemUiOverlayStyle>(
             value: SystemUiOverlayStyle(
               statusBarColor: Colors.transparent,
-              systemNavigationBarColor: ground.bg,
+              systemNavigationBarColor: Colors.transparent,
+              // Without this Android lays a grey strip of its own behind
+              // the three buttons, across the foot of every screen.
+              systemNavigationBarContrastEnforced: false,
               systemNavigationBarIconBrightness: ground.isLight
                   ? Brightness.dark
                   : Brightness.light,

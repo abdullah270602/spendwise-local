@@ -296,7 +296,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     private fun iconCacheKey(packageName: String): String = runCatching {
         val packageInfo = packageManager.getPackageInfo(packageName, 0)
-        "$packageName:${packageInfo.lastUpdateTime}"
+        "$packageName:${packageInfo.lastUpdateTime}:$ICON_SIZE_PX"
     }.getOrDefault(packageName)
 
     private fun renderIconPng(drawable: Drawable): ByteArray? = runCatching {
@@ -317,6 +317,6 @@ class MainActivity : FlutterFragmentActivity() {
     companion object {
         const val NOTIFICATION_CHANNEL = "com.spendwise.app/notifications"
         const val WIDGET_CHANNEL = "com.spendwise.app/home_widget"
-        private const val ICON_SIZE_PX = 64
+        private const val ICON_SIZE_PX = 128
     }
 }

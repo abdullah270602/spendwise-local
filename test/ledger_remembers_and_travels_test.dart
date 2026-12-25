@@ -5,7 +5,6 @@ import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/data/local_ledger.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
 import 'package:spendwise/features/transactions/ledger_screen.dart';
-import 'package:spendwise/features/transactions/ledger_summary.dart';
 import 'package:spendwise/features/transactions/transaction_details_screen.dart';
 
 import 'light_mode_fixture.dart';
@@ -117,22 +116,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsNothing);
     expect(find.text(thisMonth), findsOneWidget);
-  });
-
-  testWidgets('holding the line says what that evening held', (tester) async {
-    await open(tester);
-    final line = find.byType(LedgerTrace);
-    final finger = await tester.startGesture(tester.getCenter(line));
-    await finger.moveBy(const Offset(-40, 0));
-    await finger.moveBy(const Offset(-200, 0));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Balance, '), findsOneWidget);
-    expect(find.text('Balance now'), findsNothing);
-
-    await finger.up();
-    await tester.pumpAndSettle();
-    expect(find.text('Balance now'), findsOneWidget);
-    expect(find.text(thisMonth), findsOneWidget, reason: 'not a month swipe');
   });
 
   testWidgets('a row opens its entry', (tester) async {

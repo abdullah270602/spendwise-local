@@ -7,6 +7,8 @@ import '../../main.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../capture/capture_state.dart';
+import '../looks/looks.dart';
+import '../looks/month_view.dart';
 import '../settings/home_period_screen.dart';
 import '../settings/settings_screen.dart';
 import '../shell/spendwise_view_model.dart';
@@ -112,14 +114,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
               SliverToBoxAdapter(child: _savings()),
           ] else ...[
             SliverToBoxAdapter(
-              child: _MonthAnswer(
-                figures: figures,
-                trail: monthTrail(viewModel, figures),
-                days: daysInPeriod(period, figures),
-                style: style,
-                height: formHeight,
-                day: _day,
-                onDay: (day) => setState(() => _day = day),
+              child: Builder(
+                builder: (context) {
+                  final view = MonthView(
+                    viewModel: viewModel,
+                    figures: figures,
+                    trail: monthTrail(viewModel, figures),
+                    days: daysInPeriod(period, figures),
+                    style: style,
+                    height: formHeight,
+                    day: _day,
+                    onDay: (day) => setState(() => _day = day),
+                  );
+                  return Look.of(viewModel, 'home').home(view) ??
+                      _MonthAnswer(view: view);
+                },
               ),
             ),
             if (categories.isNotEmpty)
@@ -289,36 +298,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
 /// While a day is held on the form all three speak about that evening, then
 /// return together.
 class _MonthAnswer extends StatelessWidget {
-  const _MonthAnswer({
-    required this.figures,
-    required this.trail,
-    required this.days,
-    required this.style,
-    required this.height,
-    required this.day,
-    required this.onDay,
-  });
+  const _MonthAnswer({required this.view});
 
-  final HomeFigures figures;
-  final List<DayClose> trail;
-  final int days;
-  final HomeSavingsStyle style;
-  final double height;
-  final int? day;
-  final ValueChanged<int?> onDay;
+  final MonthView view;
 
   @override
   Widget build(BuildContext context) {
-    final held = day == null || day! >= trail.length ? null : trail[day!];
-    var received = 0, spent = 0;
-    for (final close in trail.take(held == null ? 0 : day! + 1)) {
-      received += close.received;
-      spent += close.spent;
-    }
-    // Whether anything has come in is asked of the period, not of the day: a
-    // share of nothing is not a share, but the 2nd of a month paid on the 5th
-    // is still an evening of that month.
-    final hasShare = figures.received > 0;
+    final MonthView(:figures, :trail, :style, :held, :hasShare) = view;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -331,8 +317,8 @@ class _MonthAnswer extends StatelessWidget {
           ),
           child: hasShare
               ? MonthHeadline(
-                  kept: held?.kept ?? figures.kept,
-                  savedMinor: held?.saved ?? figures.saved,
+                  kept: view.kept,
+                  savedMinor: view.saved,
                   setsSavingAside: style.setsSavingAside,
                   on: held == null ? null : dayName(held.day),
                   large: true,
@@ -341,7 +327,7 @@ class _MonthAnswer extends StatelessWidget {
                   label: held == null
                       ? 'Gone so far'
                       : 'Gone by ${dayName(held.day)}',
-                  minor: held == null ? figures.spent : spent,
+                  minor: view.spent,
                   color: SpendWiseColors.spend,
                   large: true,
                   brisk: held != null,
@@ -360,13 +346,13 @@ class _MonthAnswer extends StatelessWidget {
             valueListenable: homeReturnRevision,
             builder: (context, visits, _) => MonthForm(
               trail: trail,
-              days: days,
-              height: height,
+              days: view.days,
+              height: view.height,
               setsSavingAside: style.setsSavingAside,
               showsSaving: style == HomeSavingsStyle.divided,
               // Unfolded in full once; coming back to it is brisker.
               duration: visits == 0 ? Motion.hero : Motion.hero * .55,
-              onDay: onDay,
+              onDay: view.onDay,
               describe: (i) =>
                   '${dayName(trail[i].day)}, '
                   '${formatMinor(trail[i].kept, cents: false)} still yours',
@@ -380,10 +366,10 @@ class _MonthAnswer extends StatelessWidget {
           ),
           child: hasShare
               ? MonthLegend(
-                  received: held == null ? figures.received : received,
-                  kept: held?.kept ?? figures.kept,
-                  spent: held == null ? figures.spent : spent,
-                  savedMinor: held?.saved ?? figures.saved,
+                  received: view.received,
+                  kept: view.kept,
+                  spent: view.spent,
+                  savedMinor: view.saved,
                   setsSavingAside: style.setsSavingAside,
                   namesTheSaving: style.namesTheSaving,
                   brisk: held != null,

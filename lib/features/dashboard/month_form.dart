@@ -252,7 +252,7 @@ class _Layout {
   _Layout(this.width, int days)
     : pitch = (width - 2 * margin) / math.max(1, days - 1);
 
-  static const margin = 40.0;
+  static const margin = 52.0;
   final double width;
   final double pitch;
 
@@ -276,6 +276,9 @@ class _FormPainter extends CustomPainter with GroundAware {
   final double part;
 
   static const _tilt = .2;
+
+  /// The least a disc keeps between itself and the side of the screen.
+  static const _edge = 12.0;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -328,8 +331,17 @@ class _FormPainter extends CustomPainter with GroundAware {
       final glaze = short ? SpendWiseColors.spend : SpendWiseColors.keep;
       final gap = sweep - along;
       final light = unfold >= 1 ? 0.0 : math.exp(-gap * gap * 90);
-      final center = Offset(layout.x(i) + parted - (1 - arrive) * 14, middle);
       final tilt = _tilt * (.2 + .8 * arrive) + near * .3;
+      // Parting and turning both widen the form, so the ends lean inward
+      // rather than leave the screen.
+      final half = radius * tilt + 3 + _edge;
+      final center = Offset(
+        (layout.x(i) + parted - (1 - arrive) * 14).clamp(
+          half,
+          math.max(half, size.width - half),
+        ),
+        middle,
+      );
 
       final saved = short ? 0.0 : turn.saved.clamp(0.0, turn.body);
       if (saved > .004) {
