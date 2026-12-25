@@ -64,12 +64,19 @@ Color? dominant(Uint8List rgba) {
     }
   }
   if (seen == 0) return null;
-  final most = weight.reduce(math.max);
+  // Yellow muted down to a card is the gold that means savings, so an icon
+  // with a second colour is known by that one.
+  double claim(int bin) => bin == 1 ? weight[bin] * .4 : weight[bin];
+  var best = 0;
+  for (var bin = 1; bin < bins; bin++) {
+    if (claim(bin) > claim(best)) best = bin;
+  }
+  final most = weight[best];
   if (most < seen * .015) {
     final v = grey / seen;
     return Color.from(alpha: 1, red: v, green: v, blue: v);
   }
-  final [r, g, b] = sum[weight.indexOf(most)];
+  final [r, g, b] = sum[best];
   return Color.from(alpha: 1, red: r / most, green: g / most, blue: b / most);
 }
 

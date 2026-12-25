@@ -290,6 +290,12 @@ void main() {
     const blue = Color(0xFF0072BC);
     final tint = dominant(pixels([(Colors.white, 500), (blue, 76)]))!;
     expect(HSLColor.fromColor(tint).hue, closeTo(203, 4));
+    // Yellow would mute to the gold of savings, so a second colour wins.
+    const yellow = Color(0xFFFFC20E), red = Color(0xFFED1C24);
+    final both = dominant(pixels([(yellow, 120), (red, 90)]))!;
+    expect(HSLColor.fromColor(both).hue, anyOf(lessThan(20), greaterThan(340)));
+    final only = dominant(pixels([(yellow, 120), (Colors.white, 90)]))!;
+    expect(HSLColor.fromColor(only).hue, closeTo(45, 6));
     expect(dominant(Uint8List(16)), isNull);
   });
 
