@@ -7,7 +7,7 @@ Last updated: 2026-12-25
 - Version: `0.10.0+57`
 - Android package: `com.spendwise.app` — keep this stable so upgrades retain data.
 - Public repository: <https://github.com/abdullah270602/spendwise-local>
-- Latest release: <https://github.com/abdullah270602/spendwise-local/releases/tag/v0.9.35> — the tag and the code are the same commit.
+- Latest release: <https://github.com/abdullah270602/spendwise-local/releases/tag/v0.10.0> — the tag and the code are the same commit.
 - Shipped APK is the optimized split-per-ABI release build, not a Flutter debug
   build. Build with `flutter build apk --release --split-per-abi`; a plain
   `--release` writes only the universal APK and leaves the per-ABI files from
@@ -20,9 +20,8 @@ Last updated: 2026-12-25
   `SpendWise-armeabi-v7a.apk`, with no version in the filename, so that
   `README.md` can link at `releases/latest/download/<name>`. `AGENTS.md` has
   the rule and the reason; do not reintroduce a versioned asset name.
-- Installed on the connected Pixel 9 at `0.9.40+55`, with `adb install -r`,
-  and verified against two months of the owner’s real ledger by exporting
-  JSON with raw evidence before and after and diffing the payee names.
+- The owner's Pixel 9 is upgraded in place from the same APK as the release,
+  with `adb install -r`.
 
 ## Known reliability issues
 
@@ -406,7 +405,7 @@ nothing has changed about keeps its `updated_at`.
 
 ## Verification baseline
 
-At `0.9.35`, the analyzer is clean and all 1052 tests pass. Before shipping:
+At `0.10.0`, the analyzer is clean and all 1329 tests pass. Before shipping:
 
 1. Run `dart format` on changed Dart files.
 2. Run `flutter analyze --no-pub`.
@@ -416,7 +415,8 @@ At `0.9.35`, the analyzer is clean and all 1052 tests pass. Before shipping:
 5. Inspect the APK with `aapt dump badging`; require package
    `com.spendwise.app`, the intended higher version code, and no `INTERNET`.
 6. Hash the APK with SHA-256 and include it in release notes.
-7. Commit locally, push `main`, and publish the exact verified `app-release.apk`.
+7. Commit locally, push `main`, and publish the exact verified per-ABI APKs under their
+   fixed names.
 8. If explicitly requested, upgrade the connected device only with
    `adb install -r`, then verify installed package metadata.
 
