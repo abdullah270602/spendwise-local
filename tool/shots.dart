@@ -22,6 +22,8 @@ import 'package:spendwise/features/review/review_inbox_screen.dart';
 import 'package:spendwise/features/settings/appearance_screen.dart';
 import 'package:spendwise/features/settings/settings_screen.dart';
 import 'package:spendwise/features/shell/spendwise_shell.dart';
+import 'package:spendwise/features/transactions/ledger_screen.dart';
+import 'package:spendwise/features/transactions/ledger_summary.dart';
 
 typedef Steps = Future<void> Function(WidgetTester tester, Shot shot);
 
@@ -70,14 +72,14 @@ void shot(
   String name,
   Steps steps, {
   double textScale = 1,
-  double width = 393,
+  Size size = const Size(393, 852),
   void Function(LocalLedger ledger)? seed,
   void Function(LocalLedger ledger)? fresh,
   Widget Function(SpendWiseController)? home,
 }) {
   for (final ground in Ground.all) {
     testWidgets('$name ${ground.id}', (tester) async {
-      tester.view.physicalSize = Size(width, 852) * 2;
+      tester.view.physicalSize = size * 2;
       tester.view.devicePixelRatio = 2;
       tester.view.viewPadding = const FakeViewPadding(top: 70, bottom: 40);
       tester.view.padding = const FakeViewPadding(top: 70, bottom: 40);
@@ -135,6 +137,69 @@ void main() {
     await tap(tester, find.text('Ledger'));
     await shot.save();
   });
+
+  shot('ledger-search', (tester, shot) async {
+    await tap(tester, find.text('Ledger'));
+    await tap(tester, find.byTooltip('Search the ledger'));
+    await tester.enterText(find.byType(TextField), 'meezan');
+    await tester.pumpAndSettle();
+    await shot.save();
+  });
+
+  shot('ledger-filter', (tester, shot) async {
+    await tap(tester, find.text('Ledger'));
+    await tap(tester, find.byTooltip('Filter the ledger'));
+    await tap(tester, find.text('Money out'));
+    await tap(tester, find.widgetWithText(ChoiceChip, 'Groceries'));
+    await shot.save('-sheet');
+    await tap(tester, find.byType(FilledButton));
+    await shot.save();
+  });
+
+  shot('ledger-months', (tester, shot) async {
+    await tap(tester, find.text('Ledger'));
+    await tap(tester, find.byTooltip('Previous month'));
+    await shot.save('-before');
+    await tap(tester, find.bySemanticsLabel(RegExp('^Showing ')));
+    await shot.save();
+  });
+
+  shot('ledger-scrolled', (tester, shot) async {
+    await tap(tester, find.text('Ledger'));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -420));
+    await tester.pumpAndSettle();
+    await shot.save();
+  });
+
+  shot(
+    'ledger-review',
+    (tester, shot) async => shot.save(),
+    size: const Size(360, 800),
+    home: (model) => Scaffold(
+      body: LedgerScreen(viewModel: model, decisions: 3, onOpenReview: () {}),
+    ),
+  );
+
+  shot('ledger-held', (tester, shot) async {
+    await tap(tester, find.text('Ledger'));
+    await tester.tapAt(
+      tester.getTopLeft(find.byType(LedgerTrace)) + const Offset(60, 20),
+    );
+    await tester.pumpAndSettle();
+    await shot.save();
+  });
+
+  shot(
+    'ledger-large',
+    (tester, shot) async {
+      await tap(tester, find.text('Ledger'));
+      await shot.save();
+      await tap(tester, find.byTooltip('Record something by hand'));
+      await shot.save('-add');
+    },
+    textScale: 2,
+    size: const Size(360, 800),
+  );
 
   shot('insights', (tester, shot) async {
     await tap(tester, find.text('Insights'));
@@ -213,10 +278,10 @@ void main() {
     prefs: {'insights_share': 'off', 'insights_change': 'seismograph'},
   );
   insights('gate', prefs: {'insights_share': 'off', 'insights_change': 'gate'});
-  insights('narrow', width: 360);
+  insights('narrow', size: const Size(360, 852));
   insights(
     'large',
-    width: 360,
+    size: const Size(360, 852),
     textScale: 2,
     then: (tester, shot) => tap(tester, find.text('Groceries')),
   );
@@ -311,7 +376,7 @@ void main() {
       await shot.save('-page');
     },
     textScale: 2,
-    width: 360,
+    size: const Size(360, 852),
   );
 
   shot('accounts-empty', (tester, shot) async {
@@ -350,6 +415,12 @@ void main() {
   shot('add', (tester, shot) async {
     await tap(tester, find.byTooltip('Record something by hand'));
     await shot.save();
+    await tester.enterText(find.byType(TextField).first, '125000');
+    await tap(tester, find.text('Transfer'));
+    await tap(tester, find.text('Add transfer'));
+    await shot.save('-refused');
+    await tap(tester, find.text('Category'));
+    await shot.save('-category');
   });
 
   shot(

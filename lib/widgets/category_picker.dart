@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../app/category_tones.dart';
 import '../app/failure_text.dart';
+import '../app/motion.dart';
 import '../app/theme.dart';
 import '../features/shell/spendwise_view_model.dart';
+import 'glaze_kit.dart';
 import 'shape_kit.dart';
 
 /// One way to choose a category, everywhere. Filing something is the most
@@ -80,12 +83,19 @@ class _CategorySheetState extends State<_CategorySheet> {
     super.dispose();
   }
 
+  /// Past this many the list is longer than the sheet, and worth searching.
+  static const _searchFrom = 10;
+
   @override
   Widget build(BuildContext context) {
     final query = search.text.trim().toLowerCase();
-    final usable = widget.viewModel.uiCategories
+    final offered = widget.viewModel.uiCategories
         .where((item) => !_loanCategories.contains(item.id))
         .where((item) => item.suits(widget.kind))
+        .toList();
+    final searchable = offered.length >= _searchFrom;
+    final tones = widget.viewModel.tonesFor(const []);
+    final usable = offered
         .where(
           (item) => query.isEmpty || item.name.toLowerCase().contains(query),
         )
@@ -132,57 +142,30 @@ class _CategorySheetState extends State<_CategorySheet> {
                 ),
                 if (!adding)
                   TextButton(
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      alignment: Alignment.centerRight,
+                    ),
                     onPressed: () => setState(() => adding = true),
                     child: const Text('New'),
                   ),
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              SpendWiseTheme.gutter,
-              0,
-              SpendWiseTheme.gutter,
-              10,
-            ),
-            child: adding
-                ? Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: draft,
-                          autofocus: true,
-                          textCapitalization: TextCapitalization.sentences,
-                          style: SpendWiseType.row,
-                          decoration: const InputDecoration(
-                            isDense: true,
-                            hintText: 'Rent, Zakat, Gym…',
-                          ),
-                          onSubmitted: (_) => _create(),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      FilledButton(
-                        onPressed: saving ? null : _create,
-                        child: Text(saving ? 'Adding…' : 'Add'),
-                      ),
-                    ],
-                  )
-                : TextField(
-                    controller: search,
-                    style: SpendWiseType.row,
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: 'Search categories',
-                      prefixIcon: const Icon(Icons.search_rounded, size: 18),
-                      suffixIcon: search.text.isEmpty
-                          ? null
-                          : IconButton(
-                              onPressed: () => setState(search.clear),
-                              icon: const Icon(Icons.close_rounded, size: 18),
-                            ),
+          AnimatedSize(
+            duration: Motion.of(context, Motion.base),
+            curve: Motion.curve,
+            alignment: Alignment.topCenter,
+            child: !adding && !searchable
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      SpendWiseTheme.gutter,
+                      0,
+                      SpendWiseTheme.gutter,
+                      6,
                     ),
+                    child: adding ? _newField() : _searchField(),
                   ),
           ),
           Expanded(
@@ -207,12 +190,13 @@ class _CategorySheetState extends State<_CategorySheet> {
                     children: [
                       for (final section in sections) ...[
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(0, 14, 0, 4),
+                          padding: const EdgeInsets.fromLTRB(0, 18, 0, 4),
                           child: Eyebrow(section.title),
                         ),
                         for (final item in section.items)
                           _CategoryRow(
                             category: item,
+                            tone: tones.of(item.name),
                             selected: item.name == widget.current,
                             onTap: () => Navigator.pop(context, item.name),
                             onRemove: item.isSystem
@@ -227,6 +211,46 @@ class _CategorySheetState extends State<_CategorySheet> {
       ),
     );
   }
+
+  Widget _newField() => Row(
+    children: [
+      Expanded(
+        child: TextField(
+          controller: draft,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          style: SpendWiseType.row,
+          decoration: const InputDecoration(
+            isDense: true,
+            hintText: 'Rent, Zakat, Gym…',
+          ),
+          onSubmitted: (_) => _create(),
+        ),
+      ),
+      const SizedBox(width: 10),
+      FilledButton(
+        onPressed: saving ? null : _create,
+        child: Text(saving ? 'Adding…' : 'Add'),
+      ),
+    ],
+  );
+
+  Widget _searchField() => TextField(
+    controller: search,
+    style: SpendWiseType.row,
+    onChanged: (_) => setState(() {}),
+    decoration: InputDecoration(
+      isDense: true,
+      hintText: 'Search categories',
+      suffixIcon: search.text.isEmpty
+          ? null
+          : IconButton(
+              onPressed: () => setState(search.clear),
+              tooltip: 'Clear the search',
+              icon: const Icon(Icons.close_rounded, size: 18),
+            ),
+    ),
+  );
 
   Future<void> _create() async {
     final name = draft.text.trim();
@@ -320,52 +344,49 @@ class _NoMatch extends StatelessWidget {
 class _CategoryRow extends StatelessWidget {
   const _CategoryRow({
     required this.category,
+    required this.tone,
     required this.selected,
     required this.onTap,
     this.onRemove,
   });
 
   final CategoryViewData category;
+  final Color tone;
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback? onRemove;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    child: Container(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: SpendWiseColors.line)),
-      ),
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              category.name,
-              style: selected ? SpendWiseType.rowStrong : SpendWiseType.row,
-            ),
-          ),
-          if (selected)
-            Padding(
-              padding: EdgeInsets.only(right: 4),
+  Widget build(BuildContext context) => Semantics(
+    selected: selected,
+    child: Pressable(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+        child: Row(
+          children: [
+            Disc(color: tone, size: 24),
+            const SizedBox(width: 14),
+            Expanded(
               child: Text(
-                '✓',
-                style: TextStyle(color: SpendWiseColors.keep, fontSize: 15),
+                category.name,
+                style: selected ? SpendWiseType.rowStrong : SpendWiseType.row,
               ),
             ),
-          if (onRemove != null)
-            IconButton(
-              onPressed: onRemove,
-              tooltip: 'Remove ${category.name}',
-              visualDensity: VisualDensity.compact,
-              icon: Icon(
-                Icons.close_rounded,
-                size: 16,
-                color: SpendWiseColors.dim,
+            if (selected)
+              Icon(Icons.check_rounded, size: 20, color: SpendWiseColors.keep),
+            if (onRemove != null)
+              IconButton(
+                onPressed: onRemove,
+                tooltip: 'Remove ${category.name}',
+                icon: Icon(
+                  Icons.close_rounded,
+                  size: 16,
+                  color: SpendWiseColors.dim,
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     ),
   );

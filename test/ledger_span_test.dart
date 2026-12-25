@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
 import 'package:spendwise/features/transactions/ledger_screen.dart';
@@ -39,6 +40,15 @@ void main() {
     return model;
   }
 
+  /// The month in the header is the way to every other month, and to all.
+  /// Years are newest first, so the first match is this year's.
+  Future<void> choose(WidgetTester tester, String cell) async {
+    await tester.tap(find.bySemanticsLabel(RegExp('^Showing ')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(cell).first);
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('one month is still what you get by default', (tester) async {
     await openLedger(
       tester,
@@ -49,14 +59,15 @@ void main() {
     expect(find.text('Ancient'), findsNothing);
   });
 
-  testWidgets('and everything older is one tap away', (tester) async {
+  testWidgets('and everything older is behind the month itself', (
+    tester,
+  ) async {
     final viewModel = await openLedger(
       tester,
       viewModel: _Fake([entry('Recent', thisMonth), entry('Ancient', longAgo)]),
     );
 
-    await tester.tap(find.byTooltip('Show every month'));
-    await tester.pumpAndSettle();
+    await choose(tester, 'All months');
 
     expect(find.text('Ancient'), findsOneWidget);
     expect(find.text('Recent'), findsOneWidget);
@@ -64,23 +75,19 @@ void main() {
     expect(viewModel.preferences['ledger_span'], 'all');
   });
 
-  testWidgets('and one tap back again', (tester) async {
+  testWidgets('and so is the way back to one', (tester) async {
     final viewModel = await openLedger(
       tester,
       viewModel: _Fake([entry('Recent', thisMonth), entry('Ancient', longAgo)]),
     );
-    await tester.tap(find.byTooltip('Show every month'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Show one month at a time'));
-    await tester.pumpAndSettle();
+    await choose(tester, 'All months');
+    await choose(tester, DateFormat('MMM').format(now));
 
     expect(find.text('Ancient'), findsNothing);
     expect(viewModel.preferences['ledger_span'], 'month');
   });
 
-  testWidgets('the choice sticks, the way the chart toggle does', (
-    tester,
-  ) async {
+  testWidgets('the choice sticks', (tester) async {
     final remembered = _Fake(
       [entry('Recent', thisMonth), entry('Ancient', longAgo)],
       {'ledger_span': 'all'},
@@ -111,14 +118,13 @@ void main() {
       tester,
       viewModel: _Fake([entry('Recent', thisMonth), entry('Ancient', longAgo)]),
     );
-    await tester.tap(find.byTooltip('Show every month'));
-    await tester.pumpAndSettle();
+    await choose(tester, 'All months');
     await tester.tap(find.byTooltip('Search the ledger'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'nothing matches this');
     await tester.pumpAndSettle();
 
-    expect(find.text('0 MATCHES ACROSS ALL MONTHS'), findsOneWidget);
+    expect(find.text('0 matches across all months'), findsOneWidget);
     expect(
       find.text('Nothing recorded yet.'),
       findsNothing,

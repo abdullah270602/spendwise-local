@@ -1,9 +1,17 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/money.dart';
 import '../../app/failure_text.dart';
+import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../widgets/category_picker.dart';
+import '../../widgets/chooser_kit.dart';
+import '../../widgets/glaze_kit.dart';
+import '../../widgets/shape_kit.dart';
 import '../debts/debt_sheets.dart';
 import '../shell/spendwise_view_model.dart';
 
@@ -55,171 +63,223 @@ class _ManualTransactionSheetState extends State<ManualTransactionSheet> {
     super.dispose();
   }
 
+  /// Whether the note and the lending question are showing.
+  bool more = false;
+
   @override
   Widget build(BuildContext context) {
-    accountId ??= widget.viewModel.accounts.firstOrNull?.id;
+    final accounts = widget.viewModel.accounts;
+    accountId ??= accounts.firstOrNull?.id;
+    final transfer = kind == TransactionKind.transfer;
+    final motion = Motion.of(context, Motion.base);
+
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.only(bottom: 16),
       child: Padding(
-        padding: EdgeInsets.only(
-          left: 20,
-          right: 20,
-          top: 2,
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        padding: EdgeInsets.fromLTRB(
+          SpendWiseTheme.gutter,
+          0,
+          SpendWiseTheme.gutter,
+          MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: Form(
           key: formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Add transaction',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 18),
-                SegmentedButton<TransactionKind>(
-                  segments: const [
-                    ButtonSegment(
-                      value: TransactionKind.expense,
-                      label: Text('Expense'),
-                    ),
-                    ButtonSegment(
-                      value: TransactionKind.income,
-                      label: Text('Income'),
-                    ),
-                    ButtonSegment(
-                      value: TransactionKind.transfer,
-                      label: Text('Transfer'),
-                    ),
-                  ],
-                  selected: {kind},
-                  onSelectionChanged: (v) => setState(() => kind = v.first),
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: title,
-                  decoration: const InputDecoration(
-                    labelText: 'Merchant or description',
-                  ),
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Enter a description'
-                      : null,
-                ),
-                const SizedBox(height: 12),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.schedule_outlined),
-                  title: const Text('Date and time'),
-                  subtitle: Text(_formatDateTime(occurredAt)),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: _pickDateTime,
-                ),
-                const SizedBox(height: 4),
-                TextFormField(
-                  controller: amount,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: 'Amount',
-                    prefixText: '$_currency ',
-                  ),
-                  validator: (v) {
-                    final parsed = Money.tryParseTyped(
-                      v ?? '',
-                      currency: _currency,
-                    );
-                    return parsed == null || parsed.isZero || parsed.isNegative
-                        ? 'Enter a positive amount (up to 2 decimals)'
-                        : null;
-                  },
-                ),
-                if (kind == TransactionKind.transfer) ...[
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: toAccountId,
-                    decoration: const InputDecoration(labelText: 'To account'),
-                    items: widget.viewModel.accounts
-                        .where((account) => account.id != accountId)
-                        .map(
-                          (account) => DropdownMenuItem(
-                            value: account.id,
-                            child: Text(account.name),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (value) => toAccountId = value,
-                    validator: (value) => value == null || value == accountId
-                        ? 'Choose a different destination account'
-                        : null,
-                  ),
-                ],
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: accountId,
-                  decoration: const InputDecoration(labelText: 'Account'),
-                  items: widget.viewModel.accounts
-                      .map(
-                        (a) =>
-                            DropdownMenuItem(value: a.id, child: Text(a.name)),
-                      )
-                      .toList(),
-                  onChanged: (v) => accountId = v,
-                  validator: (v) => v == null ? 'Add an account first' : null,
-                ),
-                const SizedBox(height: 12),
-                _CategoryField(
-                  value: category,
-                  onTap: () async {
-                    final picked = await pickCategory(
-                      context,
-                      viewModel: widget.viewModel,
-                      kind: kind,
-                      current: category,
-                    );
-                    if (picked != null) setState(() => category = picked);
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: note,
-                  decoration: const InputDecoration(
-                    labelText: 'Note (optional)',
-                  ),
-                ),
-                if (kind != TransactionKind.transfer) ...[
-                  const SizedBox(height: 4),
-                  CheckboxListTile(
-                    value: lending,
-                    onChanged: saving
-                        ? null
-                        : (value) => setState(() => lending = value ?? false),
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    dense: true,
-                    title: Text(
-                      'This is money lent, borrowed or held',
-                      style: SpendWiseType.row,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: saving ? null : _save,
-                    child: Text(saving ? 'Saving…' : 'Save transaction'),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _AmountField(
+                        controller: amount,
+                        currency: _currency,
+                        validator: (value) {
+                          final parsed = Money.tryParseTyped(
+                            value ?? '',
+                            currency: _currency,
+                          );
+                          return parsed == null ||
+                                  parsed.isZero ||
+                                  parsed.isNegative
+                              ? 'Enter a positive amount (up to 2 decimals)'
+                              : null;
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      ViewToggle(
+                        options: const ['Expense', 'Income', 'Transfer'],
+                        selected: kind.index,
+                        onSelected: (index) =>
+                            _setKind(TransactionKind.values[index]),
+                      ),
+                      const SizedBox(height: 14),
+                      _Line(
+                        label: transfer ? 'From' : 'Account',
+                        value: _accountName(accountId),
+                        onTap: () => _pickAccount(destination: false),
+                        validator: () =>
+                            accountId == null ? 'Add an account first' : null,
+                      ),
+                      AnimatedSize(
+                        duration: motion,
+                        curve: Motion.curve,
+                        alignment: Alignment.topCenter,
+                        child: transfer
+                            ? _Line(
+                                label: 'To',
+                                value: _accountName(toAccountId),
+                                onTap: () => _pickAccount(destination: true),
+                                validator: () =>
+                                    toAccountId == null ||
+                                        toAccountId == accountId
+                                    ? 'Choose a different destination account'
+                                    : null,
+                              )
+                            : const SizedBox(width: double.infinity),
+                      ),
+                      _Line(
+                        label: 'Category',
+                        value: category,
+                        onTap: _pickCategory,
+                      ),
+                      _Line.typed(
+                        label: 'Name',
+                        controller: title,
+                        hint: 'Who or what for',
+                        validator: () =>
+                            title.text.trim().isEmpty ? 'Give it a name' : null,
+                      ),
+                      _Line(
+                        label: 'When',
+                        value: _when(occurredAt),
+                        onTap: _pickDateTime,
+                      ),
+                      AnimatedSize(
+                        duration: motion,
+                        curve: Motion.curve,
+                        alignment: Alignment.topCenter,
+                        child: more
+                            ? Column(
+                                children: [
+                                  _Line.typed(
+                                    label: 'Note',
+                                    controller: note,
+                                    hint: 'Optional',
+                                  ),
+                                  if (!transfer)
+                                    SwitchListTile(
+                                      value: lending,
+                                      onChanged: saving
+                                          ? null
+                                          : (value) =>
+                                                setState(() => lending = value),
+                                      contentPadding: EdgeInsets.zero,
+                                      title: Text(
+                                        'This is money lent, borrowed or held',
+                                        style: SpendWiseType.row.copyWith(
+                                          color: SpendWiseColors.fg,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              )
+                            : Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton(
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: SpendWiseColors.dim,
+                                    padding: EdgeInsets.zero,
+                                    minimumSize: const Size.square(
+                                      kMinInteractiveDimension,
+                                    ),
+                                  ),
+                                  onPressed: () => setState(() => more = true),
+                                  child: Text(
+                                    transfer
+                                        ? 'Add a note'
+                                        : 'Add a note, or say it was lent or '
+                                              'borrowed',
+                                  ),
+                                ),
+                              ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 10),
+              PrimaryAction(
+                label: switch (kind) {
+                  TransactionKind.expense => 'Add expense',
+                  TransactionKind.income => 'Add income',
+                  TransactionKind.transfer => 'Add transfer',
+                },
+                busy: saving,
+                onPressed: _save,
+              ),
+            ],
           ),
         ),
       ),
     );
+  }
+
+  String? _accountName(String? id) => widget.viewModel.accounts
+      .where((account) => account.id == id)
+      .firstOrNull
+      ?.name;
+
+  void _setKind(TransactionKind next) => setState(() {
+    kind = next;
+    // A category belongs to a direction; one that no longer fits is not kept
+    // quietly.
+    final now = widget.viewModel.uiCategories
+        .where((item) => item.name == category)
+        .firstOrNull;
+    if (now != null && !now.suits(next)) category = 'Other';
+  });
+
+  Future<void> _pickCategory() async {
+    final picked = await pickCategory(
+      context,
+      viewModel: widget.viewModel,
+      kind: kind,
+      current: category,
+    );
+    if (picked != null && mounted) setState(() => category = picked);
+  }
+
+  Future<void> _pickAccount({required bool destination}) async {
+    final current = destination ? toAccountId : accountId;
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final account in widget.viewModel.accounts)
+                if (!destination || account.id != accountId)
+                  ChoiceRow(
+                    title: account.name,
+                    selected: account.id == current,
+                    onTap: () => Navigator.pop(context, account.id),
+                  ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => destination ? toAccountId = picked : accountId = picked);
   }
 
   Future<void> _save() async {
@@ -243,7 +303,7 @@ class _ManualTransactionSheetState extends State<ManualTransactionSheet> {
         ),
       );
       if (!mounted) return;
-      if (lending) {
+      if (lending && kind != TransactionKind.transfer) {
         // The entry has just been written, so the reloaded ledger holds it.
         // Matched on what was typed rather than on an id, because saving
         // does not hand one back and widening that signature would reach
@@ -301,30 +361,220 @@ class _ManualTransactionSheetState extends State<ManualTransactionSheet> {
     );
   }
 
-  String _formatDateTime(DateTime value) =>
-      '${value.day}/${value.month}/${value.year} · ${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
+  String _when(DateTime value) {
+    final now = DateTime.now();
+    final time = DateFormat('HH:mm').format(value);
+    return DateUtils.isSameDay(value, now)
+        ? 'Today, $time'
+        : '${DateFormat('EEE d MMM yyyy').format(value)}, $time';
+  }
 }
 
-/// Categories are a growing list the user controls, so this is a tap into the
-/// shared picker rather than a dropdown that has to be edited in two places
-/// every time a category is added.
-class _CategoryField extends StatelessWidget {
-  const _CategoryField({required this.value, required this.onTap});
+/// The figure being recorded, typed at the size it matters.
+class _AmountField extends StatelessWidget {
+  const _AmountField({
+    required this.controller,
+    required this.currency,
+    required this.validator,
+  });
 
-  final String value;
-  final VoidCallback onTap;
+  final TextEditingController controller;
+  final String currency;
+  final FormFieldValidator<String> validator;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    child: InputDecorator(
-      decoration: const InputDecoration(labelText: 'Category'),
-      child: Row(
-        children: [
-          Expanded(child: Text(value, style: SpendWiseType.row)),
-          Icon(Icons.expand_more_rounded, size: 18, color: SpendWiseColors.dim),
-        ],
-      ),
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    // Already the largest thing on the sheet; doubled again it would not fit
+    // the number it is for.
+    maxScaleFactor: 1.2,
+    child: ValueListenableBuilder(
+      valueListenable: controller,
+      builder: (context, value, _) {
+        // Shrinks as it grows, so the whole number is always on screen.
+        final room = MediaQuery.sizeOf(context).width * .82 - 48;
+        final size = (room / math.max(1, value.text.length) / .66).clamp(
+          26.0,
+          SpendWiseType.hero.fontSize!,
+        );
+        return TextFormField(
+          controller: controller,
+          autofocus: true,
+          validator: validator,
+          inputFormatters: [GroupedAmountFormatter()],
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          style: SpendWiseType.hero.copyWith(
+            fontSize: size,
+            color: SpendWiseColors.fg,
+          ),
+          decoration: InputDecoration(
+            filled: false,
+            contentPadding: EdgeInsets.zero,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            errorBorder: InputBorder.none,
+            focusedErrorBorder: InputBorder.none,
+            constraints: const BoxConstraints(minHeight: 76),
+            hintText: '0',
+            hintStyle: SpendWiseType.hero.copyWith(color: SpendWiseColors.edge),
+            suffixText: currency,
+            suffixStyle: SpendWiseType.lead.copyWith(
+              color: SpendWiseColors.dim,
+            ),
+          ),
+        );
+      },
     ),
+  );
+}
+
+/// Groups thousands as a number is typed: 125000 reads 125,000.
+///
+/// A comma that is typed is a decimal point, which is what it is on the
+/// keyboards that offer one. Anything else unexpected is left for the
+/// validator to refuse rather than silently repaired.
+class GroupedAmountFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue old,
+    TextEditingValue next,
+  ) {
+    var text = next.text;
+    final caret = next.selection.end < 0 ? text.length : next.selection.end;
+    final typedOne = text.length == old.text.length + 1;
+    if (typedOne && caret > 0 && text[caret - 1] == ',') {
+      text = text.replaceRange(caret - 1, caret, '.');
+    } else if (!typedOne && text.length > old.text.length) {
+      // Pasted "1,50" is one and a half, not a hundred and fifty.
+      text = text.replaceFirstMapped(
+        RegExp(r'^(\d+),(\d{1,2})$'),
+        (match) => '${match[1]}.${match[2]}',
+      );
+    }
+    final after = text.substring(caret).replaceAll(',', '').length;
+    final parts = text.replaceAll(',', '').split('.');
+    if (parts.length > 2 || parts.any((p) => p.contains(RegExp(r'\D')))) {
+      return next;
+    }
+    parts[0] = parts[0].replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+$)'),
+      (_) => ',',
+    );
+    final grouped = parts.join('.');
+    // Keep the caret in front of the same digits it was in front of.
+    var at = grouped.length;
+    for (var left = after; left > 0; at--) {
+      if (grouped[at - 1] != ',') left--;
+    }
+    // Never just after a comma, where a backspace would delete nothing.
+    if (at > 0 && at < grouped.length && grouped[at - 1] == ',') at--;
+    return TextEditingValue(
+      text: grouped,
+      selection: TextSelection.collapsed(offset: at),
+    );
+  }
+}
+
+/// One fact about the entry: what it is on the left, its answer on the right.
+class _Line extends StatelessWidget {
+  const _Line({
+    required this.label,
+    required this.value,
+    required this.onTap,
+    this.validator,
+  }) : controller = null,
+       hint = '';
+
+  const _Line.typed({
+    required this.label,
+    required TextEditingController this.controller,
+    required this.hint,
+    this.validator,
+  }) : value = null,
+       onTap = null;
+
+  final String label;
+  final String? value;
+  final VoidCallback? onTap;
+  final TextEditingController? controller;
+  final String hint;
+  final String? Function()? validator;
+
+  @override
+  Widget build(BuildContext context) => FormField<void>(
+    validator: (_) => validator?.call(),
+    builder: (field) {
+      final line = ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 50),
+        child: Row(
+          children: [
+            Text(
+              label,
+              style: SpendWiseType.row.copyWith(color: SpendWiseColors.dim),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: controller == null
+                  ? Text(
+                      value ?? 'Choose',
+                      textAlign: TextAlign.end,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: SpendWiseType.row.copyWith(
+                        color: value == null
+                            ? SpendWiseColors.dim
+                            : SpendWiseColors.fg,
+                      ),
+                    )
+                  : TextField(
+                      controller: controller,
+                      textAlign: TextAlign.end,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: SpendWiseType.row.copyWith(
+                        color: SpendWiseColors.fg,
+                      ),
+                      decoration: InputDecoration(
+                        filled: false,
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 14,
+                        ),
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        hintText: hint,
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          if (controller == null)
+            Semantics(
+              button: true,
+              label: '$label: ${value ?? 'not chosen'}',
+              excludeSemantics: true,
+              onTap: onTap,
+              child: Pressable(onTap: onTap, child: line),
+            )
+          else
+            Semantics(label: label, child: line),
+          if (field.errorText case final error?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                error,
+                textAlign: TextAlign.end,
+                style: SpendWiseType.meta.copyWith(
+                  color: SpendWiseColors.spend,
+                ),
+              ),
+            ),
+        ],
+      );
+    },
   );
 }
