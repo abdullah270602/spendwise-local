@@ -1,4 +1,4 @@
-"""The mark, for the places Flutter does not draw: launcher, splash, web.
+"""The mark, for the places Flutter does not draw: launcher, splash, README.
 
 Same four discs as SpendWiseMark in lib/widgets/spendwise_components.dart, drawn
 flat with a gap between them. Run from the repository root; needs Pillow.
@@ -71,5 +71,4 @@ vector('drawable/spendwise_splash_mark.xml',
 for density, size in dict(mdpi=48, hdpi=72, xhdpi=96, xxhdpi=144, xxxhdpi=192).items():
     picture(f'{RES}/mipmap-{density}/ic_launcher.png', size, .22)
 picture('assets/spendwise-icon-512.png', 512, .22)
-picture('site/icon-512.png', 512, .22)
 print('dark', shades(DARK, KEEP), 'light', shades(LIGHT, KEEP_LIGHT))

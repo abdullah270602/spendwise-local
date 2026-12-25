@@ -284,7 +284,7 @@ class _Column {
   }
 }
 
-class _ColumnsPainter extends CustomPainter {
+class _ColumnsPainter extends CustomPainter with GroundAware {
   _ColumnsPainter({
     required this.columns,
     required this.slots,

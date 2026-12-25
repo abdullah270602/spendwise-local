@@ -78,10 +78,12 @@ two. Duplicates collapse, and money moved between your own accounts counts as
 neither income nor spending.
 
 **Answers one question on Home.** Of everything that arrived, how much is still
-yours — drawn to true proportion, over whatever stretch of time matches your
-pay cycle. *Left* means everything that left, not only what was spent: a loan
-made, a borrowing handed back and money moved into savings all empty the
-account without being spending, and Home counts them.
+yours, over whatever stretch of time matches your pay cycle. The month is drawn
+as a turned form: one disc a day, as wide as what was left that evening. It
+swells where money came in and narrows as it goes. Drag along it and the screen
+tells you any evening you stop at. *Gone* means everything that left, not only
+what was spent: a loan made, a borrowing handed back and money moved into
+savings all empty the account without being spending, and Home counts them.
 
 **And says more only if you ask.** Home starts at the headline and stops
 there. Turn the breakdown on and it can run in full or show the five biggest
@@ -92,7 +94,7 @@ tail would stretch the rest to fill it.
 **Separates savings from spendable.** Savings stay visible and stay out of
 *available to spend*. How they appear on Home is two choices, not one —
 whether saving comes out of the figure, and whether a line sits beneath the
-shape — and each shows a live preview of Home before you keep it.
+form — and each shows a live preview of Home before you keep it.
 
 **Knows lending from spending.** Money you lent is coming back, so it stops
 counting against your month.
@@ -109,12 +111,17 @@ to deliver becomes one decision with the same three answers: attach them to an
 account, file them as transactions, or drop them. Dropping is the only answer
 with no other way back, so it is the one that offers Undo.
 
-**Shows you the shape of a month, the way you want to read it.** Insights
-answers three questions and each one can be switched off: the days themselves,
-where the money went, and what changed since last period. The breakdown draws
-as bars, as a dial, or as a fader per category — the same figures, three ways.
-"This month" means the 1st to today, compared against the same number of days
-in the month before, so the 3rd never looks like a collapse in spending.
+**Shows you where a month went.** Insights opens with one figure, how it
+compares with the same point last period, and a column for every day. Beneath
+it, what you spent on, heaviest first. Touch a category and the figure, the
+days and the comparison all become about that one. The breakdown can also be a
+dial or a bank of faders, and what changed since last period is there if you
+switch it on. "This month" means the 1st to today, compared against the same
+number of days in the month before, so the 3rd never looks like a collapse in
+spending.
+
+**Fixes one thing at a time.** Open an entry and touch what is wrong: the name,
+the amount, the category, the account. It changes there and then, with an undo.
 
 **Learns where things go.** Tell SpendWise once where a shop or person goes and it
 files the next one from them the same way. There is a switch under
@@ -131,7 +138,7 @@ path.
 
 **Light or dark, or neither.** It follows your phone by default and changes
 with it, at dusk, while it is open. Override it either way if you would rather
-it did not. The light ground is the one the exported PDF has always printed on.
+it did not. Six colour pairings, each made for both.
 
 <div align="center">
 <br>

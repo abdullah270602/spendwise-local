@@ -1,10 +1,10 @@
 # SpendWise project handoff
 
-Last updated: 2026-12-08
+Last updated: 2026-12-25
 
 ## Current release
 
-- Version: `0.9.41+56`
+- Version: `0.10.0+57`
 - Android package: `com.spendwise.app` — keep this stable so upgrades retain data.
 - Public repository: <https://github.com/abdullah270602/spendwise-local>
 - Latest release: <https://github.com/abdullah270602/spendwise-local/releases/tag/v0.9.35> — the tag and the code are the same commit.
@@ -228,7 +228,7 @@ in `AGENTS.md`. In particular:
   travel, insurance, government/taxes, income, and transfers.
 - Insights is three questions, each answered separately and each able to be
   turned off: **over time** (the spine of days), **where your money went**
-  (bars, the Chronograph dial, or the Mixing Desk fader bank), and **what
+  (ranked discs, the Chronograph dial, or the Mixing Desk fader bank), and **what
   changed** against the previous period (the Seismograph trace or the Gate's
   corridor). "What changed" is off by default — it is the only section that
   makes a claim about the past rather than reporting the present.
@@ -289,19 +289,18 @@ in `AGENTS.md`. In particular:
   `DESIGN.md`'s kit. They were redrawn flat in one pass and the owner asked for the
   boxy version back after seeing it on the device. `AGENTS.md` says not to
   redo it; a review will keep proposing it.
-- The transaction details screen and the debt sheets follow the same rule. The
-  entry screen is a receipt: the kind on one eyebrow, the title, the figure,
-  one mono line of category and time, then the balance either side worked
-  downward, and everything else behind hairline disclosures at the foot. It
-  states no fact twice — it used to state the type twice, the category twice
-  and the account three times — and a test counts the mentions. "Whose money
-  was this?" is one folded question offering the two stories the direction
-  allows rather than three permanent buttons offering "I lent it out" to money
-  that arrived. An entry attached to a loan shows the loan's own arithmetic
-  and its instalments, with a 2px tone rule down its left edge that the
-  balance block never has. Deleting from a transaction's own screen offers the
-  same Undo the Review inbox does, and "Not a loan" — which discards a debt's
-  whole history — asks first.
+- An entry is corrected in place: its name, amount, kind, category and account
+  each open one small sheet, apply at once and leave an Undo. There is no
+  correction form. Only a change of category says anything about its payee's
+  rule (`rememberPayeeCategory` null leaves the rule alone); before `0.10.0`
+  fixing an amount could overwrite it. Balances read before to after. "Whose
+  money was this?" and the evidence are folded, and each fact is stated once,
+  which a test counts. Kind and category are locked on an entry a loan owns:
+  that is changed from the loan. "Not a loan" and writing one off ask first.
+- Accounts draws every balance as a plate, area to one scale, savings included.
+  An account opens to a page of its own with Adjust, Edit and Sources behind
+  one sheet each. The Map/Plain switch, the Ledger's River view and the seam
+  savings style are gone; a stored `seam` reads as `divided`.
 - Every empty state that promises alerts will arrive says so when they
   cannot: Home, the Ledger, Review and Insights all report a capture gap --
   access never granted, or granted with every source switched off -- and each
@@ -565,10 +564,6 @@ current configured paths rather than assume another user's home directory.
   spent on it this period — because it receives only the active categories.
   `CategoryTones` already holds the full list; it just does not expose it.
   Until then the desk's channel numbers skip.
-- **Screenshots are stale.** `assets/screenshots/*` still show the pre-`0.9.8`
-  Home and Accounts, including the retired "TOTAL TRACKED" and
-  "HELD BACK · SAVINGS" labels. Retake from the sandbox install with demo data
-  (`local/sandbox-flavour.patch`); never from the real app.
 - **CSV/XLS import is slated for removal.** The user has asked for the whole
   import path to be carved out, along with the orphaned `csv_mappings`,
   `csv.user-mapping` and the dead `parser_definitions` table.
@@ -641,8 +636,6 @@ What to do, in order:
 - **Privacy policy is published** at
   `https://abdullah270602.github.io/spendwise-local/privacy.html`, from
   `site/`. It still needs a contact email filled in.
-- **Screenshots are stale** — see *Open work*. Retake from the sandbox install
-  with demo data, never from the real app.
 - **CSV/XLS import is slated for removal**, along with `csv_mappings` and
   `csv.user-mapping`.
 

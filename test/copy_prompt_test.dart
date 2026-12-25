@@ -83,7 +83,7 @@ void main() {
 
     expect(find.text('Copied'), findsOneWidget);
     expect(find.textContaining('Paste it into'), findsOneWidget);
-    expect(find.textContaining('This whole section: Privacy'), findsOneWidget);
+    expect(find.textContaining('this whole section: Privacy'), findsOneWidget);
     // The reassurance that matters in an app whose whole claim is offline.
     expect(find.textContaining('Nothing was sent anywhere'), findsOneWidget);
 
