@@ -5,11 +5,12 @@ import '../../app/theme.dart';
 import '../../widgets/chooser_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
+import 'category_ranking.dart';
 import 'chronograph.dart';
+import 'day_columns.dart';
 import 'gate.dart';
 import 'gate_sensitivity_screen.dart';
 import 'insights_layout.dart';
-import 'insights_screen.dart';
 import 'mixing_desk.dart';
 import 'seismograph.dart';
 import 'spending_analytics.dart';
@@ -74,10 +75,7 @@ class _InsightsSectionsScreenState extends State<InsightsSectionsScreen> {
           Text(
             'Three questions, answered separately. Turn off the ones you do '
             'not ask.',
-            style: SpendWiseType.body.copyWith(
-              fontSize: 13,
-              color: SpendWiseColors.dim,
-            ),
+            style: SpendWiseType.body,
           ),
           const SizedBox(height: 20),
           Card(
@@ -242,13 +240,10 @@ class _InsightsOverTimeScreenState extends State<InsightsOverTimeScreen> {
       title: 'Over time',
       preview: current.isOn
           ? _SectionPreview(
-              child: FlowSpine(
-                buckets: widget.analytics.buckets,
-                currency: widget.analytics.currency,
-              ),
+              child: DayColumns(analytics: widget.analytics, height: 180),
             )
           : const _NothingDrawn(
-              'Insights opens on the figures, with no chart above them.',
+              'Insights goes from the figure straight to where it went.',
             ),
       children: [
         ChoiceGroup(
@@ -307,8 +302,10 @@ class _InsightsShareScreenState extends State<InsightsShareScreen> {
           'Insights stops after the figures and whatever changed.',
         ),
         InsightsShare.bars => _SectionPreview(
-          child: CategoryBars(
-            analytics: analytics,
+          // The biggest few. The whole list, shrunk until it fitted, was a
+          // picture of rows too small to read.
+          child: CategoryRanking(
+            categories: analytics.categories.take(4).toList(),
             tones: widget.tones,
             selected: null,
             onSelect: (_) {},
@@ -390,6 +387,19 @@ class _InsightsChangeScreenState extends State<InsightsChangeScreen> {
         InsightsChange.off => const _NothingDrawn(
           'Insights reports this period and does not compare it to another.',
         ),
+        InsightsChange.amounts => _SectionPreview(
+          child: analytics.comparable
+              ? ChangeList(
+                  changes: analytics.categoryChanges.take(4).toList(),
+                  tones: widget.tones,
+                  selected: null,
+                  onSelect: (_) {},
+                )
+              : Text(
+                  'There is no earlier period to set this against yet.',
+                  style: SpendWiseType.body,
+                ),
+        ),
         InsightsChange.seismograph => _SectionPreview(
           child: Seismograph(
             changes: analytics.categoryChanges,
@@ -457,13 +467,7 @@ class _NothingDrawn extends StatelessWidget {
         children: [
           const Eyebrow('Not drawn'),
           const SizedBox(height: 10),
-          Text(
-            text,
-            style: SpendWiseType.body.copyWith(
-              fontSize: 13,
-              color: SpendWiseColors.dim,
-            ),
-          ),
+          Text(text, style: SpendWiseType.body),
         ],
       ),
     ),

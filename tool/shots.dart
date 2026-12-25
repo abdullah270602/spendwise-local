@@ -15,6 +15,8 @@ import 'package:spendwise/app/ground.dart';
 import 'package:spendwise/app/spendwise_controller.dart';
 import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/data/local_ledger.dart';
+import 'package:spendwise/domain/models/canonical_transaction.dart';
+import 'package:spendwise/features/insights/day_columns.dart';
 import 'package:spendwise/features/review/review_inbox_screen.dart';
 import 'package:spendwise/features/settings/appearance_screen.dart';
 import 'package:spendwise/features/settings/settings_screen.dart';
@@ -67,11 +69,13 @@ void shot(
   String name,
   Steps steps, {
   double textScale = 1,
+  double width = 393,
+  void Function(LocalLedger ledger)? seed,
   Widget Function(SpendWiseController)? home,
 }) {
   for (final ground in Ground.all) {
     testWidgets('$name ${ground.id}', (tester) async {
-      tester.view.physicalSize = const Size(393, 852) * 2;
+      tester.view.physicalSize = Size(width, 852) * 2;
       tester.view.devicePixelRatio = 2;
       tester.view.viewPadding = const FakeViewPadding(top: 70, bottom: 40);
       tester.view.padding = const FakeViewPadding(top: 70, bottom: 40);
@@ -81,6 +85,7 @@ void shot(
       final ledger = LocalLedger.openInMemoryForTests()..completeOnboarding();
       addTearDown(ledger.close);
       ledger.seedDemoData();
+      seed?.call(ledger);
       final model = SpendWiseController.forTests(ledger)
         ..setViewPreference('tour_seen', 'true');
       await tester.pumpWidget(
@@ -133,6 +138,114 @@ void main() {
     await tap(tester, find.text('Insights'));
     await shot.save();
   });
+
+  // A month before, so there is something to compare with.
+  void before(LocalLedger ledger) {
+    final now = DateTime.now();
+    final account = ledger.snapshot().accounts.first.id;
+    for (final (day, minor, category) in const [
+      (1, 2210000, 'bills'),
+      (3, 310000, 'food'),
+      (9, 640000, 'groceries'),
+      (14, 520000, 'travel'),
+    ]) {
+      ledger.addManualTransaction(
+        kind: TransactionKind.expense,
+        amountMinor: minor,
+        occurredAt: DateTime(now.year, now.month - 1, day, 9),
+        accountId: account,
+        description: 'Earlier',
+        categoryId: category,
+      );
+    }
+  }
+
+  void insights(
+    String name, {
+    Map<String, String> prefs = const {},
+    Steps? then,
+    double textScale = 1,
+    double width = 393,
+  }) => shot(
+    'insights-$name',
+    (tester, shot) async {
+      await tap(tester, find.text('Insights'));
+      await then?.call(tester, shot);
+      await shot.save();
+    },
+    textScale: textScale,
+    width: width,
+    seed: (ledger) {
+      before(ledger);
+      prefs.forEach(ledger.setViewPreference);
+    },
+  );
+
+  insights(
+    'held',
+    then: (tester, shot) async {
+      await tester.tapAt(
+        tester.getTopLeft(find.byType(DayColumns)) + const Offset(50, 60),
+      );
+      await tester.pumpAndSettle();
+    },
+  );
+  insights(
+    'focused',
+    then: (tester, shot) => tap(tester, find.text('Groceries')),
+  );
+  insights(
+    'entries',
+    then: (tester, shot) async {
+      await tap(tester, find.text('Groceries'));
+      await tap(tester, find.textContaining('See 2'));
+    },
+  );
+  insights('week', prefs: {'insights_period': 'thisWeek'});
+  insights('months', prefs: {'insights_period': 'months'});
+  insights('changed', prefs: {'insights_change': 'amounts'});
+  insights('dial', prefs: {'insights_share': 'chronograph'});
+  insights('desk', prefs: {'insights_share': 'desk'});
+  insights(
+    'trace',
+    prefs: {'insights_share': 'off', 'insights_change': 'seismograph'},
+  );
+  insights('gate', prefs: {'insights_share': 'off', 'insights_change': 'gate'});
+  insights('narrow', width: 360);
+  insights(
+    'large',
+    width: 360,
+    textScale: 2,
+    then: (tester, shot) => tap(tester, find.text('Groceries')),
+  );
+  insights(
+    'period',
+    then: (tester, shot) => tap(tester, find.text('This month')),
+  );
+  for (final (name, row) in [
+    ('sections', null),
+    ('choose-days', 'Over time'),
+    ('choose-where', 'Where your money went'),
+    ('choose-change', 'What changed'),
+  ]) {
+    insights(
+      name,
+      prefs: {'insights_change': 'gate'},
+      then: (tester, shot) async {
+        final door = find.text('Change what Insights shows');
+        await tester.scrollUntilVisible(
+          door,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+        await tester.pumpAndSettle();
+        await tap(tester, door);
+        if (row != null) await tap(tester, find.text(row));
+      },
+    );
+  }
 
   shot('accounts', (tester, shot) async {
     await tap(tester, find.text('Accounts'));

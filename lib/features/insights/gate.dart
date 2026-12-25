@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../app/category_tones.dart';
+import '../../app/motion.dart';
 import '../../app/theme.dart';
+import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
 import 'spending_analytics.dart';
@@ -63,15 +65,14 @@ enum GateSensitivity {
       values.firstWhere((value) => value.id == id, orElse: () => balanced);
 }
 
-/// Row height, matching `RegisterRow`'s density -- not invented for this
-/// screen.
-const double gateRowHeight = 26;
+/// Row height.
+const double gateRowHeight = 36;
 
 /// Height of a band header or an empty-band note.
-const double gateBandHeight = 22;
+const double gateBandHeight = 26;
 
 /// Gap between the loud band and the quiet band.
-const double gateBandGap = 8;
+const double gateBandGap = 14;
 
 const double gateNameWidth = 108;
 const double gateTrackWidth = 150;
@@ -93,15 +94,11 @@ const int gateQuietVisibleCount = 8;
 /// is trivial, and a setting can only tune the first one.
 const double gateMateriality = 0.01;
 
-/// How long a row takes to glide to a new slot, or a bar to redraw. The same
-/// duration `AnimatedMinor` and `FlowShape`'s morph use, so a row crossing the
-/// corridor and a figure changing beside it never look like two different
-/// systems disagreeing about how time passes.
-const Duration gateChangeDuration = Duration(milliseconds: 800);
+/// How long a row takes to glide to a new slot, or a bar to redraw.
+const Duration gateChangeDuration = Motion.slow;
 
-/// How long the highlight a row gets on crossing the corridor takes to decay
-/// -- FlowShape's own tap-wobble duration, reused rather than invented.
-const Duration gateFlashDuration = Duration(milliseconds: 760);
+/// How long the highlight a row gets on crossing the corridor takes to decay.
+const Duration gateFlashDuration = Motion.slow;
 
 /// The centre of a 150px track.
 const double _gateMid = gateTrackWidth / 2;
@@ -196,14 +193,18 @@ class Gate extends StatelessWidget {
   final String currency;
 
   @override
-  Widget build(BuildContext context) => _GateBoard(
-    changes: changes,
-    tones: tones,
-    sensitivity: sensitivity,
-    totalSpendingMinor: totalSpendingMinor,
-    selected: selected,
-    onSelect: onSelect,
-    currency: currency,
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    // Fixed rows, so the type grows only as far as they hold.
+    maxScaleFactor: 1.25,
+    child: _GateBoard(
+      changes: changes,
+      tones: tones,
+      sensitivity: sensitivity,
+      totalSpendingMinor: totalSpendingMinor,
+      selected: selected,
+      onSelect: onSelect,
+      currency: currency,
+    ),
   );
 }
 
@@ -242,13 +243,7 @@ class _GateBoardState extends State<_GateBoard> {
     final duration = reduce ? Duration.zero : gateChangeDuration;
 
     if (widget.changes.isEmpty) {
-      return Text(
-        'Nothing to compare yet.',
-        style: SpendWiseType.body.copyWith(
-          fontSize: 12,
-          color: SpendWiseColors.dim,
-        ),
-      );
+      return Text('Nothing to compare yet.', style: SpendWiseType.body);
     }
 
     final floor = widget.totalSpendingMinor * gateMateriality;
@@ -289,7 +284,7 @@ class _GateBoardState extends State<_GateBoard> {
         AnimatedPositioned(
           key: ValueKey(key),
           duration: duration,
-          curve: Curves.easeOutQuint,
+          curve: Motion.curve,
           left: 0,
           right: 0,
           top: top,
@@ -310,7 +305,7 @@ class _GateBoardState extends State<_GateBoard> {
           // running) survives the move and only its position tweens.
           key: ValueKey(category.category),
           duration: duration,
-          curve: Curves.easeOutQuint,
+          curve: Motion.curve,
           left: 0,
           right: 0,
           top: top,
@@ -374,7 +369,7 @@ class _GateBoardState extends State<_GateBoard> {
 
     return AnimatedContainer(
       duration: duration,
-      curve: Curves.easeOutQuint,
+      curve: Motion.curve,
       width: double.infinity,
       height: top,
       child: Stack(clipBehavior: Clip.none, children: children),
@@ -382,33 +377,15 @@ class _GateBoardState extends State<_GateBoard> {
   }
 }
 
-/// A titled rule: a small uppercase label with a hairline trailing off to the
-/// right, matching the app's one kind of section header.
+/// What a band is, over its rows.
 class _GateBandHeader extends StatelessWidget {
   const _GateBandHeader({required this.label});
 
   final String label;
 
   @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.end,
-    children: [
-      Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Text(
-          label.toUpperCase(),
-          style: SpendWiseType.eyebrow.copyWith(fontSize: 10),
-        ),
-      ),
-      const SizedBox(width: 9),
-      Expanded(
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 2),
-          child: Container(height: 1, color: SpendWiseColors.line),
-        ),
-      ),
-    ],
-  );
+  Widget build(BuildContext context) =>
+      Align(alignment: Alignment.topLeft, child: Eyebrow(label));
 }
 
 /// What a band says instead of a header when it has nothing to head. Both
@@ -421,14 +398,8 @@ class _GateEmptyNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Align(
-    alignment: Alignment.bottomLeft,
-    child: Text(
-      text,
-      style: SpendWiseType.body.copyWith(
-        fontSize: 11,
-        color: SpendWiseColors.dim,
-      ),
-    ),
+    alignment: Alignment.topLeft,
+    child: Text(text, style: SpendWiseType.meta),
   );
 }
 
@@ -448,12 +419,9 @@ class _GateMoreLine extends StatelessWidget {
       onTap: onTap,
       child: Text(
         '+$count more held steady',
-        style: TextStyle(
-          fontFamily: SpendWiseType.sans,
-          fontSize: 10,
-          letterSpacing: .4,
+        style: SpendWiseType.meta.copyWith(
+          color: SpendWiseColors.fg,
           fontWeight: FontWeight.w600,
-          color: SpendWiseColors.keep,
         ),
       ),
     ),
@@ -531,7 +499,7 @@ class _GateRowState extends State<_GateRow> with TickerProviderStateMixin {
   /// "the row glides" reading for as long as it did.
   late final AnimationController _crossFlash = AnimationController(
     vsync: this,
-    duration: gateFlashDuration, // FlowShape's own wobble duration
+    duration: gateFlashDuration,
     value: 1,
   );
 
@@ -595,15 +563,18 @@ class _GateRowState extends State<_GateRow> with TickerProviderStateMixin {
         // as a fresh mark with nothing to travel from.
         key: ValueKey('${category.category}-mark'),
         duration: widget.duration,
-        curve: Curves.easeOutQuint,
+        curve: Motion.curve,
         left: left,
-        top: 10,
+        top: 15,
         width: width,
         height: 6,
         child: AnimatedContainer(
           duration: widget.duration,
-          curve: Curves.easeOutQuint,
-          color: markColor,
+          curve: Motion.curve,
+          decoration: BoxDecoration(
+            color: markColor,
+            borderRadius: BorderRadius.circular(3),
+          ),
         ),
       );
     } else {
@@ -611,12 +582,17 @@ class _GateRowState extends State<_GateRow> with TickerProviderStateMixin {
       mark = AnimatedPositioned(
         key: ValueKey('${category.category}-mark'),
         duration: widget.duration,
-        curve: Curves.easeOutQuint,
+        curve: Motion.curve,
         left: x - gateTickWidth / 2,
-        top: 10,
+        top: 15,
         width: gateTickWidth,
         height: 6,
-        child: ColoredBox(color: markColor.withValues(alpha: .55)),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: markColor.withValues(alpha: .55),
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
       );
     }
 
@@ -638,7 +614,7 @@ class _GateRowState extends State<_GateRow> with TickerProviderStateMixin {
     final nameColor = widget.selected
         ? SpendWiseColors.fg
         : (widget.loud ? SpendWiseColors.fg : SpendWiseColors.dim);
-    final nameWeight = widget.selected ? FontWeight.w700 : FontWeight.w400;
+    final nameWeight = widget.selected ? FontWeight.w600 : FontWeight.w500;
 
     final amount = formatAmount(
       MoneyViewData(category.amountMinor, currency: widget.currency),
@@ -663,7 +639,7 @@ class _GateRowState extends State<_GateRow> with TickerProviderStateMixin {
       label:
           '${category.category}, $changeDescription, now $amount'
           '${widget.selected ? ', selected' : ''}',
-      child: InkWell(
+      child: Pressable(
         onTap: widget.onTap,
         child: SizedBox(
           height: gateRowHeight,
@@ -673,16 +649,14 @@ class _GateRowState extends State<_GateRow> with TickerProviderStateMixin {
                 width: gateNameWidth,
                 child: Row(
                   children: [
-                    Container(width: 8, height: 8, color: widget.tone),
+                    Disc(color: widget.tone, size: 14),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         category.category,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: SpendWiseType.sans,
-                          fontSize: 11,
+                        style: SpendWiseType.meta.copyWith(
                           color: nameColor,
                           fontWeight: nameWeight,
                         ),
@@ -699,8 +673,8 @@ class _GateRowState extends State<_GateRow> with TickerProviderStateMixin {
                   children: [
                     Positioned(
                       left: _gateMid,
-                      top: 9,
-                      bottom: 9,
+                      top: 13,
+                      bottom: 13,
                       width: 1,
                       child: ColoredBox(color: SpendWiseColors.line),
                     ),
@@ -712,20 +686,20 @@ class _GateRowState extends State<_GateRow> with TickerProviderStateMixin {
                     AnimatedPositioned(
                       key: ValueKey('${category.category}-wall-lo'),
                       duration: widget.duration,
-                      curve: Curves.easeOutQuint,
+                      curve: Motion.curve,
                       left: _gateMid - widget.wall,
-                      top: 3,
-                      bottom: 3,
+                      top: 7,
+                      bottom: 7,
                       width: 1,
                       child: ColoredBox(color: SpendWiseColors.edge),
                     ),
                     AnimatedPositioned(
                       key: ValueKey('${category.category}-wall-hi'),
                       duration: widget.duration,
-                      curve: Curves.easeOutQuint,
+                      curve: Motion.curve,
                       left: _gateMid + widget.wall,
-                      top: 3,
-                      bottom: 3,
+                      top: 7,
+                      bottom: 7,
                       width: 1,
                       child: ColoredBox(color: SpendWiseColors.edge),
                     ),
@@ -738,11 +712,11 @@ class _GateRowState extends State<_GateRow> with TickerProviderStateMixin {
                   alignment: Alignment.centerRight,
                   child: Text(
                     _gateLabel(category),
-                    style: TextStyle(
-                      fontFamily: SpendWiseType.sans,
-                      fontSize: widget.loud ? 10.5 : 9.5,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: SpendWiseType.metaTight.copyWith(
+                      fontSize: 12,
                       color: labelColor,
-                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),
@@ -774,7 +748,7 @@ class _GateRowState extends State<_GateRow> with TickerProviderStateMixin {
       child: AnimatedOpacity(
         opacity: widget.dimmed ? .32 : 1,
         duration: widget.duration,
-        curve: Curves.easeOutQuint,
+        curve: Motion.curve,
         child: content,
       ),
     );

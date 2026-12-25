@@ -4,7 +4,9 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 
 import '../../app/category_tones.dart';
+import '../../app/motion.dart';
 import '../../app/theme.dart';
+import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
 import 'spending_analytics.dart';
@@ -13,12 +15,8 @@ import 'spending_analytics.dart';
 /// fixed rim rather than as a donut whose arcs disagree with the eye about
 /// what a share of a share looks like.
 ///
-/// This replaces the old `_CategoryBreakdown` -- a donut beside a list that
-/// stated the same six numbers twice, once through arc length (which reads
-/// worse than a line's length) and once as text. The dial has to survive a
-/// filter tap now instead of being removed from the tree: [categories] is
-/// expected to already be computed unfiltered, so the reading never changes
-/// shape underneath a reader mid-look, only its styling does.
+/// [categories] is unfiltered, so the reading never changes shape underneath
+/// a reader mid-look when something is selected; only its styling does.
 class Chronograph extends StatefulWidget {
   const Chronograph({
     super.key,
@@ -39,8 +37,7 @@ class Chronograph extends StatefulWidget {
   final String? selected;
 
   /// Called with the tapped category, or null to clear the filter. A tap on
-  /// the currently selected tick or plate row clears it -- the dial's own
-  /// answer to "how do I get back to everything" alongside the filter chips.
+  /// the currently selected tick or plate row clears it.
   final ValueChanged<String?> onSelect;
   final String currency;
 
@@ -61,15 +58,11 @@ class _ChronographState extends State<Chronograph>
   /// whole entrance each time someone taps a category, which is the "two
   /// clocks fighting" trap the design brief calls out by name.
   ///
-  /// Slower than the app's own 1300ms arrival on purpose: this is the one
-  /// dial in the app with a needle sweeping a full circle while every tick
-  /// grows in behind it, and at 1300ms that read on the device as arriving
-  /// rather than gliding. 1700ms is the owner's own ceiling on this screen --
-  /// past roughly two seconds a settle stops reading as unhurried and starts
-  /// reading as a wait.
+  /// As long as Home takes to unfold: a needle sweeping a full circle in less
+  /// reads as arriving rather than gliding.
   late final AnimationController _entry = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1700),
+    duration: Motion.hero,
   );
 
   /// The independent, much shorter mechanism for dimming and undimming ticks
@@ -78,7 +71,7 @@ class _ChronographState extends State<Chronograph>
   /// collapse it to zero without a second code path.
   late final AnimationController _selection = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 220),
+    duration: Motion.quick,
   );
 
   bool _reduce = false;
@@ -113,7 +106,7 @@ class _ChronographState extends State<Chronograph>
     if (old.selected != widget.selected) {
       _prevSelected = old.selected;
       _selection
-        ..duration = _reduce ? Duration.zero : const Duration(milliseconds: 220)
+        ..duration = _reduce ? Duration.zero : Motion.quick
         ..forward(from: 0);
     }
   }
@@ -135,12 +128,10 @@ class _ChronographState extends State<Chronograph>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Eyebrow('Where your money went'),
-        const SizedBox(height: 12),
         if (categories.isEmpty)
           Text(
             'Categorised spending will appear here.',
-            style: SpendWiseType.body.copyWith(fontSize: 13),
+            style: SpendWiseType.body,
           )
         else if (categories.length == 1)
           _SingleCategoryFigure(
@@ -211,7 +202,7 @@ abstract final class _Geo {
   static const minLen = 7.0;
   static const maxLen = 41.0;
   static const hubRadius = 58.0;
-  static const labelInset = 13.0;
+  static const labelInset = 14.0;
 }
 
 /// 12 o'clock is index 0; the rest follow clockwise, matching the order
@@ -330,11 +321,14 @@ class _Dial extends StatelessWidget {
             // the hub's transparent corners must not be swallowed here (the
             // hub itself sits entirely inside the un-tappable centre anyway).
             IgnorePointer(
-              child: _Hub(
-                categories: categories,
-                selected: selected,
-                currency: currency,
-                reduce: reduce,
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.2,
+                child: _Hub(
+                  categories: categories,
+                  selected: selected,
+                  currency: currency,
+                  reduce: reduce,
+                ),
               ),
             ),
           ],
@@ -387,11 +381,9 @@ class _ChronographPainter extends CustomPainter with GroundAware {
       0,
       (best, data) => math.max(best, data.fraction),
     );
-    final selectionT = Curves.easeOutCubic.transform(
-      selectionValue.clamp(0.0, 1.0),
-    );
+    final selectionT = Motion.curve.transform(selectionValue.clamp(0.0, 1.0));
 
-    // The rim, the hub ring and the centre pin are the case-back, not the
+    // The rim and the hub ring are the case-back, not the
     // reading -- they are always drawn and take no part in either motion.
     canvas.drawCircle(
       _Geo.center,
@@ -404,10 +396,7 @@ class _ChronographPainter extends CustomPainter with GroundAware {
     canvas.drawCircle(
       _Geo.center,
       _Geo.hubRadius,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = SpendWiseColors.line,
+      Paint()..color = SpendWiseColors.surfaceRaised,
     );
 
     for (var i = 0; i < n; i++) {
@@ -435,7 +424,7 @@ class _ChronographPainter extends CustomPainter with GroundAware {
           : Interval(
               start,
               end,
-              curve: Curves.easeOutQuint,
+              curve: Motion.curve,
             ).transform(entryValue.clamp(0.0, 1.0));
 
       // A tick grows in from half its length, anchored on its own midpoint --
@@ -493,7 +482,8 @@ class _ChronographPainter extends CustomPainter with GroundAware {
             text: (data.fraction * 100).toStringAsFixed(1),
             style: TextStyle(
               fontFamily: SpendWiseType.sans,
-              fontSize: 8,
+              fontSize: 10.5,
+              fontFeatures: const [FontFeature.tabularFigures()],
               fontWeight: isSelectedTick ? FontWeight.w600 : FontWeight.w400,
               color: (isSelectedTick ? SpendWiseColors.fg : SpendWiseColors.dim)
                   .withValues(alpha: labelOpacity),
@@ -515,19 +505,9 @@ class _ChronographPainter extends CustomPainter with GroundAware {
       }
     }
 
-    // The pin only has to say where the hands come from. Drawn at full [dim]
-    // it was the brightest thing inside the hub ring and pulled the eye to the
-    // middle of a dial whose reading is all at the rim, so it is held back to
-    // something nearer the hairlines it sits among.
-    canvas.drawCircle(
-      _Geo.center,
-      2,
-      Paint()..color = SpendWiseColors.dim.withValues(alpha: 0.35),
-    );
-
     if (!reduce) {
       final raw = entryValue.clamp(0.0, 1.0);
-      final eased = Curves.easeOutQuint.transform(raw);
+      final eased = Motion.curve.transform(raw);
       final needleAngle = (-90 + 360 * eased) * math.pi / 180;
       final needleOpacity = raw <= 0.82
           ? 1.0
@@ -581,12 +561,9 @@ class _Hub extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final duration = reduce ? Duration.zero : const Duration(milliseconds: 220);
-    // The selected category may not be in this period's spread at all -- a
-    // filter chip lists every category the ledger has ever seen, not only
-    // the ones with spending this period, so a tap can name a category this
-    // dial has nothing to show for. Stated honestly as zero rather than
-    // thrown on.
+    final duration = reduce ? Duration.zero : Motion.quick;
+    // The selected category may not be in this period at all, when the period
+    // was changed with one chosen. Stated as zero rather than thrown on.
     final data = selected == null
         ? null
         : categories.firstWhere(
@@ -602,8 +579,8 @@ class _Hub extends StatelessWidget {
       height: 104,
       child: AnimatedSwitcher(
         duration: duration,
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeOutCubic,
+        switchInCurve: Motion.curve,
+        switchOutCurve: Motion.curve,
         child: data == null
             ? _HubDefault(
                 key: const ValueKey('default'),
@@ -626,7 +603,7 @@ class _HubDefault extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(
-    count == 1 ? '1 CATEGORY' : '$count CATEGORIES',
+    count == 1 ? '1 category' : '$count categories',
     textAlign: TextAlign.center,
     style: SpendWiseType.metaTight,
   );
@@ -643,7 +620,7 @@ class _HubSelected extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: [
       Text(
-        data.category.toUpperCase(),
+        data.category,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         textAlign: TextAlign.center,
@@ -660,14 +637,14 @@ class _HubSelected extends StatelessWidget {
         TextSpan(
           text: (data.fraction * 100).toStringAsFixed(1),
           style: SpendWiseType.amount.copyWith(
-            fontSize: 21,
+            fontSize: 20,
             color: SpendWiseColors.fg,
           ),
           children: [
             TextSpan(
               text: '%',
               style: SpendWiseType.metaTight.copyWith(
-                fontSize: 11,
+                fontSize: 12.5,
                 color: SpendWiseColors.dim,
               ),
             ),
@@ -704,12 +681,12 @@ class _SingleCategoryFigure extends StatelessWidget {
           MoneyViewData(category.amountMinor, currency: currency),
           cents: false,
         ),
-        style: SpendWiseType.figure.copyWith(fontSize: 30),
+        style: SpendWiseType.figure,
       ),
       const SizedBox(height: 6),
       Text(
         '${(category.fraction * 100).toStringAsFixed(1)}% · '
-        '${category.category.toUpperCase()}',
+        '${category.category}',
         style: SpendWiseType.metaTight,
       ),
     ],
@@ -746,9 +723,8 @@ class _Plate extends StatelessWidget {
           color: tones.of(category.category),
           isSelected: category.category == selected,
           dimmed: selected != null && category.category != selected,
-          showDivider: category != categories.last,
           currency: currency,
-          duration: reduce ? Duration.zero : const Duration(milliseconds: 220),
+          duration: reduce ? Duration.zero : Motion.quick,
           onTap: () => onTap(category.category),
         ),
     ],
@@ -761,7 +737,6 @@ class _PlateRow extends StatelessWidget {
     required this.color,
     required this.isSelected,
     required this.dimmed,
-    required this.showDivider,
     required this.currency,
     required this.duration,
     required this.onTap,
@@ -771,14 +746,12 @@ class _PlateRow extends StatelessWidget {
   final Color color;
   final bool isSelected;
   final bool dimmed;
-  final bool showDivider;
   final String currency;
   final Duration duration;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final fg = isSelected ? SpendWiseColors.bg : SpendWiseColors.fg;
     final amount = formatAmount(
       MoneyViewData(data.amountMinor, currency: currency),
       cents: false,
@@ -788,55 +761,33 @@ class _PlateRow extends StatelessWidget {
       button: true,
       selected: isSelected,
       label: '${data.category}, $amount, $percent',
-      child: InkWell(
+      child: Pressable(
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: duration,
-          curve: Curves.easeOutCubic,
-          decoration: BoxDecoration(
-            color: isSelected ? SpendWiseColors.fg : Colors.transparent,
-            border: showDivider
-                ? Border(bottom: BorderSide(color: SpendWiseColors.line))
-                : null,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: kMinInteractiveDimension,
           ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 7),
-            child: AnimatedOpacity(
-              duration: duration,
-              curve: Curves.easeOutCubic,
-              opacity: dimmed ? 0.36 : 1.0,
-              child: Row(
-                children: [
-                  Container(width: 9, height: 9, color: color),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      data.category,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: SpendWiseType.row.copyWith(color: fg),
-                    ),
+          child: AnimatedOpacity(
+            duration: duration,
+            curve: Motion.curve,
+            opacity: dimmed ? 0.38 : 1.0,
+            child: Row(
+              children: [
+                Disc(color: color, size: 20),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    data.category,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: SpendWiseType.row,
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    amount,
-                    style: SpendWiseType.rowStrong.copyWith(color: fg),
-                  ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    width: 40,
-                    child: Text(
-                      percent,
-                      textAlign: TextAlign.right,
-                      style: SpendWiseType.metaTight.copyWith(
-                        color: isSelected
-                            ? SpendWiseColors.bg
-                            : SpendWiseColors.dim,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 12),
+                Text(percent, style: SpendWiseType.meta),
+                const SizedBox(width: 12),
+                Text(amount, style: SpendWiseType.rowStrong),
+              ],
             ),
           ),
         ),

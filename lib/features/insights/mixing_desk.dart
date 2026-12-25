@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../app/category_tones.dart';
+import '../../app/motion.dart';
 import '../../app/theme.dart';
+import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
 import 'spending_analytics.dart';
@@ -51,7 +53,7 @@ class _MixingDeskState extends State<MixingDesk>
   /// tap would replay the entire entrance for no reason, and the dial this
   /// desk was designed alongside makes the same promise for the same reason.
   late final AnimationController _entry = AnimationController(
-    duration: const Duration(milliseconds: 1300),
+    duration: Motion.hero,
     vsync: this,
   );
 
@@ -91,18 +93,6 @@ class _MixingDeskState extends State<MixingDesk>
 
   @override
   Widget build(BuildContext context) {
-    final total = widget.categories.fold<int>(
-      0,
-      (sum, item) => sum + item.amountMinor,
-    );
-    final header = Eyebrow(
-      'Where your money went',
-      trailing: Text(
-        formatAmount(MoneyViewData(total, currency: widget.currency)),
-        style: SpendWiseType.metaTight.copyWith(color: SpendWiseColors.fg),
-      ),
-    );
-
     // Floor rule: at exactly one active category, don't draw the desk at
     // all. A single fader has nothing to be compared against, which is the
     // one thing a fader bank exists to let a reader do.
@@ -111,8 +101,6 @@ class _MixingDeskState extends State<MixingDesk>
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          header,
-          const SizedBox(height: 12),
           _SoloModule(
             category: only,
             currency: widget.currency,
@@ -127,11 +115,9 @@ class _MixingDeskState extends State<MixingDesk>
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          header,
-          const SizedBox(height: 12),
           Text(
             'Categorised spending will appear here.',
-            style: SpendWiseType.body.copyWith(fontSize: 13),
+            style: SpendWiseType.body,
           ),
         ],
       );
@@ -142,48 +128,28 @@ class _MixingDeskState extends State<MixingDesk>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        header,
-        const SizedBox(height: 12),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border.all(color: SpendWiseColors.edge),
+        const SizedBox(height: 8),
+        MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.1,
+          child: _ChannelStrip(
+            channels: layout.channels,
+            maxFraction: layout.maxFraction,
+            mini: layout.mini,
+            selected: widget.selected,
+            entry: _entry,
+            tones: widget.tones,
+            onSelectChannel: _select,
+            onToggleAux: _toggleAux,
           ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 12, 10, 8),
-            child: Column(
-              children: [
-                _ChannelStrip(
-                  channels: layout.channels,
-                  maxFraction: layout.maxFraction,
-                  mini: layout.mini,
-                  selected: widget.selected,
-                  entry: _entry,
-                  tones: widget.tones,
-                  onSelectChannel: _select,
-                  onToggleAux: _toggleAux,
-                ),
-                const SizedBox(height: 10),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: Border(
-                      top: BorderSide(color: SpendWiseColors.line),
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: _PatchBay(
-                      channels: layout.channels,
-                      selected: widget.selected,
-                      tones: widget.tones,
-                      auxExpanded: _auxExpanded,
-                      onSelectChannel: _select,
-                      onToggleAux: _toggleAux,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+        ),
+        const SizedBox(height: 16),
+        _PatchBay(
+          channels: layout.channels,
+          selected: widget.selected,
+          tones: widget.tones,
+          auxExpanded: _auxExpanded,
+          onSelectChannel: _select,
+          onToggleAux: _toggleAux,
         ),
       ],
     );
@@ -398,7 +364,7 @@ class _ChannelStrip extends StatelessWidget {
     final progress = Interval(
       start,
       end,
-      curve: Curves.easeOutQuint,
+      curve: Motion.curve,
     ).transform(entry.value.clamp(0.0, 1.0));
     return finalLevel * progress;
   }
@@ -430,7 +396,7 @@ class _ChannelStrip extends StatelessWidget {
                   : MainAxisAlignment.start,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                if (mini) const _Cheek(),
+                if (mini) const SizedBox(width: _cheek),
                 for (var i = 0; i < n; i++)
                   mini
                       ? Padding(
@@ -463,7 +429,7 @@ class _ChannelStrip extends StatelessWidget {
                             onTap: () => _handleTap(channels[i]),
                           ),
                         ),
-                if (mini) const _Cheek(),
+                if (mini) const SizedBox(width: _cheek),
               ],
             ),
           ),
@@ -471,20 +437,6 @@ class _ChannelStrip extends StatelessWidget {
       },
     );
   }
-}
-
-/// A blank end-plate bookending the strip in its centred, small-desk layout
-/// -- filler that says "this desk is small on purpose", not a torn-out slot.
-class _Cheek extends StatelessWidget {
-  const _Cheek();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 10,
-    height: 24,
-    margin: const EdgeInsets.only(bottom: 12),
-    color: SpendWiseColors.edge,
-  );
 }
 
 /// One fader: an unlit LED, a four-letter scribble-strip abbreviation, the
@@ -509,7 +461,7 @@ class _ChannelColumn extends StatelessWidget {
   /// narrow this channel's visual column got squeezed to.
   final VoidCallback onTap;
 
-  static const _capHeight = 7.0;
+  static const _capHeight = 10.0;
   static const _trackHeight = 140.0;
 
   /// A folded category can be the one thing the screen is filtered to even
@@ -523,13 +475,13 @@ class _ChannelColumn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reduce = MediaQuery.disableAnimationsOf(context);
-    final duration = reduce ? Duration.zero : const Duration(milliseconds: 220);
+    final duration = reduce ? Duration.zero : Motion.quick;
     final isDim = selected != null && !_isSelected;
-    final ledColor = _isSelected ? SpendWiseColors.fg : SpendWiseColors.line;
+    final ledColor = _isSelected ? SpendWiseColors.fg : Colors.transparent;
     final textColor = _isSelected
         ? SpendWiseColors.fg
-        : (isDim ? SpendWiseColors.line : SpendWiseColors.dim);
-    final label = channel.isAux ? 'AUX' : _abbreviate(channel.category);
+        : SpendWiseColors.dim.withValues(alpha: isDim ? .45 : 1);
+    final label = channel.isAux ? 'Rest' : _abbreviate(channel.category);
     final noText = channel.isAux
         ? 'Σ${channel.auxCount}'
         : channel.no.toString().padLeft(2, '0');
@@ -541,7 +493,7 @@ class _ChannelColumn extends StatelessWidget {
       ),
       button: true,
       label: channel.isAux
-          ? 'AUX, ${channel.auxCount} more categories, $pctText percent, '
+          ? 'The rest, ${channel.auxCount} more categories, $pctText percent, '
                 'double tap to expand'
           : '${channel.category}, $pctText percent, double tap to filter',
       onTap: onTap,
@@ -550,10 +502,10 @@ class _ChannelColumn extends StatelessWidget {
         children: [
           AnimatedContainer(
             duration: duration,
-            curve: Curves.easeOutCubic,
-            width: 3,
-            height: 3,
-            color: ledColor,
+            curve: Motion.curve,
+            width: 4,
+            height: 4,
+            decoration: BoxDecoration(color: ledColor, shape: BoxShape.circle),
           ),
           const SizedBox(height: 4),
           Text(
@@ -562,7 +514,7 @@ class _ChannelColumn extends StatelessWidget {
             softWrap: false,
             overflow: TextOverflow.clip,
             style: SpendWiseType.metaTight.copyWith(
-              fontSize: 6.5,
+              fontSize: 9.5,
               color: textColor,
             ),
           ),
@@ -570,8 +522,10 @@ class _ChannelColumn extends StatelessWidget {
           Text(
             pctText,
             maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.visible,
             style: SpendWiseType.metaTight.copyWith(
-              fontSize: 7,
+              fontSize: 9,
               color: textColor,
             ),
           ),
@@ -583,33 +537,24 @@ class _ChannelColumn extends StatelessWidget {
               alignment: Alignment.bottomCenter,
               children: [
                 Container(
-                  width: 2,
+                  width: 3,
                   height: _trackHeight,
-                  color: SpendWiseColors.line,
+                  decoration: ShapeDecoration(
+                    color: SpendWiseColors.line,
+                    shape: const StadiumBorder(),
+                  ),
                 ),
                 AnimatedOpacity(
                   duration: duration,
-                  curve: Curves.easeOutCubic,
+                  curve: Motion.curve,
                   opacity: isDim ? 0.28 : 1,
                   child: Padding(
                     padding: EdgeInsets.only(bottom: currentLevel),
-                    child: Container(
-                      width: double.infinity,
+                    child: _Cap(
+                      color: channel.isAux
+                          ? SpendWiseColors.dim
+                          : tones.of(channel.category),
                       height: _capHeight,
-                      decoration: BoxDecoration(
-                        color: channel.isAux
-                            ? Colors.transparent
-                            : tones.of(channel.category),
-                        border: channel.isAux
-                            ? Border.all(color: SpendWiseColors.dim)
-                            : (_isSelected
-                                  ? Border.symmetric(
-                                      vertical: BorderSide(
-                                        color: SpendWiseColors.fg,
-                                      ),
-                                    )
-                                  : null),
-                      ),
                     ),
                   ),
                 ),
@@ -620,7 +565,7 @@ class _ChannelColumn extends StatelessWidget {
           Text(
             noText,
             style: SpendWiseType.metaTight.copyWith(
-              fontSize: 7.5,
+              fontSize: 9.5,
               color: textColor,
             ),
           ),
@@ -628,6 +573,32 @@ class _ChannelColumn extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A fader's cap, lit from above like everything else that is glazed.
+class _Cap extends StatelessWidget {
+  const _Cap({required this.color, required this.height});
+
+  final Color color;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: height,
+    margin: const EdgeInsets.symmetric(horizontal: 2),
+    decoration: ShapeDecoration(
+      shape: const StadiumBorder(),
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          Color.lerp(color, Colors.white, .24)!,
+          color,
+          Color.lerp(color, Colors.black, .22)!,
+        ],
+      ),
+    ),
+  );
 }
 
 /// The strip's abbreviation, and the one honestly unsolved piece of it: it
@@ -638,7 +609,7 @@ class _ChannelColumn extends StatelessWidget {
 String _abbreviate(String name) {
   final letters = name.replaceAll(RegExp('[^A-Za-z]'), '');
   final take = letters.length > 4 ? letters.substring(0, 4) : letters;
-  return take.toUpperCase();
+  return take;
 }
 
 /// The index below the strip: every channel's full name, restated, because
@@ -699,15 +670,7 @@ class _PatchBay extends StatelessWidget {
         if (aux.isNotEmpty && auxExpanded)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: SpendWiseColors.line)),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: _AuxList(folded: aux.single.auxFolded),
-              ),
-            ),
+            child: _AuxList(folded: aux.single.auxFolded),
           ),
       ],
     );
@@ -735,20 +698,12 @@ class _PatchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final reduce = MediaQuery.disableAnimationsOf(context);
     final isDim = selected != null && !_isSelected;
     final label = channel.isAux
         ? '+ ${channel.auxCount} more'
         : channel.category;
     final noText = channel.isAux ? 'Σ' : channel.no.toString().padLeft(2, '0');
     final pctText = '${(channel.fraction * 100).toStringAsFixed(1)}%';
-    final rowColor = _isSelected ? SpendWiseColors.fg : SpendWiseColors.dim;
-    final nameColor = _isSelected
-        ? SpendWiseColors.bg
-        : (isDim ? SpendWiseColors.line : SpendWiseColors.dim);
-    final valueColor = _isSelected
-        ? SpendWiseColors.bg
-        : (isDim ? SpendWiseColors.line : SpendWiseColors.fg);
 
     return Semantics(
       key: ValueKey(channel.isAux ? 'patch-aux' : 'patch-${channel.category}'),
@@ -756,48 +711,40 @@ class _PatchRow extends StatelessWidget {
       label: channel.isAux
           ? '$label, $pctText, double tap to expand'
           : '$label, $pctText, double tap to filter',
-      child: InkWell(
+      selected: _isSelected,
+      child: Pressable(
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: reduce ? Duration.zero : const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          constraints: const BoxConstraints(minHeight: 48),
-          color: _isSelected ? SpendWiseColors.fg : Colors.transparent,
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-          child: Row(
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: channel.isAux
-                      ? Colors.transparent
-                      : tones.of(channel.category),
-                  border: channel.isAux ? Border.all(color: rowColor) : null,
+        child: AnimatedOpacity(
+          duration: Motion.of(context, Motion.quick),
+          curve: Motion.curve,
+          opacity: isDim ? .38 : 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 20,
+                  child: Text(noText, style: SpendWiseType.metaTight),
                 ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                noText,
-                style: SpendWiseType.metaTight.copyWith(color: nameColor),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: SpendWiseType.row.copyWith(
-                    fontSize: 12.5,
-                    color: nameColor,
+                Disc(
+                  color: channel.isAux
+                      ? SpendWiseColors.dim
+                      : tones.of(channel.category),
+                  size: 14,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: SpendWiseType.row.copyWith(fontSize: 13.5),
                   ),
                 ),
-              ),
-              Text(
-                pctText,
-                style: SpendWiseType.metaTight.copyWith(color: valueColor),
-              ),
-            ],
+                const SizedBox(width: 6),
+                Text(pctText, style: SpendWiseType.metaTight),
+              ],
+            ),
           ),
         ),
       ),
@@ -869,92 +816,77 @@ class _SoloModule extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reduce = MediaQuery.disableAnimationsOf(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border.all(color: SpendWiseColors.edge),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              category.category,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: SpendWiseType.lead,
-            ),
-            const SizedBox(height: 2),
-            Text(
-              'Nothing to compare against yet — one category is the whole '
-              'month.',
-              style: SpendWiseType.body.copyWith(fontSize: 11),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                SizedBox(
-                  width: 40,
-                  height: _level + 10,
-                  child: Stack(
-                    alignment: Alignment.bottomCenter,
-                    children: [
-                      Container(
-                        width: 4,
-                        height: _level + 10,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            category.category,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: SpendWiseType.lead,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Nothing to compare against yet — one category is the whole '
+            'month.',
+            style: SpendWiseType.meta,
+          ),
+          const SizedBox(height: 16),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              SizedBox(
+                width: 40,
+                height: _level + 10,
+                child: Stack(
+                  alignment: Alignment.bottomCenter,
+                  children: [
+                    Container(
+                      width: 4,
+                      height: _level + 10,
+                      decoration: ShapeDecoration(
                         color: SpendWiseColors.line,
+                        shape: const StadiumBorder(),
                       ),
-                      AnimatedBuilder(
-                        animation: entry,
-                        builder: (context, _) {
-                          final t = reduce
-                              ? 1.0
-                              : Curves.easeOutQuint.transform(entry.value);
-                          return Padding(
-                            padding: EdgeInsets.only(bottom: _level * t),
-                            child: Container(
-                              width: 40,
-                              height: 9,
-                              decoration: BoxDecoration(
-                                color: color,
-                                border: Border(
-                                  top: BorderSide(
-                                    color: SpendWiseColors.fg.withValues(
-                                      alpha: .3,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
+                    ),
+                    AnimatedBuilder(
+                      animation: entry,
+                      builder: (context, _) {
+                        final t = reduce
+                            ? 1.0
+                            : Motion.curve.transform(entry.value);
+                        return Padding(
+                          padding: EdgeInsets.only(bottom: _level * t),
+                          child: _Cap(color: color, height: 12),
+                        );
+                      },
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 18),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '100%',
-                        style: SpendWiseType.figure.copyWith(fontSize: 28),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        '${formatAmount(MoneyViewData(category.amountMinor, currency: currency))} '
-                        '· every expense this period',
-                        style: SpendWiseType.metaTight,
-                      ),
-                    ],
-                  ),
+              ),
+              const SizedBox(width: 18),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '100%',
+                      style: SpendWiseType.figure.copyWith(fontSize: 30),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${formatAmount(MoneyViewData(category.amountMinor, currency: currency))} '
+                      '· every expense this period',
+                      style: SpendWiseType.metaTight,
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/theme.dart';
+import 'package:spendwise/features/insights/category_ranking.dart';
 import 'package:spendwise/features/insights/chronograph.dart';
+import 'package:spendwise/features/insights/day_columns.dart';
 import 'package:spendwise/features/insights/gate.dart';
 import 'package:spendwise/features/insights/insights_layout.dart';
 import 'package:spendwise/features/insights/insights_screen.dart';
@@ -16,7 +18,7 @@ import 'package:spendwise/features/shell/spendwise_view_model.dart';
 /// and is nothing else.
 void main() {
   /// [scroll] reaches the sections that sit below the fold. It is off for the
-  /// spine, which sits at the top in a sliver: dragging past it unmounts it,
+  /// days, which sits at the top in a sliver: dragging past it unmounts it,
   /// and a test that scrolled first would report it missing when it is simply
   /// no longer built.
   Future<void> pump(
@@ -43,7 +45,7 @@ void main() {
     // The three drawn answers and the widget each one must produce, written
     // as a map so a new option cannot be added without a row here failing.
     final expected = {
-      InsightsShare.bars: CategoryBars,
+      InsightsShare.bars: CategoryRanking,
       InsightsShare.chronograph: Chronograph,
       InsightsShare.mixingDesk: MixingDesk,
     };
@@ -64,12 +66,12 @@ void main() {
       });
     }
 
-    testWidgets('is the chronograph when nothing is stored', (tester) async {
-      // The out-of-the-box Insights. Nothing seeds this key at setup, so a
-      // first run reaches the dial through the fallback alone.
+    testWidgets('is the ranking when nothing is stored', (tester) async {
+      // Nothing seeds this key at setup, so a first run reaches the default
+      // through the fallback alone.
       await pump(tester, {});
-      expect(find.byType(Chronograph), findsOneWidget);
-      expect(find.byType(CategoryBars), findsNothing);
+      expect(find.byType(CategoryRanking), findsOneWidget);
+      expect(find.byType(Chronograph), findsNothing);
       expect(find.byType(MixingDesk), findsNothing);
     });
 
@@ -78,7 +80,7 @@ void main() {
       for (final widget in expected.values) {
         expect(find.byType(widget), findsNothing, reason: '$widget survived');
       }
-      expect(find.text('WHERE YOUR MONEY WENT'), findsNothing);
+      expect(find.text('Where it went'), findsNothing);
     });
   });
 
@@ -107,51 +109,63 @@ void main() {
     });
   });
 
+  group('what changed, in words', () {
+    final on = {InsightsPreference.change: InsightsChange.amounts.id};
+
+    testWidgets('is said beside each category in the ranking', (tester) async {
+      await pump(tester, on);
+      // 42,180 against 38,900, a category that is new, and one that stopped,
+      // which the ranking alone could never show.
+      expect(find.textContaining('3,280 more'), findsOneWidget);
+      expect(find.textContaining('new'), findsWidgets);
+      expect(find.text('Travel'), findsOneWidget);
+      expect(find.text('15,400 before'), findsOneWidget);
+      expect(find.byType(ChangeList), findsNothing);
+    });
+
+    testWidgets('is its own list under an instrument', (tester) async {
+      await pump(tester, {
+        ...on,
+        InsightsPreference.share: InsightsShare.off.id,
+      });
+      expect(find.byType(ChangeList), findsOneWidget);
+      expect(find.text('3,280 more'), findsOneWidget);
+    });
+
+    testWidgets('and is silent until asked for', (tester) async {
+      await pump(tester, {});
+      expect(find.textContaining('3,280 more'), findsNothing);
+      expect(find.text('Travel'), findsNothing);
+    });
+  });
+
   group('over time', () {
-    testWidgets('is not drawn until it is asked for', (tester) async {
+    testWidgets('the days are drawn unless they were turned off', (
+      tester,
+    ) async {
       await pump(tester, {}, scroll: false);
-      expect(find.byType(FlowSpine), findsNothing);
+      expect(find.byType(DayColumns), findsOneWidget);
     });
 
-    testWidgets('and is drawn when it is', (tester) async {
+    testWidgets('and an earlier choice to skip them is kept', (tester) async {
       await pump(tester, {
-        InsightsPreference.overTime: InsightsOverTime.spine.id,
+        InsightsPreference.overTime: InsightsOverTime.off.id,
       }, scroll: false);
-      expect(find.byType(FlowSpine), findsOneWidget);
-    });
-
-    testWidgets('and prints the date without a second figure', (tester) async {
-      // A net figure used to sit under every date, restating in one clipped
-      // line what the two arms above already draw in full. The dates stay.
-      //
-      // This lived in `insights_screen_test.dart` until the spine stopped
-      // being drawn unless it is asked for: that file's fake cannot express
-      // a stored preference, so the assertion had nowhere to run there.
-      await pump(tester, {
-        InsightsPreference.overTime: InsightsOverTime.spine.id,
-      }, scroll: false);
-
-      final spine = find.byType(FlowSpine);
-      expect(spine, findsOneWidget);
-      expect(
-        find.descendant(of: spine, matching: find.textContaining('+')),
-        findsNothing,
-        reason: 'the signed net figure is gone from the spine',
-      );
+      expect(find.byType(DayColumns), findsNothing);
     });
   });
 
   group('the chosen period', () {
     testWidgets('opens on the month when nothing is stored', (tester) async {
       await pump(tester, {}, scroll: false);
-      expect(find.text('THIS MONTH'), findsOneWidget);
+      expect(find.text('This month'), findsOneWidget);
     });
 
     testWidgets('is honoured when one is stored', (tester) async {
       // It was the one view preference the app forgot, so somebody who reads
       // their spending by year said so again on every launch.
       await pump(tester, {InsightsPreference.period: 'years'}, scroll: false);
-      expect(find.text('YEARS'), findsOneWidget);
+      expect(find.text('Year by year'), findsOneWidget);
     });
 
     testWidgets('a stored value that no longer exists falls back', (
@@ -160,7 +174,7 @@ void main() {
       await pump(tester, {
         InsightsPreference.period: 'fortnight',
       }, scroll: false);
-      expect(find.text('THIS MONTH'), findsOneWidget);
+      expect(find.text('This month'), findsOneWidget);
     });
   });
 
@@ -175,7 +189,7 @@ void main() {
       InsightsPreference.change: InsightsChange.off.id,
     });
     expect(tester.takeException(), isNull);
-    expect(find.text('SPENT IN THIS VIEW'), findsOneWidget);
+    expect(find.text('Spent'), findsOneWidget);
     expect(find.text('Change what Insights shows'), findsOneWidget);
   });
 
@@ -188,7 +202,7 @@ void main() {
       InsightsPreference.share: 'donut',
       InsightsPreference.change: 'sparkline',
     });
-    expect(find.byType(Chronograph), findsOneWidget);
+    expect(find.byType(CategoryRanking), findsOneWidget);
     expect(find.byType(Seismograph), findsNothing);
     expect(find.byType(Gate), findsNothing);
   });
