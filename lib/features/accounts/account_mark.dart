@@ -79,7 +79,37 @@ class AccountMark extends StatelessWidget {
       };
 }
 
-/// An installed app's own icon, cut to the shape every mark has.
+/// A company's own icon, always a circle whatever shape it came in.
+class IconFace extends StatelessWidget {
+  const IconFace(this.image, {super.key, required this.size});
+
+  final ImageProvider image;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Container(
+      width: size,
+      height: size,
+      clipBehavior: Clip.antiAlias,
+      decoration: const BoxDecoration(shape: BoxShape.circle),
+      // A white icon on a white page still needs an edge.
+      foregroundDecoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: SpendWiseColors.fg.withValues(alpha: .08)),
+      ),
+      child: Image(
+        image: image,
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      ),
+    ),
+  );
+}
+
+/// An installed app's own icon.
 class AppIcon extends StatelessWidget {
   const AppIcon(this.app, {super.key, required this.size});
 
@@ -87,20 +117,8 @@ class AppIcon extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(size * .28),
-      child: Image.memory(
-        app.iconPng!,
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-        gaplessPlayback: true,
-        filterQuality: FilterQuality.medium,
-        errorBuilder: (_, _, _) => SizedBox.square(dimension: size),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      IconFace(MemoryImage(app.iconPng!), size: size);
 }
 
 /// An account with no app on the phone: its first letter, in its own tone.
@@ -121,7 +139,7 @@ class AccountLetter extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: Color.lerp(SpendWiseColors.bg, tone, .24),
-          borderRadius: BorderRadius.circular(size * .28),
+          shape: BoxShape.circle,
         ),
         child: Text(
           name.isEmpty ? '' : name.characters.first.toUpperCase(),

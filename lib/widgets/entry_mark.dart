@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app/theme.dart';
+import '../core/brands.dart';
 import '../features/accounts/account_mark.dart';
 import '../features/shell/spendwise_view_model.dart';
 
@@ -49,29 +50,23 @@ class CategoryMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final glyph = _glyphs[category];
-    // The deepest tones of the ramp sink into their own tint on dark.
-    final ink = Color.lerp(tone, SpendWiseColors.fg, .3)!;
     final name = category.trim();
     return ExcludeSemantics(
-      child: Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: Color.lerp(SpendWiseColors.bg, tone, .18),
-          borderRadius: BorderRadius.circular(size * .28),
-        ),
-        child: glyph != null
-            ? Icon(glyph, size: size * .5, color: ink)
-            : Text(
-                name.isEmpty ? '' : name.characters.first.toUpperCase(),
-                textScaler: TextScaler.noScaling,
-                style: SpendWiseType.rowStrong.copyWith(
-                  fontSize: size * .42,
-                  height: 1,
-                  color: ink,
+      child: SizedBox.square(
+        dimension: size,
+        child: Center(
+          child: glyph != null
+              ? Icon(glyph, size: size * .65, color: tone)
+              : Text(
+                  name.isEmpty ? '' : name.characters.first.toUpperCase(),
+                  textScaler: TextScaler.noScaling,
+                  style: SpendWiseType.title.copyWith(
+                    fontSize: size * .55,
+                    height: 1,
+                    color: tone,
+                  ),
                 ),
-              ),
+        ),
       ),
     );
   }
@@ -102,15 +97,13 @@ class EntryMarks {
   SourceViewData? _bank(AccountViewData account) =>
       _banks.putIfAbsent(account.id, () => accountApp(_viewModel, account));
 
-  /// The app a payee is, when the phone has it: Foodpanda, Netflix. Only by
-  /// its whole name, so a person called Ali is never AliExpress.
-  SourceViewData? _shop(TransactionViewData entry) {
-    if (entry.kind != TransactionKind.expense) return null;
-    final words = entry.title.toLowerCase().split(RegExp(r'\s+'));
-    for (var n = words.length; n > 0; n--) {
-      if (_apps[words.take(n).join(' ')] case final app?) return app;
-    }
-    return null;
+  /// The payee's own icon: one of the companies everybody knows, or an app on
+  /// the phone that goes by exactly this name.
+  ImageProvider? _company(TransactionViewData entry) {
+    if (entry.kind == TransactionKind.transfer) return null;
+    if (brandAsset(entry.title) case final asset?) return AssetImage(asset);
+    final app = _apps[entry.title.trim().toLowerCase()];
+    return app == null ? null : MemoryImage(app.iconPng!);
   }
 
   Widget of(TransactionViewData entry, Color tone) {
@@ -123,26 +116,26 @@ class EntryMarks {
         child: Stack(
           children: [
             _face(from, 25),
-            Positioned(right: 0, bottom: 0, child: _ringed(_face(to, 25), 25)),
+            Positioned(right: 0, bottom: 0, child: _ringed(_face(to, 25))),
           ],
         ),
       );
     }
-    final shop = _shop(entry);
+    final company = _company(entry);
     final bank = from == null ? null : _bank(from);
     return SizedBox.square(
       dimension: size,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          shop == null
+          company == null
               ? CategoryMark(entry.category, tone: tone, size: size)
-              : AppIcon(shop, size: size),
+              : IconFace(company, size: size),
           if (bank != null)
             Positioned(
               right: -5,
               bottom: -5,
-              child: _ringed(AppIcon(bank, size: 16), 16),
+              child: _ringed(AppIcon(bank, size: 16)),
             ),
         ],
       ),
@@ -156,10 +149,10 @@ class EntryMarks {
       };
 
   /// Cut out of what it overlaps by a line of the page's own colour.
-  Widget _ringed(Widget child, double size) => DecoratedBox(
+  Widget _ringed(Widget child) => DecoratedBox(
     decoration: BoxDecoration(
       color: SpendWiseColors.bg,
-      borderRadius: BorderRadius.circular(size * .28 + 2),
+      shape: BoxShape.circle,
     ),
     child: Padding(padding: const EdgeInsets.all(2), child: child),
   );

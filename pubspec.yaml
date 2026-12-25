@@ -37,8 +37,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/fonts/
-  shaders:
-    - shaders/pool_basin.frag
+    - assets/brands/
   fonts:
     - family: GlazeSans
       fonts:

@@ -6,8 +6,6 @@ import 'coins/home_coins.dart';
 import 'flow/accounts_flow.dart';
 import 'flow/home_flow.dart';
 import 'month_view.dart';
-import 'pool/accounts_pool.dart';
-import 'pool/home_pool.dart';
 import 'wallet/accounts_wallet.dart';
 import 'wallet/home_wallet.dart';
 
@@ -19,7 +17,6 @@ const looksLab = bool.fromEnvironment('LAB');
 
 /// One way of drawing Home and Accounts, being compared with the others.
 enum Look {
-  pool('Pool'),
   wallet('Wallet'),
   coins('Coins'),
   flow('Flow');
@@ -31,17 +28,15 @@ enum Look {
   /// Null outside a lab build, where the screens draw themselves.
   static Look? of(SpendWiseViewModel viewModel, String screen) =>
       values.asNameMap()[viewModel.uiViewPreference('look_$screen')] ??
-      (looksLab ? pool : null);
+      (looksLab ? wallet : null);
 
   Widget home(MonthView view) => switch (this) {
-    pool => HomePool(view: view),
     wallet => HomeWallet(view: view),
     coins => HomeCoins(view: view),
     flow => HomeFlow(view: view),
   };
 
   Widget accounts(SpendWiseViewModel viewModel) => switch (this) {
-    pool => AccountsPool(viewModel: viewModel),
     wallet => AccountsWallet(viewModel: viewModel),
     coins => AccountsCoins(viewModel: viewModel),
     flow => AccountsFlow(viewModel: viewModel),
