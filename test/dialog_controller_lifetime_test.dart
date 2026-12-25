@@ -36,6 +36,7 @@ void main() {
     final viewModel = _Fake();
     await openScreen(tester, viewModel);
 
+    // The row opens the account's page; its settings are at the foot of it.
     await tester.tap(find.text('Everyday'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Adjust balance'));
@@ -50,8 +51,9 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(viewModel.balanceSetTo, 3100000);
-    expect(find.text('Adjust account balance'), findsNothing);
-    expect(find.text('Manage account'), findsNothing);
+    expect(find.text('Update balance'), findsNothing, reason: 'sheet closed');
+    expect(find.text('Account balance updated.'), findsOneWidget);
+    expect(find.text('Edit account'), findsOneWidget, reason: 'on the page');
   });
 
   testWidgets('renaming an account closes cleanly, without an assertion', (
@@ -63,6 +65,9 @@ void main() {
     await tester.tap(find.text('Everyday'));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Edit account'));
+    await tester.pumpAndSettle();
+
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Everyday'),
       'Salary account',
@@ -72,7 +77,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(viewModel.renamedTo, 'Salary account');
-    expect(find.text('Manage account'), findsNothing);
+    expect(find.text('Save changes'), findsNothing, reason: 'sheet closed');
   });
 
   testWidgets('saving your own name closes cleanly, without an assertion', (
@@ -134,6 +139,10 @@ class _Fake extends ChangeNotifier implements SpendWiseAdvancedViewModel {
 
   @override
   List<SourceViewData> get sources => const [];
+
+  /// An account's page lists what moved it.
+  @override
+  List<TransactionViewData> get transactions => const [];
 
   @override
   List<DebtViewData> get debts => const [];

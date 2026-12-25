@@ -379,7 +379,7 @@ class ReportData {
 /// actually needs.
 PdfColor paperTone(Color source) {
   final hsl = HSLColor.fromColor(source);
-  final lightness = math.min(hsl.lightness, 0.40);
+  final lightness = math.min(hsl.lightness, 0.35);
   final saturation = (hsl.saturation * 1.25).clamp(0.0, 1.0);
   final relit = hsl.withLightness(lightness).withSaturation(saturation);
   return PdfColor.fromInt(relit.toColor().toARGB32());

@@ -482,16 +482,9 @@ abstract final class SpendWiseTheme {
           horizontal: 16,
           vertical: 16,
         ),
-        border: const OutlineInputBorder(
-          borderRadius: SpendWiseRadius.control,
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: const OutlineInputBorder(
-          borderRadius: SpendWiseRadius.control,
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: SpendWiseRadius.control,
+        border: const _FieldBorder(),
+        enabledBorder: const _FieldBorder(),
+        focusedBorder: _FieldBorder(
           borderSide: BorderSide(color: SpendWiseColors.keep, width: 1.5),
         ),
       ),
@@ -593,4 +586,45 @@ abstract final class SpendWiseTheme {
       ),
     );
   }
+}
+
+/// A filled field whose label rests inside the fill. The stock outline cuts a
+/// notch for its label, which on a field with no outline leaves the label
+/// straddling the top edge of the fill.
+class _FieldBorder extends OutlineInputBorder {
+  const _FieldBorder({super.borderSide = BorderSide.none})
+    : super(borderRadius: SpendWiseRadius.control);
+
+  @override
+  bool get isOutline => false;
+
+  @override
+  _FieldBorder copyWith({
+    BorderSide? borderSide,
+    BorderRadius? borderRadius,
+    double? gapPadding,
+  }) => _FieldBorder(borderSide: borderSide ?? this.borderSide);
+
+  @override
+  _FieldBorder scale(double t) => _FieldBorder(borderSide: borderSide.scale(t));
+
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) => a is _FieldBorder
+      ? _FieldBorder(borderSide: BorderSide.lerp(a.borderSide, borderSide, t))
+      : super.lerpFrom(a, t);
+
+  @override
+  ShapeBorder? lerpTo(ShapeBorder? b, double t) => b is _FieldBorder
+      ? _FieldBorder(borderSide: BorderSide.lerp(borderSide, b.borderSide, t))
+      : super.lerpTo(b, t);
+
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    double? gapStart,
+    double gapExtent = 0,
+    double gapPercentage = 0,
+    TextDirection? textDirection,
+  }) => super.paint(canvas, rect, textDirection: textDirection);
 }

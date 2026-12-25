@@ -22,7 +22,7 @@ const paperBodyFloor = 4.5;
 /// reads both and fails if they ever stop agreeing.
 Color paperCap(Color source) {
   final hsl = HSLColor.fromColor(source);
-  final lightness = math.min(hsl.lightness, 0.40);
+  final lightness = math.min(hsl.lightness, 0.35);
   final saturation = (hsl.saturation * 1.25).clamp(0.0, 1.0);
   return hsl.withLightness(lightness).withSaturation(saturation).toColor();
 }
@@ -219,8 +219,8 @@ final class SpendWisePalette {
   ///
   /// Slate's entire identity is lightness spread: its blurb says direction
   /// reads from weight, not hue, and its three tones sit 0.306 apart in
-  /// lightness on graphite. [paperCap] holds lightness to 0.40, and all three
-  /// of Slate's tones are above that, so all three land on 0.40 -- a spread
+  /// lightness on graphite. [paperCap] holds lightness to 0.35, and all three
+  /// of Slate's tones are above that, so all three land on 0.35 -- a spread
   /// of 0.000 and three greys nobody can tell apart. The one palette whose
   /// argument is weight is the one palette the relight has nothing to say
   /// about.

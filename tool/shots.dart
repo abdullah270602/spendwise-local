@@ -17,6 +17,7 @@ import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/data/local_ledger.dart';
 import 'package:spendwise/domain/models/canonical_transaction.dart';
 import 'package:spendwise/features/insights/day_columns.dart';
+import 'package:spendwise/domain/models/account.dart';
 import 'package:spendwise/features/review/review_inbox_screen.dart';
 import 'package:spendwise/features/settings/appearance_screen.dart';
 import 'package:spendwise/features/settings/settings_screen.dart';
@@ -71,6 +72,7 @@ void shot(
   double textScale = 1,
   double width = 393,
   void Function(LocalLedger ledger)? seed,
+  void Function(LocalLedger ledger)? fresh,
   Widget Function(SpendWiseController)? home,
 }) {
   for (final ground in Ground.all) {
@@ -84,7 +86,7 @@ void shot(
       addTearDown(tester.platformDispatcher.clearAllTestValues);
       final ledger = LocalLedger.openInMemoryForTests()..completeOnboarding();
       addTearDown(ledger.close);
-      ledger.seedDemoData();
+      fresh == null ? ledger.seedDemoData() : fresh(ledger);
       seed?.call(ledger);
       final model = SpendWiseController.forTests(ledger)
         ..setViewPreference('tour_seen', 'true');
@@ -251,6 +253,99 @@ void main() {
     await tap(tester, find.text('Accounts'));
     await shot.save();
   });
+
+  Future<void> openAccounts(WidgetTester tester) =>
+      tap(tester, find.text('Accounts'));
+
+  shot('plates-lifted', (tester, shot) async {
+    await openAccounts(tester);
+    await tester.tapAt(const Offset(196, 260));
+    await tester.pumpAndSettle();
+    await shot.save();
+  });
+
+  shot('plates-setting-down', (tester, shot) async {
+    await tester.tap(find.text('Accounts'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 330));
+    await shot.save();
+    await tester.pumpAndSettle();
+  });
+
+  shot('account', (tester, shot) async {
+    await openAccounts(tester);
+    await tap(tester, find.text('Meezan Current'));
+    await shot.save();
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
+    await tester.pumpAndSettle();
+    await shot.save('-foot');
+    await tap(tester, find.text('Edit account'));
+    await shot.save('-edit');
+    await tester.tapAt(const Offset(10, 50));
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Adjust balance'));
+    await tester.enterText(find.byType(TextFormField), '190000');
+    await tester.pumpAndSettle();
+    await shot.save('-adjust');
+  });
+
+  shot('account-add', (tester, shot) async {
+    await openAccounts(tester);
+    await tap(tester, find.byTooltip('Add account'));
+    await shot.save();
+  });
+
+  shot('accounts-foot', (tester, shot) async {
+    await openAccounts(tester);
+    await tester.drag(find.byType(ListView), const Offset(0, -900));
+    await tester.pumpAndSettle();
+    await shot.save();
+  });
+
+  shot(
+    'accounts-large',
+    (tester, shot) async {
+      await openAccounts(tester);
+      await shot.save();
+      await tap(tester, find.text('Meezan Current'));
+      await shot.save('-page');
+    },
+    textScale: 2,
+    width: 360,
+  );
+
+  shot('accounts-empty', (tester, shot) async {
+    await openAccounts(tester);
+    await shot.save();
+  }, fresh: (_) {});
+
+  void bank(LocalLedger ledger, String name, int rupees, {bool put = false}) =>
+      ledger.addAccount(
+        name: name,
+        type: put ? AccountType.savings : AccountType.bank,
+        accountSuffix: put ? null : '4821',
+        openingBalanceMinor: rupees * 100,
+      );
+
+  shot('accounts-single', (tester, shot) async {
+    await openAccounts(tester);
+    await shot.save();
+  }, fresh: (ledger) => bank(ledger, 'Everyday', 84200));
+
+  shot(
+    'accounts-edges',
+    (tester, shot) async {
+      await openAccounts(tester);
+      await shot.save();
+    },
+    fresh: (ledger) {
+      bank(ledger, 'Everyday', 50000);
+      bank(ledger, 'Joint', 50000);
+      bank(ledger, 'Credit card', -21000);
+      bank(ledger, 'Old wallet', 40);
+      bank(ledger, 'Rainy day', 50000, put: true);
+    },
+  );
 
   shot('add', (tester, shot) async {
     await tap(tester, find.byTooltip('Record something by hand'));

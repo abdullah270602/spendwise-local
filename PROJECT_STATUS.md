@@ -217,8 +217,9 @@ in `AGENTS.md`. In particular:
 - The bundled type is Glaze Sans, renamed from the font it is cut from because
   the licence reserves that name; `assets/fonts/OFL-GlazeSans.txt` says what
   was changed. Archivo and JetBrains Mono remain only for the PDF.
-- `Adjust balance` changes only an account's baseline by the difference; it keeps
-  existing transactions and avoids fake income/spending.
+- `Adjust balance` writes the difference as a locked `Balance adjustment`
+  entry, so Home can see money that appeared or vanished and the ledger says
+  why the balance moved. It does not touch the opening balance.
 - CSV/XLS/XLSX statement import with preview, multi-file/multi-sheet selection,
   atomic commit, Meezan-style metadata/header recognition, Excel serial dates,
   split Debit/Credit handling, and occurrence-aware cross-file deduplication.
@@ -255,7 +256,7 @@ in `AGENTS.md`. In particular:
 - Light mode is a ground of its own, cooler than the paper the PDF prints on.
   Each palette's light twin is derived by the exporter's own
   `paperTone` plus a 4.5:1 floor; Slate's is hand-built, because the relight's
-  0.40 lightness cap flattens the one palette whose identity is lightness spread.
+  0.35 lightness cap flattens the one palette whose identity is lightness spread.
   Known limitation: the Android splash resolves from the *system* theme alone, so
   somebody who overrides to Light on a dark phone still gets a dark splash. With
   System as the default that is right for nearly everyone, and the preference
