@@ -41,6 +41,8 @@ flutter:
   shaders:
     - shaders/wallet_leather.frag
     - shaders/flow_ribbon.frag
+    - shaders/coins_coin.frag
+    - shaders/coins_place.frag
   fonts:
     - family: GlazeSans
       fonts:
