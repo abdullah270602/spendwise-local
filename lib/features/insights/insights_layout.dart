@@ -131,6 +131,15 @@ enum InsightsChange {
   }
 }
 
+/// The way into Subscriptions, which answers a question of its own.
+enum InsightsSubscriptions {
+  shown,
+  off;
+
+  static InsightsSubscriptions fromId(String? id) =>
+      id == off.name ? off : shown;
+}
+
 /// The keys these are stored under. Named here rather than typed as strings
 /// at each call site, because a preference read with a misspelt key does not
 /// fail — it silently returns the default, and the setting appears to do
@@ -140,5 +149,6 @@ abstract final class InsightsPreference {
   static const share = 'insights_share';
   static const change = 'insights_change';
   static const gateSensitivity = 'insights_gate_sensitivity';
+  static const subscriptions = 'insights_subscriptions';
   static const period = 'insights_period';
 }

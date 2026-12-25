@@ -1,0 +1,264 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../../app/motion.dart';
+import '../../app/subscriptions.dart';
+import '../../app/theme.dart';
+import '../../domain/subscriptions/subscription.dart';
+import '../../widgets/shape_kit.dart';
+import '../shell/spendwise_view_model.dart';
+import '../transactions/transaction_details_screen.dart';
+import 'renewals.dart';
+import 'subscription_answers.dart';
+import 'subscription_face.dart';
+import 'subscriptions_screen.dart';
+
+/// One subscription: when it renews, what it costs, and every payment behind
+/// both.
+class SubscriptionScreen extends StatelessWidget {
+  const SubscriptionScreen({
+    super.key,
+    required this.viewModel,
+    required this.item,
+  });
+
+  final SpendWiseViewModel viewModel;
+
+  /// As it was when opened. The ledger is asked again for how it stands.
+  final Subscription item;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(),
+    body: ListenableBuilder(
+      listenable: viewModel,
+      builder: (context, _) => _page(
+        context,
+        subscriptionsOf(viewModel)
+                .where((other) => other.key == item.key)
+                .firstOrNull ??
+            item,
+      ),
+    ),
+  );
+
+  Widget _page(BuildContext context, Subscription item) {
+    final today = renewalToday();
+    final home = homeCurrency(viewModel);
+    final faces = SubscriptionFaces(viewModel);
+    final entries = {
+      for (final entry in viewModel.transactions) entry.id: entry,
+    };
+    final charges = item.charges.reversed.toList();
+    final price = _priceChange(item, home);
+    final account = faces.account(item);
+    final ended = item.state == SubscriptionState.ended;
+    final cancelled = viewModel.subscriptionCancelledOn(item.key);
+    final again = chargedAgain(viewModel, item);
+    final since = item.charges.first.at;
+
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        SpendWiseTheme.gutter,
+        6,
+        SpendWiseTheme.gutter,
+        32 + MediaQuery.viewPaddingOf(context).bottom,
+      ),
+      children: [
+        Row(
+          children: [
+            faces.of(item, size: 52),
+            const SizedBox(width: 16),
+            Expanded(child: Text(item.name, style: SpendWiseType.title)),
+          ],
+        ),
+        const SizedBox(height: 22),
+        Eyebrow('A ${item.cycle.unit}'),
+        const SizedBox(height: 4),
+        CostFigure(
+          cost: [(currency: item.currency, minor: item.minor)],
+          home: home,
+        ),
+        const SizedBox(height: 6),
+        Text(
+          switch (item.state) {
+            SubscriptionState.active => _ahead(item, today),
+            _ => standing(item, today, cancelled),
+          },
+          style: SpendWiseType.lead.copyWith(
+            color: item.state == SubscriptionState.late
+                ? SpendWiseColors.warning
+                : null,
+          ),
+        ),
+        if (again != null) ...[
+          const SizedBox(height: 2),
+          Text(
+            toBeginningOfSentenceCase(chargedAgainWords(again)),
+            style: SpendWiseType.row.copyWith(color: SpendWiseColors.warning),
+          ),
+        ],
+        if (price != null) ...[
+          const SizedBox(height: 2),
+          Text(price, style: SpendWiseType.body),
+        ],
+        const SizedBox(height: 22),
+        _Fact(
+          'Paid so far',
+          costWords(_total(item, home), home),
+          'since ${DateFormat('MMM yyyy').format(since)}',
+        ),
+        if (!ended && item.cycle != SubscriptionCycle.yearly)
+          _Fact(
+            'A year, at this price',
+            amountWords(perYear(item), item.currency, home),
+          ),
+        if (account != null) _Fact('Paid from', account.name),
+        const SizedBox(height: 26),
+        Eyebrow(
+          charges.length == 1 ? '1 payment' : '${charges.length} payments',
+        ),
+        const SizedBox(height: 4),
+        for (final charge in charges)
+          Builder(
+            key: ValueKey(charge.id),
+            builder: (row) => RegisterRow(
+              name: DateFormat(
+                charge.at.year == today.year ? 'EEE d MMM' : 'd MMM yyyy',
+              ).format(charge.at),
+              meta: '',
+              amount: amountWords(charge.minor, charge.currency, home),
+              amountColor: SpendWiseColors.spend,
+              onTap: switch (entries[charge.id]) {
+                null => null,
+                final entry => () => Navigator.push(
+                  row,
+                  growRoute<void>(
+                    row,
+                    (_) => TransactionDetailsScreen(
+                      viewModel: viewModel,
+                      transaction: entry,
+                    ),
+                  ),
+                ),
+              },
+            ),
+          ),
+        const SizedBox(height: 18),
+        if (cancelled == null || again != null)
+          _action(
+            'I cancelled this',
+            () => sayCancelled(context, viewModel, item),
+          ),
+        if (cancelled != null)
+          _action(
+            'I still have this',
+            () => keepSubscription(context, viewModel, item),
+          ),
+        _action('Not a subscription', () => _refuse(context, item)),
+      ],
+    );
+  }
+
+  Widget _action(String label, VoidCallback onPressed) => Align(
+    alignment: Alignment.centerLeft,
+    child: TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        foregroundColor: SpendWiseColors.dim,
+        padding: EdgeInsets.zero,
+        minimumSize: const Size(48, 48),
+      ),
+      child: Text(label),
+    ),
+  );
+
+  /// "Renews Fri 9 Jan, in 15 days".
+  static String _ahead(Subscription item, DateTime today) {
+    final days = daysUntil(item.nextAt, today);
+    return days < 2
+        ? standing(item, today)
+        : '${standing(item, today)}, in $days days';
+  }
+
+  static Cost _total(Subscription item, String home) {
+    final sums = <String, int>{};
+    for (final charge in item.charges) {
+      sums[charge.currency] = (sums[charge.currency] ?? 0) + charge.minor;
+    }
+    return [
+      for (final MapEntry(:key, :value) in sums.entries)
+        (currency: key, minor: value),
+    ];
+  }
+
+  /// The last time its price moved: which way, from what, and when.
+  static String? _priceChange(Subscription item, String home) {
+    final charges = item.charges;
+    for (var i = charges.length - 1; i > 0; i--) {
+      final now = charges[i], before = charges[i - 1];
+      if (now.currency != before.currency) return null;
+      if (now.minor == before.minor) continue;
+      return '${now.minor > before.minor ? 'Up' : 'Down'} from '
+          '${amountWords(before.minor, before.currency, home)} '
+          'on ${DateFormat('d MMM yyyy').format(now.at)}';
+    }
+    return null;
+  }
+
+  void _refuse(BuildContext context, Subscription item) {
+    final messenger = ScaffoldMessenger.of(context);
+    final model = viewModel;
+    answerFor(model, item.key, false);
+    Navigator.pop(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        changeReceipt(
+          '${item.name} is no longer counted as a subscription.',
+          onUndo: () => answerFor(model, item.key, true),
+        ),
+      );
+  }
+}
+
+/// A name for a fact and the fact, with when it was under it.
+class _Fact extends StatelessWidget {
+  const _Fact(this.label, this.value, [this.note]);
+
+  final String label;
+  final String value;
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: Text(label, style: SpendWiseType.body)),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  value,
+                  textAlign: TextAlign.end,
+                  style: SpendWiseType.rowStrong,
+                ),
+                if (note case final note?)
+                  Text(
+                    note,
+                    textAlign: TextAlign.end,
+                    style: SpendWiseType.meta,
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}

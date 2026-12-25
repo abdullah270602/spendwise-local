@@ -507,7 +507,8 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'spending that is really just a shorter stretch of days. Moves '
         'between your own accounts are left out. Every choice shows a live '
         'preview drawn from your own figures, in Settings under Appearance '
-        'or at the foot of Insights itself.',
+        'or at the foot of Insights itself. Under the three is a row that '
+        'opens Subscriptions, which can be turned off in the same place.',
     body: () => [
       const HelpProse(
         'Three questions, asked separately. Turn off the ones you do not ask.',
@@ -527,6 +528,78 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'Three days are never compared with a whole month. Off until you ask.',
       ),
       const HelpWhere('Settings · Appearance · What Insights shows'),
+    ],
+  ),
+
+  HelpTopic(
+    title: 'Subscriptions',
+    summary: 'What renews, on which day, and what it comes to',
+    glyph: Icons.event_repeat_rounded,
+    brief:
+        'Subscriptions lists what takes money again and again without being '
+        'asked. The way in is its row on Insights. Home also has a line when '
+        'something renews within the next seven days, and so does any entry '
+        'that is a payment of one.\n\n'
+        'Nothing is typed in. SpendWise finds them in the ledger, from '
+        'payments to the same name that come a week, a month or a year '
+        'apart. When it is not sure, for example after a single payment to a '
+        'service that only sells subscriptions, it asks, and you answer Yes '
+        'or No. Until you answer, a guess is in no total, and lies on its '
+        'likely day in the calendar as a faded icon.\n\n'
+        'The large figure is what they cost a month together, at the price '
+        'each last took. A yearly one counts as a twelfth of its price and a '
+        'weekly one as 52 weeks spread over twelve months. Different '
+        'currencies are shown side by side and never added together.\n\n'
+        'Under it is a calendar of five weeks, starting with this one, with '
+        'each subscription as a coin on the day it is expected. Drag across '
+        'it, or tap a day, and the figure becomes what renews that day. '
+        'These are the days earlier payments point to, not dates from the '
+        'company, so one can be a day or two out. SpendWise cannot see or '
+        'cancel the subscription itself.\n\n'
+        'A few days after the usual day with no payment, it reads "Expected" '
+        'with the date and "not seen". It still counts in the monthly '
+        'figure, and "Cancelled it?" beside it is there to say it is over. '
+        'Once a whole renewal has been missed it reads "Looks cancelled", '
+        'moves to the foot of the list and stops counting by itself.\n\n'
+        '"I cancelled this", on the page of any subscription, does the same '
+        'at once: it leaves the monthly figure, the calendar and Home, and '
+        'stays under Cancelled with everything it was ever paid. SpendWise '
+        'only takes your word for it; cancelling is done with the company. '
+        'If a payment arrives after that day, SpendWise says so on Home and '
+        'at the top of Subscriptions, "charged again", and it counts again. '
+        'A payment on the same day is taken as the last one.\n\n'
+        'Tap one for its next day, what it has cost so far and costs in a '
+        'year, the last change in its price, and every payment, each opening '
+        'its entry. "Not a subscription" at the foot takes it off the list, '
+        'and the payments stay in the ledger as they were. A payment it '
+        'missed can be added from the entry: open it, then the menu at the '
+        'top, "This is a subscription". The row on '
+        'Insights can be turned off under "Change what Insights shows".',
+    body: () => [
+      const HelpProse(
+        'Found from payments that repeat. When it is not sure, it asks, and '
+        'counts nothing until you say yes.',
+      ),
+      const HelpHeading('The calendar'),
+      const HelpProse(
+        'A coin on each day something renews. Drag across it, or tap a day, '
+        'to read what goes then.',
+      ),
+      const HelpProse(
+        'The days come from earlier payments, so one can be a day or two out.',
+      ),
+      const HelpHeading('When one does not come'),
+      const HelpContrast(
+        leftLabel: 'Not seen',
+        left: 'A few days past its usual day. It still counts.',
+        rightLabel: 'Looks cancelled',
+        right: 'A whole renewal missed. It stops counting.',
+      ),
+      const HelpProse(
+        'Cancelled one yourself? Say so on its page. If it charges again, '
+        'Home tells you.',
+      ),
+      const HelpWhere('Insights · Subscriptions'),
     ],
   ),
 

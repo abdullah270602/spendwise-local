@@ -29,11 +29,15 @@ screen is made of one of these, or has no picture.
 - **Icons are for actions** without room for a word, and for the settings
   family, which is a list of destinations. Not for decoration.
 - **An entry has a face.** `EntryMarks` puts one at the head of every ledger
-  row: the category's glyph in its tone, or the shop's own app icon when the
-  phone has it, with the bank's icon small on its corner. A move between two
+  row: the category's glyph in its tone, or the company's own icon when it is
+  a known one, with the bank's icon small on its corner. A move between two
   accounts is drawn as the two of them. Accounts go by `AccountMark`: the
-  bank's icon, a letter, or banknotes for cash. No bank's or shop's artwork is
-  bundled; it is read from the phone.
+  bank's icon, a letter, or banknotes for cash. A bank's icon is read from the
+  phone; well-known companies' are bundled in `assets/brands`, matched by
+  `lib/core/brands.dart`.
+- **Days ahead are a tray.** `RenewalTray` is a glazed calendar with a well for
+  each day and a company's icon struck on a coin in the well of the day it takes
+  its money. Dates still to come are drawn this way and no other.
 
 ## Motion
 
