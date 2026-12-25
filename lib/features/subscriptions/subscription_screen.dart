@@ -114,6 +114,8 @@ class SubscriptionScreen extends StatelessWidget {
             amountWords(perYear(item), item.currency, home),
           ),
         if (account != null) _Fact('Paid from', account.name),
+        if (item.usualDays case (final first, final last)?)
+          _Fact('Usual days', '$first to $last'),
         const SizedBox(height: 26),
         Eyebrow(
           charges.length == 1 ? '1 payment' : '${charges.length} payments',

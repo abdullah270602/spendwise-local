@@ -52,6 +52,20 @@ void main() {
       expect(found.charges, hasLength(3));
     });
 
+    test('on a day that moves about, and says so', () {
+      final found = find([
+        _paid('Spotify', _on(1, 24), 1000),
+        _paid('Spotify', _on(2, 27), 1000),
+        _paid('Spotify', _on(3, 25), 1000),
+      ], _on(4, 2)).single;
+      expect(found.state, SubscriptionState.active);
+      expect(found.usualDays, (24, 27));
+      final steady = find([
+        for (final month in [1, 2, 3]) _paid('Netflix', _on(month, 8), 700),
+      ], _on(3, 20)).single;
+      expect(steady.usualDays, isNull);
+    });
+
     test('once converted and once in dollars', () {
       final found = find([
         _paid('VERCEL', _on(1, 14), 5600),

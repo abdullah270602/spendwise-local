@@ -174,6 +174,8 @@ String standing(
   SubscriptionState.active =>
     daysUntil(item.nextAt, today) < 0
         ? 'Due ${whenWords(item.nextAt, today)}'
+        : item.usualDays != null && daysUntil(item.nextAt, today) > 1
+        ? 'Renews around ${whenWords(item.nextAt, today)}'
         : 'Renews ${whenWords(item.nextAt, today)}',
   SubscriptionState.late =>
     'Expected ${DateFormat('d MMM').format(item.nextAt)}, not seen',

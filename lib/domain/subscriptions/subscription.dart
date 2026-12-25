@@ -80,6 +80,17 @@ class Subscription {
   /// the screen asks.
   final bool sure;
 
+  /// The first and last day of the month it has come on, when it does not keep
+  /// to one. A date given exactly would be a promise nobody made.
+  (int, int)? get usualDays {
+    if (cycle != SubscriptionCycle.monthly || charges.length < 3) return null;
+    final days = [for (final charge in charges) charge.at.toLocal().day]
+      ..sort();
+    final spread = days.last - days.first;
+    // Further apart than this it has gone round the end of a month.
+    return spread < 2 || spread > 8 ? null : (days.first, days.last);
+  }
+
   /// What it last took.
   int get minor => charges.last.minor;
   String get currency => charges.last.currency;
