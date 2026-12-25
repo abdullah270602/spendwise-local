@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:spendwise/data/parser_health.dart';
 import 'package:spendwise/app/theme.dart';
+import 'package:spendwise/data/parser_health.dart';
 import 'package:spendwise/features/accounts/accounts_screen.dart';
 import 'package:spendwise/features/dashboard/dashboard_screen.dart';
 import 'package:spendwise/features/insights/insights_screen.dart';
-import 'package:spendwise/features/shell/spendwise_shell.dart';
-import 'package:spendwise/features/shell/spendwise_view_model.dart';
 import 'package:spendwise/features/settings/export_screen.dart';
 import 'package:spendwise/features/settings/settings_screen.dart';
+import 'package:spendwise/features/shell/spendwise_shell.dart';
+import 'package:spendwise/features/shell/spendwise_view_model.dart';
 import 'package:spendwise/features/transactions/transaction_details_screen.dart';
 import 'package:spendwise/widgets/shape_kit.dart' show Eyebrow;
 

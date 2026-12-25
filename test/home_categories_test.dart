@@ -222,6 +222,9 @@ class _Fake extends ChangeNotifier implements SpendWiseAdvancedViewModel {
   void setViewPreference(String key, String value) => preferences[key] = value;
 
   @override
+  List<SourceViewData> get sources => const [];
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 
   /// The ledger's category list, which colour is now keyed to so a category

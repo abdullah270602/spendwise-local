@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:spendwise/app/palette.dart';
 import 'package:spendwise/app/spendwise_controller.dart';
 import 'package:spendwise/app/theme.dart';
-import 'package:spendwise/app/palette.dart';
 import 'package:spendwise/data/local_ledger.dart';
 import 'package:spendwise/domain/domain.dart' as domain;
 import 'package:spendwise/features/shell/spendwise_view_model.dart';

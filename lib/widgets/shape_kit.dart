@@ -440,15 +440,11 @@ class RegisterRow extends StatelessWidget {
     this.ownTransfer = false,
     this.onTap,
     this.pending = false,
-    this.disc,
-    this.share = 0,
+    this.mark,
   });
 
-  /// The tone of the entry's disc, usually its category's. Null draws none.
-  final Color? disc;
-
-  /// How large this entry is against the largest beside it, 0..1.
-  final double share;
+  /// What the entry was, as a picture: usually an `EntryMarks` face.
+  final Widget? mark;
 
   final String name;
   final String meta;
@@ -549,10 +545,7 @@ class RegisterRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Row(
               children: [
-                if (disc != null) ...[
-                  Disc(color: disc!, share: share),
-                  const SizedBox(width: 14),
-                ],
+                if (mark != null) ...[mark!, const SizedBox(width: 14)],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

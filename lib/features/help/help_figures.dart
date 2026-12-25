@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../app/motion.dart';
 import '../../app/theme.dart';
+import '../../widgets/entry_mark.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../dashboard/month_form.dart';
@@ -125,8 +126,10 @@ class _SwipeDemoState extends State<SwipeDemo> {
                     meta: 'Groceries',
                     amount: '−2,450.00',
                     amountColor: SpendWiseColors.fg,
-                    disc: SpendWiseColors.spend,
-                    share: .6,
+                    mark: CategoryMark(
+                      'Groceries',
+                      tone: SpendWiseColors.spend,
+                    ),
                   ),
                 ),
               ],

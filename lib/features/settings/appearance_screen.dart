@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/brightness_choice.dart';
 import '../../app/theme.dart';
 import '../../widgets/spendwise_components.dart';
 import '../dashboard/home_categories.dart';
@@ -8,7 +9,6 @@ import '../insights/insights_layout.dart';
 import '../insights/insights_sections_screen.dart';
 import '../insights/spending_analytics.dart';
 import '../shell/spendwise_view_model.dart';
-import '../../app/brightness_choice.dart';
 import 'brightness_screen.dart';
 import 'home_categories_screen.dart';
 import 'home_period_screen.dart';

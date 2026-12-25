@@ -6,6 +6,7 @@ import '../../core/currency.dart';
 import '../../core/money.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
+import '../accounts/account_mark.dart';
 import '../shell/spendwise_view_model.dart';
 import 'manual_transaction_sheet.dart' show GroupedAmountFormatter;
 
@@ -74,7 +75,11 @@ class ChoiceRow extends StatelessWidget {
     this.detail,
     this.trailing,
     this.tone,
+    this.mark,
   });
+
+  /// Stands in for the disc where the answer has a face of its own.
+  final Widget? mark;
 
   final String title;
   final String? detail;
@@ -98,13 +103,14 @@ class ChoiceRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 9),
             child: Row(
               children: [
-                Disc(
-                  size: 26,
-                  color: selected
-                      ? tone ?? SpendWiseColors.keep
-                      : SpendWiseColors.dim,
-                  share: selected ? 1 : .03,
-                ),
+                mark ??
+                    Disc(
+                      size: 26,
+                      color: selected
+                          ? tone ?? SpendWiseColors.keep
+                          : SpendWiseColors.dim,
+                      share: selected ? 1 : .03,
+                    ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -133,6 +139,14 @@ class ChoiceRow extends StatelessWidget {
                         color: selected ? null : SpendWiseColors.dim,
                       ),
                     ),
+                  ),
+                ],
+                if (mark != null && selected) ...[
+                  const SizedBox(width: 10),
+                  Icon(
+                    Icons.check_rounded,
+                    size: 20,
+                    color: SpendWiseColors.keep,
                   ),
                 ],
               ],
@@ -193,6 +207,7 @@ Future<TransactionKind?> askKind(
 Future<String?> askAccount(
   BuildContext context, {
   required String title,
+  required SpendWiseViewModel viewModel,
   required Iterable<AccountViewData> accounts,
   String? current,
 }) => showEntrySheet(
@@ -204,6 +219,7 @@ Future<String?> askAccount(
       for (final account in accounts)
         ChoiceRow(
           title: account.name,
+          mark: AccountMark(viewModel: viewModel, account: account, size: 32),
           trailing: formatAmount(account.balance, cents: false),
           selected: account.id == current,
           onTap: () => Navigator.pop(sheet, account.id),

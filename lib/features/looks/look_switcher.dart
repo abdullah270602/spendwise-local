@@ -21,7 +21,7 @@ class LookSwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final look = Look.of(viewModel, screen);
+    final look = Look.of(viewModel, screen)!;
     void step(int by) => viewModel.uiSetViewPreference(
       'look_$screen',
       Look.values[(look.index + by) % Look.values.length].name,

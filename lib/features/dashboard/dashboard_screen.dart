@@ -126,7 +126,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     day: _day,
                     onDay: (day) => setState(() => _day = day),
                   );
-                  return Look.of(viewModel, 'home').home(view) ??
+                  return Look.of(viewModel, 'home')?.home(view) ??
                       _MonthAnswer(view: view);
                 },
               ),

@@ -5,10 +5,10 @@ import 'package:flutter/services.dart';
 
 import 'app/brightness_choice.dart';
 import 'app/ground.dart';
-import 'app/spendwise_controller.dart';
-import 'data/local_ledger.dart';
 import 'app/palette.dart';
+import 'app/spendwise_controller.dart';
 import 'app/theme.dart';
+import 'data/local_ledger.dart';
 import 'features/security/lock_screen.dart';
 import 'features/shell/spendwise_shell.dart';
 import 'security/app_lock.dart';

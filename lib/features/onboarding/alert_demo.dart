@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
+import '../../widgets/entry_mark.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 
@@ -198,8 +199,14 @@ class AlertDemo extends StatelessWidget {
           amount: example.amount,
           amountColor: example.tone,
           ownTransfer: example.tone == SpendWiseColors.mine,
-          disc: example.tone,
-          share: .6,
+          mark: CategoryMark(
+            example.tone == SpendWiseColors.mine
+                ? 'Transfer'
+                : example.tone == SpendWiseColors.keep
+                ? 'Income'
+                : 'Groceries',
+            tone: example.tone,
+          ),
         ),
       ],
     ),

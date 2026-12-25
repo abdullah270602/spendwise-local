@@ -2,22 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../security/app_lock.dart';
-import '../help/help_screen.dart';
 import '../../app/failure_text.dart';
 import '../../app/theme.dart';
+import '../../security/app_lock.dart';
 import '../../widgets/controller_scope.dart';
 import '../../widgets/spendwise_components.dart';
-import '../shell/spendwise_view_model.dart';
-import 'app_lock_screen.dart';
-import 'parser_health_screen.dart';
-import 'source_selection_screen.dart';
+import '../help/help_screen.dart';
 import '../reports/report_screen.dart';
 import '../review/review_inbox_screen.dart';
 import '../review/review_rules.dart';
+import '../shell/spendwise_view_model.dart';
+import 'app_lock_screen.dart';
 import 'appearance_screen.dart';
 import 'erase_screen.dart';
 import 'export_screen.dart';
+import 'parser_health_screen.dart';
+import 'source_selection_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required this.viewModel});

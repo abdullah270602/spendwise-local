@@ -113,5 +113,8 @@ class _Fake extends ChangeNotifier implements SpendWiseAdvancedViewModel {
   }
 
   @override
+  List<SourceViewData> get sources => const [];
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

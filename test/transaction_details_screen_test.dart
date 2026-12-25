@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/palette.dart';
 import 'package:spendwise/app/theme.dart';
-import 'package:spendwise/features/transactions/transaction_details_screen.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
+import 'package:spendwise/features/transactions/transaction_details_screen.dart';
 
 /// Three of the defects fixed on this screen: the entry it was made from
 /// mislabelled a held debt as a borrowing, the third story was reachable
@@ -315,6 +315,9 @@ class _FakeViewModel extends ChangeNotifier
   /// screen. Empty is enough: it falls back to the entry under test.
   @override
   List<TransactionViewData> get transactions => const [];
+
+  @override
+  List<SourceViewData> get sources => const [];
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

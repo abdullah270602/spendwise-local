@@ -1,11 +1,10 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/category_tones.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
+import '../../widgets/entry_mark.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../capture/capture_state.dart';
@@ -403,7 +402,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
     }).toList()..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
 
     final days = <DateTime, List<TransactionViewData>>{};
-    var heaviest = 0, moneyIn = 0, moneyOut = 0;
+    var moneyIn = 0, moneyOut = 0;
     for (final item in visible) {
       final local = item.occurredAt.toLocal();
       days
@@ -414,7 +413,6 @@ class _LedgerScreenState extends State<LedgerScreen> {
       if (item.kind == TransactionKind.income) moneyIn += minor;
       if (item.kind == TransactionKind.expense) {
         moneyOut += minor;
-        heaviest = math.max(heaviest, minor);
       }
     }
     final dayList = days.entries.toList();
@@ -422,18 +420,11 @@ class _LedgerScreenState extends State<LedgerScreen> {
       visible.map((item) => item.category),
     );
 
+    final marks = EntryMarks(widget.viewModel);
+
     Widget row(TransactionViewData item) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: SpendWiseTheme.gutter),
-      child: _row(
-        item,
-        tone: tones.of(item.category),
-        // Against the heaviest spend, not the salary: measured against a
-        // month's pay every purchase is the same speck. Anything heavier is
-        // simply full size.
-        share: heaviest == 0
-            ? 1
-            : math.min(1, item.amount.minorUnits.abs() / heaviest),
-      ),
+      child: _row(item, tone: tones.of(item.category), marks: marks),
     );
 
     return CustomScrollView(
@@ -585,7 +576,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
   Widget _row(
     TransactionViewData item, {
     required Color tone,
-    required double share,
+    required EntryMarks marks,
   }) {
     final own = item.kind == TransactionKind.transfer;
     // Builder, because the entry opens out of this row's own box.
@@ -607,8 +598,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
         },
         ownTransfer: own,
         pending: !item.isReviewed,
-        disc: own ? SpendWiseColors.mine : tone,
-        share: share,
+        mark: marks.of(item, own ? SpendWiseColors.mine : tone),
         onTap: () => Navigator.push(
           context,
           growRoute<void>(

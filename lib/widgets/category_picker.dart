@@ -5,6 +5,7 @@ import '../app/failure_text.dart';
 import '../app/motion.dart';
 import '../app/theme.dart';
 import '../features/shell/spendwise_view_model.dart';
+import 'entry_mark.dart';
 import 'glaze_kit.dart';
 import 'shape_kit.dart';
 
@@ -365,7 +366,7 @@ class _CategoryRow extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
         child: Row(
           children: [
-            Disc(color: tone, size: 24),
+            CategoryMark(category.name, tone: tone, size: 32),
             const SizedBox(width: 14),
             Expanded(
               child: Text(

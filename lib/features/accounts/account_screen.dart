@@ -6,12 +6,13 @@ import 'package:intl/intl.dart';
 import '../../app/category_tones.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
+import '../../widgets/entry_mark.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
 import '../transactions/transaction_details_screen.dart';
-import 'account_plates.dart';
 import 'account_mark.dart';
+import 'account_plates.dart';
 import 'account_sheets.dart';
 import 'accounts_shared.dart';
 
@@ -102,10 +103,7 @@ class _AccountScreenState extends State<AccountScreen> {
 
     final shown = _all ? entries : entries.take(_few).toList();
     final tones = viewModel.tonesFor(entries.map((item) => item.category));
-    final largest = shown.fold<int>(
-      1,
-      (best, item) => math.max(best, item.amount.minorUnits.abs()),
-    );
+    final marks = EntryMarks(viewModel);
     const side = EdgeInsets.symmetric(horizontal: SpendWiseTheme.gutter);
 
     return CustomScrollView(
@@ -167,7 +165,7 @@ class _AccountScreenState extends State<AccountScreen> {
           sliver: SliverList.builder(
             itemCount: shown.length,
             itemBuilder: (context, i) =>
-                _entry(shown[i], account, tones, largest),
+                _entry(shown[i], account, tones, marks),
           ),
         ),
         SliverPadding(
@@ -218,7 +216,7 @@ class _AccountScreenState extends State<AccountScreen> {
     TransactionViewData item,
     AccountViewData account,
     CategoryTones tones,
-    int largest,
+    EntryMarks marks,
   ) {
     final own = item.kind == TransactionKind.transfer;
     return Builder(
@@ -237,8 +235,10 @@ class _AccountScreenState extends State<AccountScreen> {
         },
         ownTransfer: own,
         pending: !item.isReviewed,
-        disc: own ? SpendWiseColors.mine : tones.of(item.category),
-        share: item.amount.minorUnits.abs() / largest,
+        mark: marks.of(
+          item,
+          own ? SpendWiseColors.mine : tones.of(item.category),
+        ),
         onTap: () => Navigator.push(
           row,
           growRoute<void>(

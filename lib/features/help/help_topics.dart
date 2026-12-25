@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
+import '../../widgets/entry_mark.dart';
 import '../../widgets/shape_kit.dart';
 import '../onboarding/alert_demo.dart';
 import '../shell/spendwise_view_model.dart';
@@ -430,8 +431,7 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
               amount: '20,000.00',
               amountColor: SpendWiseColors.mine,
               ownTransfer: true,
-              disc: SpendWiseColors.mine,
-              share: .8,
+              mark: CategoryMark('Lent out', tone: SpendWiseColors.mine),
             ),
           ],
         ),

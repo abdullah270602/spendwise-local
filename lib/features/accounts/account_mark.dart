@@ -19,6 +19,7 @@ SourceViewData? accountApp(
     for (final app in viewModel.sources)
       if (app.iconPng != null) app,
   ];
+  if (apps.isEmpty) return null;
   SourceViewData? named(bool Function(SourceViewData app) test) =>
       apps.where(test).firstOrNull;
 
@@ -71,33 +72,57 @@ class AccountMark extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) {
-    final app = accountApp(viewModel, account);
-    return ExcludeSemantics(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(size * .28),
-        child: SizedBox.square(
-          dimension: size,
-          child: app == null ? _letter() : _icon(app),
-        ),
+  Widget build(BuildContext context) =>
+      switch (accountApp(viewModel, account)) {
+        final app? => AppIcon(app, size: size),
+        null => AccountLetter(account, size: size),
+      };
+}
+
+/// An installed app's own icon, cut to the shape every mark has.
+class AppIcon extends StatelessWidget {
+  const AppIcon(this.app, {super.key, required this.size});
+
+  final SourceViewData app;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(size * .28),
+      child: Image.memory(
+        app.iconPng!,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, _, _) => SizedBox.square(dimension: size),
       ),
-    );
-  }
-
-  Widget _icon(SourceViewData app) => Image.memory(
-    app.iconPng!,
-    fit: BoxFit.cover,
-    gaplessPlayback: true,
-    filterQuality: FilterQuality.medium,
-    errorBuilder: (_, _, _) => _letter(),
+    ),
   );
+}
 
-  Widget _letter() {
+/// An account with no app on the phone: its first letter, in its own tone.
+class AccountLetter extends StatelessWidget {
+  const AccountLetter(this.account, {super.key, required this.size});
+
+  final AccountViewData account;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
     final tone = accountTone(account);
     final name = account.name.trim();
-    return ColoredBox(
-      color: Color.lerp(SpendWiseColors.bg, tone, .24)!,
-      child: Center(
+    return ExcludeSemantics(
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Color.lerp(SpendWiseColors.bg, tone, .24),
+          borderRadius: BorderRadius.circular(size * .28),
+        ),
         child: Text(
           name.isEmpty ? '' : name.characters.first.toUpperCase(),
           textScaler: TextScaler.noScaling,

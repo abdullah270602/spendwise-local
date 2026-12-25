@@ -10,8 +10,8 @@ import '../../widgets/chooser_kit.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../../widgets/spendwise_components.dart';
-import '../shell/spendwise_view_model.dart';
 import '../insights/insights_layout.dart';
+import '../shell/spendwise_view_model.dart';
 import 'report_hero.dart';
 import 'spending_report.dart';
 

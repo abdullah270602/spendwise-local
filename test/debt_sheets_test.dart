@@ -296,5 +296,8 @@ class _FakeViewModel extends ChangeNotifier
   List<TransactionViewData> get transactions => const [];
 
   @override
+  List<SourceViewData> get sources => const [];
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

@@ -4,6 +4,7 @@ import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../main.dart';
 import '../../widgets/glaze_kit.dart';
+import '../accounts/accounts_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../insights/insights_screen.dart';
 import '../looks/look_switcher.dart';
@@ -11,8 +12,8 @@ import '../looks/looks.dart';
 import '../onboarding/onboarding_screen.dart';
 import '../review/review_inbox_screen.dart';
 import '../review/review_rules.dart';
-import '../transactions/ledger_screen.dart';
 import '../tour/spotlight.dart';
+import '../transactions/ledger_screen.dart';
 import '../transactions/manual_transaction_sheet.dart';
 import 'spendwise_view_model.dart';
 
@@ -59,7 +60,9 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
       onOpenReview: _openReview,
     ),
     2 => InsightsScreen(viewModel: widget.viewModel),
-    _ => Look.of(widget.viewModel, 'accounts').accounts(widget.viewModel),
+    _ =>
+      Look.of(widget.viewModel, 'accounts')?.accounts(widget.viewModel) ??
+          AccountsScreen(viewModel: widget.viewModel),
   };
 
   /// Bumped to play a look's entrance again.

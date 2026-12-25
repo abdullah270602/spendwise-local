@@ -4,14 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
-import '../../core/money.dart';
 import '../../app/failure_text.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
+import '../../core/money.dart';
 import '../../widgets/category_picker.dart';
 import '../../widgets/chooser_kit.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
+import '../accounts/account_mark.dart';
 import '../debts/debt_sheets.dart';
 import '../shell/spendwise_view_model.dart';
 
@@ -270,6 +271,11 @@ class _ManualTransactionSheetState extends State<ManualTransactionSheet> {
                 if (!destination || account.id != accountId)
                   ChoiceRow(
                     title: account.name,
+                    leading: AccountMark(
+                      viewModel: widget.viewModel,
+                      account: account,
+                      size: 32,
+                    ),
                     selected: account.id == current,
                     onTap: () => Navigator.pop(context, account.id),
                   ),

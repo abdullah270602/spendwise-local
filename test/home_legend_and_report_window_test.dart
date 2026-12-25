@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/features/dashboard/dashboard_screen.dart';
+import 'package:spendwise/features/dashboard/home_savings.dart';
 import 'package:spendwise/features/dashboard/month_form.dart';
 import 'package:spendwise/features/reports/report_hero.dart';
 import 'package:spendwise/features/reports/spending_report.dart';
-import 'package:spendwise/features/dashboard/home_savings.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
 
 /// Two figures that were quietly wrong for anybody they happened to.
@@ -322,6 +322,9 @@ class _SavedMore extends ChangeNotifier implements SpendWiseAdvancedViewModel {
     required DateTime from,
     required DateTime to,
   }) => dashboard.categorySpending;
+
+  @override
+  List<SourceViewData> get sources => const [];
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

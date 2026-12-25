@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/motion.dart';
 import '../../app/theme.dart';
+import '../../widgets/entry_mark.dart';
 import '../../widgets/shape_kit.dart';
 import '../dashboard/dashboard_screen.dart' show dayName;
 import '../shell/spendwise_view_model.dart';
@@ -41,11 +42,7 @@ class CategoryEntriesScreen extends StatelessWidget {
           category: category,
         );
         final entries = analytics.entriesFor(category, viewModel.transactions);
-        final largest = entries.fold(
-          1,
-          (m, e) =>
-              e.amount.minorUnits.abs() > m ? e.amount.minorUnits.abs() : m,
-        );
+        final marks = EntryMarks(viewModel);
         return ListView.builder(
           padding: EdgeInsets.fromLTRB(
             SpendWiseTheme.gutter,
@@ -90,8 +87,7 @@ class CategoryEntriesScreen extends StatelessWidget {
                 ].join(' · '),
                 amount: formatAmount(item.amount),
                 amountColor: SpendWiseColors.spend,
-                disc: tone,
-                share: item.amount.minorUnits.abs() / largest,
+                mark: marks.of(item, tone),
                 pending: !item.isReviewed,
                 onTap: () => Navigator.push(
                   context,

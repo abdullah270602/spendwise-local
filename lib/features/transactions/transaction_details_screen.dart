@@ -7,6 +7,7 @@ import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../core/money.dart';
 import '../../widgets/category_picker.dart';
+import '../../widgets/entry_mark.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../../widgets/spendwise_components.dart';
@@ -105,6 +106,7 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _Headline(
+              viewModel: _model,
               entry: entry,
               tone: debt != null
                   ? toneForDebtKind(debt.kind)
@@ -261,6 +263,7 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
     final now = destination ? entry.toAccountId : entry.accountId;
     final picked = await askAccount(
       context,
+      viewModel: _model,
       title: !transfer
           ? 'Which account?'
           : destination
@@ -303,6 +306,7 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
           _account(entry.accountId)?.id ??
           await askAccount(
             context,
+            viewModel: _model,
             title: arrived
                 ? 'Where did it arrive?'
                 : 'Where did it leave from?',
@@ -311,6 +315,7 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
       if (near == null || !mounted) return;
       final far = await askAccount(
         context,
+        viewModel: _model,
         title: arrived ? 'Where did it come from?' : 'Where did it go?',
         accounts: accounts.where((item) => item.id != near),
       );
@@ -547,9 +552,10 @@ SnackBar changeReceipt(String said, {required VoidCallback onUndo}) => SnackBar(
   action: SnackBarAction(label: 'Undo', onPressed: onUndo),
 );
 
-/// The ledger row, enlarged: its disc, its name, its figure, and when.
+/// The ledger row, enlarged: its face, its name, its figure, and when.
 class _Headline extends StatelessWidget {
   const _Headline({
+    required this.viewModel,
     required this.entry,
     required this.tone,
     required this.held,
@@ -557,6 +563,7 @@ class _Headline extends StatelessWidget {
     required this.onAmount,
   });
 
+  final SpendWiseViewModel viewModel;
   final TransactionViewData entry;
   final Color tone;
 
@@ -584,18 +591,19 @@ class _Headline extends StatelessWidget {
       children: [
         Row(
           children: [
-            TweenAnimationBuilder<Color?>(
-              tween: ColorTween(end: tone),
-              duration: Motion.of(context, Motion.slow),
-              // A disc is half as wide as it is tall. Its box is cut to
-              // match, so its edge starts on the gutter with everything else.
-              builder: (context, color, _) => SizedBox(
-                width: 25,
-                height: 44,
-                child: OverflowBox(
-                  maxWidth: 44,
-                  child: Disc(color: color!, size: 44),
-                ),
+            // The face it had in the list, turning over when it is refiled.
+            AnimatedSwitcher(
+              duration: Motion.of(context, Motion.base),
+              switchInCurve: Motion.curve,
+              switchOutCurve: Motion.curve,
+              child: KeyedSubtree(
+                key: ValueKey((
+                  entry.category,
+                  entry.kind,
+                  entry.accountId,
+                  entry.toAccountId,
+                )),
+                child: EntryMarks(viewModel).of(entry, tone),
               ),
             ),
             const SizedBox(width: 14),

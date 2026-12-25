@@ -9,9 +9,9 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../app/category_tones.dart';
+import '../../app/palette.dart';
 import '../../app/period_figures.dart';
 import '../../app/theme.dart';
-import '../../app/palette.dart';
 import '../shell/spendwise_view_model.dart';
 import 'report_hero.dart';
 import 'report_hero_desk.dart';

@@ -3,8 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/features/review/review_inbox_screen.dart';
-import 'package:spendwise/features/shell/spendwise_view_model.dart';
 import 'package:spendwise/features/settings/settings_screen.dart';
+import 'package:spendwise/features/shell/spendwise_view_model.dart';
 
 /// Four gates, a typed word and a thirty-second countdown, and then the
 /// screen simply closed onto a Settings list that looked untouched. Every

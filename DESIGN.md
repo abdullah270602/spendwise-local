@@ -26,8 +26,12 @@ it does not have one.
 - **Gutter 24.** A tab leaves `SpendWiseTheme.footer(context)` at its foot so
   the last line clears the floating bar.
 - **Icons are for actions** without room for a word, and for the settings
-  family, which is a list of destinations. Not for decoration, and not in rows
-  of figures.
+  family, which is a list of destinations. Not for decoration.
+- **An entry has a face.** `EntryMarks` puts one at the head of every ledger
+  row: the category's glyph in its tone, or the shop's own app icon when the
+  phone has it, with the bank's icon small on its corner. A move between two
+  accounts is drawn as the two of them. Accounts go by `AccountMark`. No bank's
+  or shop's artwork is bundled; it is read from the phone.
 
 ## Motion
 

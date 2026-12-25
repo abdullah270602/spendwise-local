@@ -240,5 +240,8 @@ class _Model extends ChangeNotifier implements SpendWiseViewModel {
   Future<void> eraseAllData() async => erased = true;
 
   @override
+  List<SourceViewData> get sources => const [];
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

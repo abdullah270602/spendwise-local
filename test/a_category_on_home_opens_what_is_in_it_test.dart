@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/theme.dart';
+import 'package:spendwise/features/dashboard/dashboard_screen.dart';
 import 'package:spendwise/features/shell/spendwise_shell.dart';
 import 'package:spendwise/features/transactions/ledger_screen.dart';
-import 'package:spendwise/features/dashboard/dashboard_screen.dart';
 
 import 'light_mode_fixture.dart';
 

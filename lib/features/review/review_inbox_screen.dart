@@ -5,10 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
+import '../../app/category_tones.dart';
 import '../../app/failure_text.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../widgets/category_picker.dart';
+import '../../widgets/entry_mark.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../capture/capture_state.dart';
@@ -346,6 +348,8 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
         .where((item) => ids.contains(item.id))
         .toList();
     if (items.isEmpty) return;
+    final marks = EntryMarks(widget.viewModel);
+    final tones = widget.viewModel.tonesFor(items.map((item) => item.category));
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -405,6 +409,12 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
                   TransactionKind.expense => SpendWiseColors.spend,
                 },
                 ownTransfer: item.kind == TransactionKind.transfer,
+                mark: marks.of(
+                  item,
+                  item.kind == TransactionKind.transfer
+                      ? SpendWiseColors.mine
+                      : tones.of(item.category),
+                ),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   Navigator.push(
