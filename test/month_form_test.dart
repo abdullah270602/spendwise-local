@@ -30,6 +30,20 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('a tap holds a day, and tapping it again lets go', (
+    tester,
+  ) async {
+    await pumpShell(tester, _FakeViewModel());
+    final form =
+        tester.getTopLeft(find.byType(MonthForm)) + const Offset(60, 90);
+    await tester.tapAt(form);
+    await tester.pumpAndSettle();
+    expect(read(tester, 'part'), 1);
+    await tester.tapAt(form);
+    await tester.pumpAndSettle();
+    expect(read(tester, 'part'), 0);
+  });
+
   group('the trail', () {
     test('ends on exactly the figure Home prints', () {
       final model = _FakeViewModel();

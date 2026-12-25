@@ -70,6 +70,7 @@ class _MonthFormState extends State<MonthForm> with TickerProviderStateMixin {
 
   double _focus = 0;
   int? _day;
+  bool _dragging = false;
   bool _started = false;
   late List<_Turn> _from = _turns(widget);
   late List<_Turn> _to = _from;
@@ -159,6 +160,7 @@ class _MonthFormState extends State<MonthForm> with TickerProviderStateMixin {
   void _open() => Motion.reduced(context) ? _part.value = 1 : _part.forward();
 
   void _release() {
+    _dragging = false;
     _day = null;
     if (Motion.reduced(context)) {
       _part.value = 0;
@@ -214,13 +216,18 @@ class _MonthFormState extends State<MonthForm> with TickerProviderStateMixin {
           behavior: HitTestBehavior.opaque,
           excludeFromSemantics: true,
           onHorizontalDragStart: (d) {
+            _dragging = true;
             _open();
             _touch(d.localPosition.dx, space.maxWidth);
           },
           onHorizontalDragUpdate: (d) =>
               _touch(d.localPosition.dx, space.maxWidth),
           onHorizontalDragEnd: (_) => _release(),
-          onHorizontalDragCancel: _release,
+          // Also called on every plain tap, which is not a drag to end: that
+          // would let the day go just before the tap asks whether it is held.
+          onHorizontalDragCancel: () {
+            if (_dragging) _release();
+          },
           // A tap holds a day so it can be read; tapping it again lets go.
           onTapUp: (d) {
             final before = _day;
