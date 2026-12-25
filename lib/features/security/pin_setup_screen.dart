@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../security/app_lock.dart';
 import 'pin_pad.dart';
@@ -130,7 +131,7 @@ class _PinSetupScreenState extends State<PinSetupScreen>
 
   void _reject(String message) {
     HapticFeedback.heavyImpact();
-    shake.forward(from: 0);
+    if (!Motion.reduced(context)) shake.forward(from: 0);
     setState(() {
       busy = false;
       problem = message;
@@ -152,15 +153,19 @@ class _PinSetupScreenState extends State<PinSetupScreen>
               padding: const EdgeInsets.symmetric(
                 horizontal: SpendWiseTheme.gutter,
               ),
-              child: Text(
-                confirming
-                    ? 'Once more'
-                    : (widget.prompt ?? 'Four digits or more'),
-                textAlign: TextAlign.center,
-                style: SpendWiseType.lead,
+              child: AnimatedSwitcher(
+                duration: Motion.of(context, Motion.base),
+                child: Text(
+                  confirming
+                      ? 'Once more'
+                      : (widget.prompt ?? 'Four digits or more'),
+                  key: ValueKey(confirming),
+                  textAlign: TextAlign.center,
+                  style: SpendWiseType.statement,
+                ),
               ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 30),
             ShakeBox(
               animation: shake,
               child: PinDots(
@@ -171,15 +176,14 @@ class _PinSetupScreenState extends State<PinSetupScreen>
               ),
             ),
             const SizedBox(height: 12),
-            SizedBox(
-              height: 22,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 22),
               child: problem == null
                   ? const SizedBox.shrink()
                   : Text(
                       problem!,
                       textAlign: TextAlign.center,
                       style: SpendWiseType.body.copyWith(
-                        fontSize: 12.5,
                         color: SpendWiseColors.spend,
                       ),
                     ),

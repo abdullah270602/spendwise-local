@@ -3,14 +3,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/motion.dart';
 import '../../app/theme.dart';
+import '../../widgets/glaze_kit.dart';
 
-/// The keypad and the row of slots above it.
-///
-/// Round keys are the phone convention, but this app has no rounded corner
-/// anywhere else, so the pad is a ruled grid instead: hairlines, square slots,
-/// figures set in the same face as every other number in the ledger. It also
-/// happens to give bigger targets than circles of the same footprint.
+/// The PIN so far: a hollow disc for each digit, glazed as it is entered.
 class PinDots extends StatelessWidget {
   const PinDots({
     super.key,
@@ -29,34 +26,65 @@ class PinDots extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = error ? SpendWiseColors.spend : SpendWiseColors.fg;
-    // A long PIN must not run off the edge of a narrow phone, so the slots
+    // A long PIN must not run off the edge of a narrow phone, so the discs
     // tighten rather than wrap.
-    final size = length > 6 ? 12.0 : 15.0;
-    final gap = length > 6 ? 4.0 : 7.0;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        for (var index = 0; index < length; index++)
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 140),
-            curve: Curves.easeOut,
-            margin: EdgeInsets.symmetric(horizontal: gap),
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              color: index < filled
-                  ? tone.withValues(alpha: muted ? .45 : 1)
-                  : Colors.transparent,
-              border: Border.all(
-                color: index < filled ? tone : SpendWiseColors.dim,
-                width: 1.4,
+    final long = length > 6;
+    return AnimatedOpacity(
+      opacity: muted ? .5 : 1,
+      duration: Motion.of(context, Motion.quick),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (var index = 0; index < length; index++)
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: long ? 4 : 7),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(end: index < filled ? 1 : 0),
+                duration: Motion.of(context, Motion.base),
+                curve: Motion.curve,
+                builder: (context, glaze, _) => CustomPaint(
+                  size: Size(long ? 13 : 16, long ? 20 : 24),
+                  painter: _PinDiscPainter(
+                    glaze: glaze,
+                    color: error ? SpendWiseColors.spend : SpendWiseColors.keep,
+                  ),
+                ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
+}
+
+class _PinDiscPainter extends CustomPainter with GroundAware {
+  _PinDiscPainter({required this.glaze, required this.color});
+
+  final double glaze;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawOval(
+      (Offset.zero & size).deflate(1),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = SpendWiseColors.dim.withValues(alpha: .7 * (1 - glaze)),
+    );
+    paintDisc(
+      canvas,
+      center: size.center(const Offset(1, 0)),
+      radius: size.height / 2 * glaze,
+      tilt: size.width / size.height,
+      thickness: 2,
+      color: color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_PinDiscPainter old) =>
+      groundMoved(old) || old.glaze != glaze || old.color != color;
 }
 
 /// One entry in the bottom-left slot: biometrics, a cancel, or nothing.
@@ -94,7 +122,7 @@ class PinPad extends StatelessWidget {
         ['4', '5', '6'],
         ['7', '8', '9'],
       ])
-        _PadRow(
+        Row(
           children: [
             for (final digit in row)
               _PadKey(
@@ -104,14 +132,14 @@ class PinPad extends StatelessWidget {
               ),
           ],
         ),
-      _PadRow(
+      Row(
         children: [
           if (leading case final action?)
             _PadKey(
               enabled: enabled,
               onTap: action.onTap,
               semanticLabel: action.label,
-              child: Icon(action.icon, size: 24, color: SpendWiseColors.keep),
+              child: Icon(action.icon, size: 26, color: SpendWiseColors.keep),
             )
           else
             const _PadKey.blank(),
@@ -137,29 +165,10 @@ class PinPad extends StatelessWidget {
 
   static TextStyle get _digitStyle => TextStyle(
     fontFamily: SpendWiseType.sans,
-    fontSize: 25,
-    fontWeight: FontWeight.w600,
+    fontSize: 28,
+    fontWeight: FontWeight.w500,
     height: 1,
     color: SpendWiseColors.fg,
-    fontFeatures: [FontFeature.tabularFigures()],
-  );
-}
-
-class _PadRow extends StatelessWidget {
-  const _PadRow({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      border: Border(top: BorderSide(color: SpendWiseColors.line)),
-    ),
-    child: IntrinsicHeight(
-      child: Row(
-        children: [for (final child in children) Expanded(child: child)],
-      ),
-    ),
   );
 }
 
@@ -183,21 +192,24 @@ class _PadKey extends StatelessWidget {
   final String? semanticLabel;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: onTap != null,
-    label: semanticLabel,
-    child: InkWell(
-      // Feedback is off because the tap already answers with a haptic and a
-      // slot filling in; a ripple on top reads as lag.
-      onTap: enabled && onTap != null
-          ? () {
-              HapticFeedback.selectionClick();
-              onTap!();
-            }
-          : null,
-      child: Opacity(
-        opacity: enabled ? 1 : .35,
-        child: SizedBox(height: 72, child: Center(child: child)),
+  Widget build(BuildContext context) => Expanded(
+    child: Semantics(
+      button: onTap != null,
+      label: semanticLabel,
+      child: Pressable(
+        // Answered by a haptic and a disc filling in as well as the press.
+        onTap: enabled && onTap != null
+            ? () {
+                HapticFeedback.selectionClick();
+                onTap!();
+              }
+            : null,
+        borderRadius: BorderRadius.circular(36),
+        child: AnimatedOpacity(
+          opacity: enabled ? 1 : .35,
+          duration: Motion.of(context, Motion.quick),
+          child: SizedBox(height: 72, child: Center(child: child)),
+        ),
       ),
     ),
   );
