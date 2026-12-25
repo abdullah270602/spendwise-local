@@ -1,7 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/motion.dart';
 import '../../app/theme.dart';
+import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 
 /// One stop on the walkthrough.
@@ -44,6 +48,7 @@ class Spotlight with WidgetsBindingObserver {
   final VoidCallback? _onDone;
   OverlayEntry? _entry;
   int _index = 0;
+  bool _leaving = false;
 
   static Spotlight? _current;
 
@@ -71,7 +76,7 @@ class Spotlight with WidgetsBindingObserver {
   /// intercepts it.
   @override
   Future<bool> didPopRoute() async {
-    if (_entry == null) return false;
+    if (_entry == null || _leaving) return false;
     _dismiss();
     return true;
   }
@@ -87,6 +92,8 @@ class Spotlight with WidgetsBindingObserver {
         total: _stops.length,
         onNext: _next,
         onSkip: _dismiss,
+        leaving: _leaving,
+        onLeft: _remove,
       ),
     );
     // After the frame, so a stop that switched tabs is measuring the tab it
@@ -94,6 +101,9 @@ class Spotlight with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_entry case final entry?) overlay.insert(entry);
     });
+    // Nothing else may be asking for one: the first stop can be the tab the
+    // app is already on.
+    WidgetsBinding.instance.scheduleFrame();
   }
 
   void _next() {
@@ -108,14 +118,26 @@ class Spotlight with WidgetsBindingObserver {
   }
 
   void _dismiss() {
+    if (_leaving) return;
+    _leaving = true;
     WidgetsBinding.instance.removeObserver(this);
+    if (identical(_current, this)) _current = null;
+    // Over from here on: what is left on screen is only fading out, and
+    // passes every touch through to the app.
+    _entry?.markNeedsBuild();
+    _onDone?.call();
+  }
+
+  void _remove() {
     _entry?.remove();
     _entry = null;
-    if (identical(_current, this)) _current = null;
-    _onDone?.call();
   }
 }
 
+/// The scrim and the card, travelling from one stop to the next.
+///
+/// The opening is what moves; the card only follows it. So the eye is carried
+/// to the new place rather than having to go looking for it.
 class _SpotlightLayer extends StatelessWidget {
   const _SpotlightLayer({
     required this.stop,
@@ -123,6 +145,8 @@ class _SpotlightLayer extends StatelessWidget {
     required this.total,
     required this.onNext,
     required this.onSkip,
+    required this.leaving,
+    required this.onLeft,
   });
 
   final SpotlightStop stop;
@@ -130,53 +154,76 @@ class _SpotlightLayer extends StatelessWidget {
   final int total;
   final VoidCallback onNext;
   final VoidCallback onSkip;
+  final bool leaving;
+  final VoidCallback onLeft;
 
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final hole = stop.rect?.call();
-    final last = index == total - 1;
-
-    // Put the card on the roomier side of the hole, and out of its way.
+    // Put the card on the roomier side of the opening, and out of its way.
     final above = hole != null && hole.top > size.height - hole.bottom;
 
-    return Material(
-      type: MaterialType.transparency,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onNext,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: IgnorePointer(
-                child: CustomPaint(painter: _ScrimPainter(hole)),
+    return IgnorePointer(
+      ignoring: leaving,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: leaving ? 0 : 1),
+        duration: Motion.of(context, Motion.base),
+        onEnd: () {
+          if (leaving) onLeft();
+        },
+        builder: (context, shown, layer) =>
+            Opacity(opacity: shown, child: layer),
+        child: Material(
+          type: MaterialType.transparency,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onNext,
+            child: TweenAnimationBuilder<Rect?>(
+              // A stop with nothing to point at closes the opening to a point
+              // rather than leaving the last one open on the wrong thing.
+              tween: RectTween(
+                end:
+                    hole ??
+                    Offset(size.width / 2, size.height * .34 - 22) & Size.zero,
               ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              top: above ? null : (hole?.bottom ?? size.height * .34) + 22,
-              bottom: above ? size.height - hole.top + 22 : null,
+              duration: Motion.of(context, Motion.slow),
+              curve: Motion.curve,
               child: _Card(
                 stop: stop,
                 index: index,
                 total: total,
-                last: last,
                 onNext: onNext,
                 onSkip: onSkip,
               ),
+              builder: (context, open, card) => Stack(
+                children: [
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: CustomPaint(painter: _ScrimPainter(open)),
+                    ),
+                  ),
+                  Positioned(
+                    left: SpendWiseTheme.gutter,
+                    right: SpendWiseTheme.gutter,
+                    top: above ? null : open!.bottom + 22,
+                    bottom: above ? size.height - open!.top + 22 : null,
+                    child: card!,
+                  ),
+                ],
+              ),
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// The scrim, with a square hole in it.
+/// The scrim, with a rounded opening in it.
 ///
 /// One path with an even-odd fill rather than a saveLayer and BlendMode.clear:
-/// no offscreen layer per frame, and any number of holes for free.
+/// no offscreen layer per frame.
 class _ScrimPainter extends CustomPainter with GroundAware {
   _ScrimPainter(this.hole);
 
@@ -185,23 +232,17 @@ class _ScrimPainter extends CustomPainter with GroundAware {
   @override
   void paint(Canvas canvas, Size size) {
     final path = Path()..addRect(Offset.zero & size);
-    if (hole case final rect?) {
-      path.addRect(rect.inflate(4));
-      path.fillType = PathFillType.evenOdd;
+    if (hole case final rect? when !rect.isEmpty) {
+      path
+        ..addRRect(
+          RRect.fromRectAndRadius(
+            rect,
+            Radius.circular(math.min(rect.shortestSide / 2, 28)),
+          ),
+        )
+        ..fillType = PathFillType.evenOdd;
     }
-    canvas.drawPath(
-      path,
-      Paint()..color = SpendWiseColors.bg.withValues(alpha: .78),
-    );
-    if (hole case final rect?) {
-      canvas.drawRect(
-        rect.inflate(4),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.4
-          ..color = SpendWiseColors.fg,
-      );
-    }
+    canvas.drawPath(path, Paint()..color = Colors.black.withValues(alpha: .62));
   }
 
   @override
@@ -213,7 +254,6 @@ class _Card extends StatelessWidget {
     required this.stop,
     required this.index,
     required this.total,
-    required this.last,
     required this.onNext,
     required this.onSkip,
   });
@@ -221,64 +261,68 @@ class _Card extends StatelessWidget {
   final SpotlightStop stop;
   final int index;
   final int total;
-  final bool last;
   final VoidCallback onNext;
   final VoidCallback onSkip;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: SpendWiseTheme.gutter),
-    child: Container(
-      padding: const EdgeInsets.fromLTRB(16, 15, 16, 14),
-      decoration: BoxDecoration(
-        color: SpendWiseColors.bg,
-        border: Border.all(color: SpendWiseColors.fg),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Eyebrow('${index + 1} of $total'),
-          const SizedBox(height: 10),
-          Text(stop.title, style: SpendWiseType.lead),
-          const SizedBox(height: 5),
-          Text(stop.body, style: SpendWiseType.body.copyWith(fontSize: 13.5)),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              // Skip stays on every stop, not just the first.
-              TextButton(
-                onPressed: onSkip,
-                style: TextButton.styleFrom(
-                  foregroundColor: SpendWiseColors.dim,
-                  padding: EdgeInsets.zero,
-                  visualDensity: VisualDensity.compact,
-                ),
-                child: const Text('Skip'),
-              ),
-              const Spacer(),
-              InkWell(
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  onNext();
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 7,
+  Widget build(BuildContext context) => Panel(
+    padding: const EdgeInsets.fromLTRB(22, 20, 12, 10),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AnimatedSize(
+          duration: Motion.of(context, Motion.base),
+          curve: Motion.curve,
+          alignment: Alignment.topLeft,
+          child: AnimatedSwitcher(
+            duration: Motion.of(context, Motion.base),
+            switchInCurve: const Interval(.4, 1),
+            switchOutCurve: const Interval(.6, 1),
+            layoutBuilder: (current, previous) => Stack(
+              children: [
+                for (final old in previous)
+                  Positioned(left: 0, right: 0, top: 0, child: old),
+                ?current,
+              ],
+            ),
+            child: Padding(
+              key: ValueKey(index),
+              padding: const EdgeInsets.only(right: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(stop.title, style: SpendWiseType.title),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    width: double.infinity,
+                    child: Text(stop.body, style: SpendWiseType.body),
                   ),
-                  child: Text(
-                    last ? 'Done' : 'Next',
-                    style: SpendWiseType.rowStrong.copyWith(
-                      color: SpendWiseColors.keep,
-                    ),
-                  ),
-                ),
+                ],
               ),
-            ],
+            ),
           ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(child: Eyebrow('${index + 1} of $total')),
+            // Skip stays on every stop, not just the first.
+            TextButton(
+              onPressed: onSkip,
+              style: TextButton.styleFrom(foregroundColor: SpendWiseColors.dim),
+              child: const Text('Skip'),
+            ),
+            TextButton(
+              onPressed: () {
+                HapticFeedback.selectionClick();
+                onNext();
+              },
+              child: Text(index == total - 1 ? 'Done' : 'Next'),
+            ),
+          ],
+        ),
+      ],
     ),
   );
 }
