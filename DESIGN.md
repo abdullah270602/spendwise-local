@@ -1,10 +1,11 @@
 # Glaze: how SpendWise looks and moves
 
-One material runs through the app: a **glazed ceramic disc**. A day, an entry
-and a category are each a disc, always drawn by `paintDisc` in
-`lib/widgets/glaze_kit.dart`. If a new screen needs a picture, it is made of
-discs or it does not have one. Accounts is the exception: a leather wallet of
-cards, because an account already is a card (`features/accounts/wallet/`).
+One material runs through the app: a **glazed ceramic disc**. An entry and a
+category are each a disc, always drawn by `paintDisc` in
+`lib/widgets/glaze_kit.dart`. Home is stacks of coins in the same glaze
+(`lib/features/dashboard/coins/`). Accounts is a leather wallet of cards,
+because an account already is a card (`lib/features/accounts/wallet/`). A new
+screen is made of one of these, or has no picture.
 
 ## Rules
 

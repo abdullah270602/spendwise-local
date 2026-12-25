@@ -19,6 +19,7 @@ import 'package:spendwise/data/local_ledger.dart';
 import 'package:spendwise/domain/domain.dart' as domain;
 import 'package:spendwise/domain/domain.dart' show AccountType;
 import 'package:spendwise/features/accounts/wallet/wallet_kit.dart';
+import 'package:spendwise/features/dashboard/coins/coin_kit.dart';
 import 'package:spendwise/features/help/help_screen.dart';
 import 'package:spendwise/features/insights/day_columns.dart';
 import 'package:spendwise/features/onboarding/onboarding_screen.dart';
@@ -102,6 +103,7 @@ void shot(
   Widget Function(SpendWiseController)? home,
   bool banks = false,
   double ratio = 2,
+  bool settle = true,
 }) {
   for (final ground in Ground.all) {
     testWidgets('$name ${ground.id}', (tester) async {
@@ -131,7 +133,7 @@ void shot(
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      if (settle) await tester.pumpAndSettle();
       await steps(
         tester,
         Shot(tester, '$name-${ground.isLight ? 'light' : 'dark'}'),
@@ -258,6 +260,43 @@ Future<void> _tapText(WidgetTester tester, String text) async {
   await tap(tester, find.text(text));
 }
 
+/// A month of so much in and so much out, spread over the days so far.
+void _month(LocalLedger ledger, List<int> received, int spent) {
+  final account = ledger.addAccount(
+    name: 'Northbank',
+    type: AccountType.bank,
+    accountSuffix: '4100',
+    openingBalanceMinor: 20000000,
+  );
+  final now = DateTime.now();
+  void add(int day, int minor, domain.TransactionKind kind, String category) =>
+      ledger.addManualTransaction(
+        kind: kind,
+        amountMinor: minor,
+        occurredAt: DateTime(now.year, now.month, day < 1 ? 1 : day, 0, 1),
+        accountId: account,
+        description: 'Entry',
+        categoryId: category,
+      );
+  for (final (i, minor) in received.indexed) {
+    add(
+      now.day * i ~/ received.length,
+      minor,
+      domain.TransactionKind.income,
+      'income',
+    );
+  }
+  if (spent == 0) return;
+  for (var i = 1; i <= 6; i++) {
+    add(
+      now.day * i ~/ 6,
+      spent ~/ 6,
+      domain.TransactionKind.expense,
+      'groceries',
+    );
+  }
+}
+
 /// A charge in a currency its account does not keep.
 void _foreign(LocalLedger ledger) {
   final now = DateTime.now();
@@ -323,6 +362,7 @@ void main() {
       buildSignature: '',
     );
     await _fonts();
+    await CoinShaders.load();
   });
 
   shot('home', (tester, shot) async => shot.save());
@@ -338,6 +378,101 @@ void main() {
   });
 
   shot('home-large', (tester, shot) async => shot.save(), textScale: 1.6);
+  shot(
+    'home-huge',
+    (tester, shot) async => shot.save(),
+    textScale: 2,
+    size: const Size(360, 740),
+  );
+  shot('home-narrow', (tester, shot) async {
+    await shot.save();
+  }, size: const Size(360, 640));
+
+  // Frame by frame, as a phone would draw it.
+  Future<void> roll(WidgetTester tester, Shot shot, List<int> at) async {
+    var now = 0;
+    for (final ms in at) {
+      while (now < ms) {
+        now += 16;
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await shot.save('-${'$ms'.padLeft(4, '0')}');
+    }
+  }
+
+  shot('home-arrives', (tester, shot) async {
+    await roll(tester, shot, [for (var ms = 100; ms <= 1900; ms += 150) ms]);
+    await tester.pumpAndSettle();
+  }, settle: false);
+
+  shot('home-returns', (tester, shot) async {
+    await tap(tester, find.text('Ledger'));
+    await tester.tap(find.text('Home'));
+    await roll(tester, shot, [for (var ms = 60; ms <= 760; ms += 100) ms]);
+    await tester.pumpAndSettle();
+  });
+
+  shot('home-spends', (tester, shot) async {
+    final model =
+        tester.widget<SpendWiseShell>(find.byType(SpendWiseShell)).viewModel
+            as SpendWiseController;
+    await model.saveManualTransaction(
+      ManualTransactionDraft(
+        kind: TransactionKind.expense,
+        amount: const MoneyViewData(2400000),
+        occurredAt: DateTime.now(),
+        accountId: model.accounts.first.id,
+        title: 'Laptop repair',
+        category: 'Shopping',
+      ),
+    );
+    await roll(tester, shot, [for (var ms = 60; ms <= 860; ms += 100) ms]);
+    await tester.pumpAndSettle();
+  });
+
+  shot('home-dragged', (tester, shot) async {
+    final finger = await tester.startGesture(const Offset(330, 420));
+    await tester.pump(const Duration(milliseconds: 16));
+    for (var i = 0; i < 27; i++) {
+      await finger.moveBy(const Offset(-11, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+      if (i > 2 && i % 4 == 0) {
+        await shot.save('-${'$i'.padLeft(2, '0')}');
+      }
+    }
+    await finger.up();
+    await roll(tester, shot, [100, 220, 340, 460]);
+    await tester.pumpAndSettle();
+  });
+
+  for (final (name, savings, categories, seed)
+      in <(String, String, String, void Function(LocalLedger))>[
+        ('siblings', 'siblings', 'off', (l) => l.seedDemoData()),
+        ('divided', 'divided', 'top', (l) => l.seedDemoData()),
+        ('all', 'off', 'all', (l) => l.seedDemoData()),
+        ('mostly', 'off', 'all', (l) => _month(l, [5000000, 900000], 4900000)),
+        ('short', 'off', 'off', (l) => _month(l, [5000000], 6900000)),
+        ('nothing', 'off', 'off', (l) => _month(l, [], 2300000)),
+        ('millions', 'off', 'off', (l) => _month(l, [512345600], 230000000)),
+        ('untouched', 'off', 'off', (l) => _month(l, [9000000], 0)),
+      ]) {
+    shot(
+      'home-case-$name',
+      (tester, shot) async {
+        await shot.save();
+        if (categories == 'off') return;
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
+        await tester.pumpAndSettle();
+        await shot.save('-foot');
+      },
+      fresh: (ledger) {
+        seed(ledger);
+        ledger
+          ..setViewPreference('home_savings', savings)
+          ..setViewPreference('home_categories', categories);
+      },
+    );
+  }
 
   shot('ledger', (tester, shot) async {
     await tap(tester, find.text('Ledger'));

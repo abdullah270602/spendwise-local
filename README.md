@@ -78,12 +78,11 @@ two. Duplicates collapse, and money moved between your own accounts counts as
 neither income nor spending.
 
 **Answers one question on Home.** Of everything that arrived, how much is still
-yours, over whatever stretch of time matches your pay cycle. The month is drawn
-as a turned form: one disc a day, as wide as what was left that evening. It
-swells where money came in and narrows as it goes. Drag along it and the screen
-tells you any evening you stop at. *Gone* means everything that left, not only
-what was spent: a loan made, a borrowing handed back and money moved into
-savings all empty the account without being spending, and Home counts them.
+yours, over whatever stretch of time matches your pay cycle. It is drawn
+in coins: everything that came in is twenty of them, some still left and some
+gone, with what you lent or put away standing to one side so that it always
+adds up. Drag across them and they go back to where they stood on any evening
+you stop at.
 
 **And says more only if you ask.** Home starts at the headline and stops
 there. Turn the breakdown on and it can run in full or show the five biggest

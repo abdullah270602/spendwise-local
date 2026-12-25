@@ -202,12 +202,13 @@ in `AGENTS.md`. In particular:
   remainder because the bar is drawn to true proportion. It defaults to none:
   Home's answer is the shape and the two figures, and the breakdown is turned
   on by whoever wants it rather than met on a first run.
-- Home is the month as a turned form: one glazed disc a day, as wide as what
-  was still yours that evening, on a rod as long as the period. It unfolds on
-  open and on returning to Home, travels when figures change, and parts under
-  a finger so any evening can be read; the whole screen then speaks for that
-  day. A screen reader steps through it as a slider. Reduced motion turns all
-  movement off (`Motion.reduced`).
+- Home is the month in coins (`lib/features/dashboard/coins/`): twenty for all
+  that came in, standing as what is left, what has gone, and a third place for
+  money lent or set aside. They fall in on first open; after that only the
+  coins that changed move, including on the way back from another tab. A drag
+  goes through the evenings, and a screen reader steps through them as a
+  slider. Two fragment shaders draw the coins, with a plain painted fallback.
+  Reduced motion turns all movement off (`Motion.reduced`).
 - Navigation is four words -- Home, Ledger, Insights, Accounts -- and one round
   button that adds an entry. Review is a page rather than a tab, reached from
   Home or the Ledger while something is waiting and absent otherwise.

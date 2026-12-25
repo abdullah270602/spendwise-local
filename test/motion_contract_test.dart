@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/theme.dart';
-import 'package:spendwise/features/dashboard/month_form.dart';
+import 'package:spendwise/features/dashboard/coins/coin_kit.dart';
+import 'package:spendwise/features/dashboard/coins/home_coins.dart';
+import 'package:spendwise/features/dashboard/home_savings.dart';
 import 'package:spendwise/features/dashboard/month_trail.dart';
+import 'package:spendwise/features/dashboard/month_view.dart';
 import 'package:spendwise/widgets/shape_kit.dart';
 
 /// Two promises the app makes about motion: what changes travels to where it is
@@ -25,54 +28,68 @@ void main() {
     );
   }
 
-  /// The last disc's width. The painter's fields are private; its toString
-  /// carries them, which is enough to see a value travelling.
-  double lastDisc(WidgetTester tester) => double.parse(
-    RegExp(r'([-0-9.]+); days')
-        .firstMatch(
-          '${tester.widget<CustomPaint>(find.descendant(of: find.byType(MonthForm), matching: find.byType(CustomPaint))).painter}',
-        )!
-        .group(1)!,
-  );
+  ({int left, int aside, int gone, double hole}) standing(
+    WidgetTester tester,
+  ) => tester.state<CoinTableState>(find.byType(CoinTable)).standing;
 
-  Widget form(int evening) => MonthForm(
-    height: 200,
-    days: 30,
-    trail: [
-      for (final (i, kept) in [10000, evening].indexed)
+  /// 100 came in, and this much of it is still there.
+  Widget coins(int kept) => HomeCoins(
+    view: MonthView(
+      figures: HomeFigures(
+        received: 10000,
+        spent: 10000 - kept,
+        kept: kept,
+        saved: 0,
+        held: 0,
+        from: DateTime(2026, 9),
+        to: DateTime(2026, 9, 2),
+      ),
+      trail: [
         DayClose(
-          day: DateTime(2026, 9, i + 1),
+          day: DateTime(2026, 9),
           kept: kept,
           saved: 0,
-          received: 0,
-          spent: 0,
+          received: 10000,
+          spent: 10000 - kept,
         ),
-    ],
+      ],
+      days: 30,
+      style: HomeSavingsStyle.off,
+      height: 200,
+    ),
   );
 
-  group('the form', () {
-    testWidgets('travels to a new month instead of jumping to it', (
+  group('the coins', () {
+    setUpAll(CoinShaders.load);
+
+    testWidgets('travel to a new month instead of jumping to it', (
       tester,
     ) async {
-      await pump(tester, form(8000));
+      await pump(tester, coins(8000));
       await tester.pumpAndSettle();
-      expect(lastDisc(tester), closeTo(.8, .001));
+      expect(standing(tester).left, 16);
 
-      await pump(tester, form(2000));
-      await tester.pump(const Duration(milliseconds: 60));
-      expect(lastDisc(tester), inExclusiveRange(.2, .8));
+      await pump(tester, coins(2000));
+      await tester.pump();
+      expect(standing(tester).left, 16);
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(standing(tester).left, inExclusiveRange(4, 16));
 
       await tester.pumpAndSettle();
-      expect(lastDisc(tester), closeTo(.2, .001));
+      expect(standing(tester).left, 4);
     });
 
-    testWidgets('and arrives at once when motion is turned off', (
-      tester,
-    ) async {
-      await pump(tester, form(8000), reduceMotion: true);
-      await pump(tester, form(2000), reduceMotion: true);
+    testWidgets('and arrive at once when motion is turned off', (tester) async {
+      await pump(tester, coins(8000), reduceMotion: true);
+      await pump(tester, coins(2000), reduceMotion: true);
       await tester.pump();
-      expect(lastDisc(tester), closeTo(.2, .001));
+      expect(standing(tester).left, 4);
+      expect(
+        tester.state<CoinTableState>(find.byType(CoinTable)).motion.flying,
+        0,
+      );
     });
   });
 

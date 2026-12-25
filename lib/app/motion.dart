@@ -14,7 +14,7 @@ abstract final class Motion {
   /// A screen arriving, a row opening into its entry.
   static const slow = Duration(milliseconds: 460);
 
-  /// Home's form unfolding. The one long animation there is.
+  /// A picture drawing itself for the first time.
   static const hero = Duration(milliseconds: 1400);
 
   /// Leaves at once, lands softly.

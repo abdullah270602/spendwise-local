@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../app/category_tones.dart';
-import '../../app/motion.dart';
 import '../../app/theme.dart';
-import '../../main.dart';
+import '../../widgets/entry_mark.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
+import '../accounts/account_mark.dart';
 import '../capture/capture_state.dart';
 import '../settings/home_period_screen.dart';
 import '../settings/settings_screen.dart';
@@ -15,14 +15,15 @@ import '../transactions/ledger_screen.dart';
 import 'home_categories.dart';
 import 'home_savings.dart';
 import 'coins/home_coins.dart';
-import 'month_form.dart';
 import 'month_view.dart';
 import 'month_trail.dart';
 
-/// Home is one figure and one object: what is still yours, and the month it
-/// was turned from. Everything beneath is there because it was asked for or
+export 'month_trail.dart' show dayName;
+
+/// Home is one figure and one picture: what is still yours, and the coins it
+/// is counted in. Everything beneath is there because it was asked for or
 /// because it would otherwise look like spending.
-class DashboardScreen extends StatefulWidget {
+class DashboardScreen extends StatelessWidget {
   const DashboardScreen({
     super.key,
     required this.viewModel,
@@ -41,19 +42,9 @@ class DashboardScreen extends StatefulWidget {
   final VoidCallback? onOpenReview;
 
   @override
-  State<DashboardScreen> createState() => _DashboardScreenState();
-}
-
-class _DashboardScreenState extends State<DashboardScreen> {
-  /// The day being held on the form, or null for the period as it stands.
-  int? _day;
-
-  SpendWiseViewModel get viewModel => widget.viewModel;
-
-  @override
   Widget build(BuildContext context) {
     // Home resolves a window of its own and asks every question against that
-    // one. Figures, form, categories and moves all read [figures.from] and
+    // one. Figures, coins, categories and moves all read [figures.from] and
     // [figures.to]; none of them may resolve another.
     final now = DateTime.now();
     final period = viewModel.uiHomePeriod;
@@ -88,15 +79,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
           local.isBefore(figures.to);
     }).toList();
 
-    // The form takes a share of the screen rather than a number of pixels, and
+    // The coins take a share of the screen rather than a number of pixels, and
     // a smaller share when there are rows to make room for.
     final usable =
         MediaQuery.sizeOf(context).height -
         MediaQuery.viewPaddingOf(context).vertical -
         96;
-    final formHeight = categoryStyle == HomeCategories.off
-        ? (usable * .37).clamp(190.0, 320.0)
-        : (usable * .3).clamp(168.0, 260.0);
+    final height = categoryStyle == HomeCategories.off
+        ? (usable * .31).clamp(190.0, 260.0)
+        : (usable * .28).clamp(176.0, 240.0);
 
     const side = EdgeInsets.symmetric(horizontal: SpendWiseTheme.gutter);
 
@@ -114,20 +105,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
               SliverToBoxAdapter(child: _savings()),
           ] else ...[
             SliverToBoxAdapter(
-              child: Builder(
-                builder: (context) {
-                  final view = MonthView(
-                    viewModel: viewModel,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 18),
+                child: HomeCoins(
+                  view: MonthView(
                     figures: figures,
                     trail: monthTrail(viewModel, figures),
                     days: daysInPeriod(period, figures),
                     style: style,
-                    height: formHeight,
-                    day: _day,
-                    onDay: (day) => setState(() => _day = day),
-                  );
-                  return HomeCoins(view: view);
-                },
+                    height: height,
+                    loans: loansIn(viewModel, figures),
+                    memory: viewModel,
+                  ),
+                ),
               ),
             ),
             if (categories.isNotEmpty)
@@ -158,13 +148,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   key: ValueKey(categories[index].category),
                   item: categories[index],
                   color: categoryColor(categories[index], tones),
-                  share: categories.first.amount.minorUnits == 0
-                      ? 0
-                      : categories[index].amount.minorUnits /
-                            categories.first.amount.minorUnits,
                   onTap: () {
                     ledgerCategoryRequest.value = categories[index].category;
-                    widget.onSeeLedger();
+                    onSeeLedger();
                   },
                 ),
               ),
@@ -176,7 +162,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 viewModel: viewModel,
                 moves: ownMoves,
                 putAway: extra == HomeSavingsExtra.moved ? figures.saved : 0,
-                onTap: widget.onOpenAccounts,
+                onTap: onOpenAccounts,
               ),
             ),
           ],
@@ -252,8 +238,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
         ),
-        if (widget.onOpenReview case final open?)
-          ReviewChip(count: widget.decisions, onTap: open),
+        if (onOpenReview case final open?)
+          ReviewChip(count: decisions, onTap: open),
         IconButton(
           onPressed: () => Navigator.push(
             context,
@@ -289,216 +275,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   );
 
   Widget _savings() =>
-      _SavingsStrip(accounts: viewModel.accounts, onTap: widget.onOpenAccounts);
-}
-
-/// "Tue 9 Dec".
-String dayName(DateTime day) {
-  const week = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const year = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  return '${week[day.weekday - 1]} ${day.day} ${year[day.month - 1]}';
-}
-
-/// Saving taken out of the figure, and never by more than there was to take:
-/// moving old money into savings is not overspending.
-int _aside({required int kept, required int saved, required bool setsAside}) =>
-    setsAside && saved > 0 ? saved.clamp(0, kept < 0 ? 0 : kept) : 0;
-
-/// What is left, named for what it counts.
-///
-/// Public so the settings previews draw the real thing.
-class MonthHeadline extends StatelessWidget {
-  const MonthHeadline({
-    super.key,
-    required this.kept,
-    this.savedMinor = 0,
-    this.setsSavingAside = false,
-    this.on,
-    this.large = false,
-  });
-
-  final int kept;
-  final int savedMinor;
-  final bool setsSavingAside;
-
-  /// The evening being spoken about, when it is not now.
-  final String? on;
-  final bool large;
-
-  @override
-  Widget build(BuildContext context) {
-    final aside = _aside(
-      kept: kept,
-      saved: savedMinor,
-      setsAside: setsSavingAside,
-    );
-    final minor = kept - aside;
-    // The label moves with the arithmetic, or one of them is lying.
-    final label = minor < 0
-        ? 'Overspent'
-        : aside > 0
-        ? 'Available'
-        : 'Still yours';
-    return _Headline(
-      label: on == null ? label : '$label, $on',
-      minor: minor,
-      color: minor < 0 ? SpendWiseColors.spend : SpendWiseColors.fg,
-      large: large,
-      brisk: on != null,
-    );
-  }
-}
-
-class _Headline extends StatelessWidget {
-  const _Headline({
-    required this.label,
-    required this.minor,
-    required this.color,
-    required this.large,
-    this.brisk = false,
-  });
-
-  final String label;
-  final int minor;
-  final Color color;
-  final bool large;
-
-  /// Keeping up with a finger rather than settling on an answer.
-  final bool brisk;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Eyebrow(label),
-      const SizedBox(height: 4),
-      FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
-        child: AnimatedMinor(
-          minor,
-          cents: false,
-          duration: brisk ? Motion.quick : const Duration(milliseconds: 800),
-          style: (large ? SpendWiseType.hero : SpendWiseType.figure).copyWith(
-            color: color,
-          ),
-        ),
-      ),
-    ],
-  );
-}
-
-/// What came in against what left, to true proportion.
-///
-/// Public so the settings previews draw the real thing.
-class MonthLegend extends StatelessWidget {
-  const MonthLegend({
-    super.key,
-    required this.received,
-    required this.kept,
-    required this.spent,
-    this.savedMinor = 0,
-    this.setsSavingAside = false,
-    this.namesTheSaving = true,
-    this.brisk = false,
-  });
-
-  final int received;
-  final int kept;
-  final int spent;
-  final int savedMinor;
-  final bool setsSavingAside;
-
-  /// Whether the amount set aside is named as well as taken out.
-  final bool namesTheSaving;
-  final bool brisk;
-
-  @override
-  Widget build(BuildContext context) {
-    final aside = _aside(
-      kept: kept,
-      saved: savedMinor,
-      setsAside: setsSavingAside,
-    );
-    final named = aside > 0 && namesTheSaving;
-    final left = (kept - aside).clamp(0, 1 << 62).toDouble();
-    return Column(
-      children: [
-        ExcludeSemantics(
-          child: SegmentBar(
-            weights: [left, if (named) aside.toDouble(), spent.toDouble()],
-            colors: [
-              SpendWiseColors.keep,
-              if (named) SpendWiseColors.mine,
-              SpendWiseColors.spend,
-            ],
-            ids: ['kept', if (named) 'saved', 'gone'],
-          ),
-        ),
-        const SizedBox(height: 14),
-        // Every entry is flexible, so a raised system font shrinks a figure
-        // rather than pushing its neighbour off the screen.
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: _entry('In', received, SpendWiseColors.fg)),
-            if (named)
-              Expanded(
-                child: _entry(
-                  'Saved',
-                  aside,
-                  SpendWiseColors.mine,
-                  align: CrossAxisAlignment.center,
-                ),
-              ),
-            Expanded(
-              child: _entry(
-                'Gone',
-                spent,
-                SpendWiseColors.spend,
-                align: CrossAxisAlignment.end,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _entry(
-    String label,
-    int minor,
-    Color color, {
-    CrossAxisAlignment align = CrossAxisAlignment.start,
-  }) => Column(
-    crossAxisAlignment: align,
-    children: [
-      Eyebrow(label),
-      const SizedBox(height: 2),
-      FittedBox(
-        fit: BoxFit.scaleDown,
-        child: AnimatedMinor(
-          minor,
-          cents: false,
-          duration: brisk ? Motion.quick : const Duration(milliseconds: 800),
-          style: SpendWiseType.amount.copyWith(color: color),
-        ),
-      ),
-    ],
-  );
+      _SavingsStrip(viewModel: viewModel, onTap: onOpenAccounts);
 }
 
 /// The tone a category is drawn in.
@@ -516,14 +293,10 @@ class CategoryRow extends StatelessWidget {
     required this.item,
     required this.color,
     required this.onTap,
-    this.share = 1,
   });
 
   final CategorySpendViewData item;
   final Color color;
-
-  /// Against the largest category shown, 0..1.
-  final double share;
   final VoidCallback onTap;
 
   @override
@@ -535,7 +308,17 @@ class CategoryRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 9),
         child: Row(
           children: [
-            Disc(color: color, share: share, size: 26),
+            isRemainder(item)
+                ? Icon(Icons.more_horiz_rounded, size: 24, color: color)
+                : SizedBox.square(
+                    dimension: 24,
+                    // The glyph itself stands on the gutter, not its box.
+                    child: OverflowBox(
+                      maxWidth: 38,
+                      maxHeight: 38,
+                      child: CategoryMark(item.category, tone: color, size: 37),
+                    ),
+                  ),
             const SizedBox(width: 14),
             Expanded(
               child: Text(
@@ -546,7 +329,10 @@ class CategoryRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            Flexible(
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * .4,
+              ),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: AnimatedMinor(
@@ -563,17 +349,17 @@ class CategoryRow extends StatelessWidget {
   );
 }
 
-/// The savings balance, when asked for. It sits apart from the form because
+/// The savings balance, when asked for. It sits apart from the coins because
 /// money set aside is neither kept nor spent this month.
 class _SavingsStrip extends StatelessWidget {
-  const _SavingsStrip({required this.accounts, required this.onTap});
+  const _SavingsStrip({required this.viewModel, required this.onTap});
 
-  final List<AccountViewData> accounts;
+  final SpendWiseViewModel viewModel;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final savings = accounts.where((a) => !a.isIncluded).toList();
+    final savings = viewModel.accounts.where((a) => !a.isIncluded).toList();
     if (savings.isEmpty) return const SizedBox.shrink();
     final total = savings.fold<int>(
       0,
@@ -604,12 +390,10 @@ class _SavingsStrip extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 5),
                 child: Row(
                   children: [
-                    Disc(
-                      color: SpendWiseColors.mine,
-                      share: total <= 0
-                          ? 0
-                          : account.balance.minorUnits / total,
-                      size: 22,
+                    AccountMark(
+                      viewModel: viewModel,
+                      account: account,
+                      size: 24,
                     ),
                     const SizedBox(width: 14),
                     Expanded(

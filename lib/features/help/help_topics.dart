@@ -120,23 +120,26 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'records an entry by hand from any of them. Home answers a single '
         'question: of everything that came in over a stretch of time, how '
         'much is still yours. The large figure is the answer.\n\n'
-        'Under it is the month as a turned form, one glazed disc for each '
-        'day, left to right, as wide as what was still yours that evening. '
-        'It swells where money arrived and narrows as money leaves. If more '
-        'has gone out than came in, the disc takes the colour of money '
-        'gone. The thin rod beyond the last disc is the part of the period '
-        'still to come. Drag along the form to go back: the figures above '
-        'and below it become that evening\'s, and lifting the finger returns '
-        'to today.\n\n'
-        'Below that, one bar and two figures set what came in against what '
-        'has gone. Home stops there unless you ask for more: under '
-        'Appearance the part that left can also be broken down by category, '
-        'in full or as the five biggest with the rest grouped into one '
-        'line, so the breakdown always adds up. "Gone" means everything '
-        'that left, not only what was spent: money lent out, a borrowing '
-        'handed back and money moved into savings all empty the account '
-        'without being spending, and leaving any of them out would make the '
-        'figure drift from the balances.\n\n'
+        'Under it is the money itself, in coins. Everything that came in is '
+        'twenty of them, so each coin is a twentieth. The ones still yours '
+        'stand on the left and the ones that have gone on the right. Money '
+        'lent out, a borrowing handed back or money taken out of the figure '
+        'as savings is neither, so it stands in a third place between them, '
+        'a little further back. Together the stacks always make what came '
+        'in. If more has gone than came in, the left is a hole as deep as '
+        'what is owed.\n\n'
+        'The row of dots beneath is the days of the period, larger where '
+        'money moved and faint where they are still to come. Drag across '
+        'the coins or the dots to go back: the coins return to where they '
+        'stood that evening and the figures become that evening\'s. Lifting '
+        'the finger returns to today. A tap holds one day until it is '
+        'tapped again. When a new entry arrives, its coins turn over and '
+        'cross; a small expense may be worth less than a coin and move '
+        'none.\n\n'
+        'Home stops there unless you ask for more: under Appearance the '
+        'part that has gone can also be broken down by category, in full or '
+        'as the five biggest with the rest grouped into one line, so the '
+        'breakdown always adds up.\n\n'
         'Home shows a change over a window, never a balance, so it will not '
         'match Accounts and is not meant to: Accounts also carries '
         'everything from before the window opened. Which stretch of time is '
@@ -149,7 +152,7 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'Savings are two further choices. The first is whether saving '
         'counts: not at all, taken out of the figure, taken out and named '
         'on its own beside what came in and what left, or kept in the '
-        'figure and drawn as the rim of each disc. The second is an extra '
+        'figure and shown as coins of another colour. The second is an extra '
         'line underneath, showing either the total in your savings accounts '
         'or what moved into them over the window. They combine freely. '
         'Every one of these settings shows a live preview of Home itself, '
@@ -160,13 +163,12 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       const HelpExample(
         framed: false,
         caption:
-            'One disc a day, as wide as what was still yours that evening. '
-            'Drag along it to go back.',
+            'Left, and gone. Drag across them to go back through the days.',
         child: MonthDemo(),
       ),
       const HelpProse(
-        'It swells where money arrived and narrows as it leaves. The rod is '
-        'the days still to come.',
+        'Everything that came in is twenty coins. What you lend or put away '
+        'stands to one side. Each dot is a day.',
       ),
       const HelpHeading('Which stretch of time'),
       const HelpContrast(
@@ -186,7 +188,7 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       const HelpHeading('Savings'),
       const HelpProse(
         'Leave them out of the figure, name them on their own, or keep them '
-        'in and see them as the rim of each disc.',
+        'in and see them as coins of another colour.',
       ),
       const HelpWhere('Settings · Appearance'),
     ],

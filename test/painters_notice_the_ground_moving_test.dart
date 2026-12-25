@@ -5,8 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/ground.dart';
 import 'package:spendwise/app/palette.dart';
 import 'package:spendwise/app/theme.dart';
-import 'package:spendwise/features/dashboard/month_form.dart';
+import 'package:spendwise/features/dashboard/coins/home_coins.dart';
+import 'package:spendwise/features/dashboard/home_savings.dart';
 import 'package:spendwise/features/dashboard/month_trail.dart';
+import 'package:spendwise/features/dashboard/month_view.dart';
 import 'package:spendwise/widgets/shape_kit.dart';
 import 'package:spendwise/widgets/spendwise_components.dart';
 
@@ -45,18 +47,33 @@ void main() {
             home: Scaffold(
               body: Column(
                 children: [
-                  MonthForm(
-                    height: 120,
-                    days: 2,
-                    trail: [
-                      DayClose(
-                        day: DateTime(2026, 9),
-                        kept: 250000,
-                        saved: 0,
+                  HomeCoins(
+                    view: MonthView(
+                      figures: HomeFigures(
                         received: 400000,
                         spent: 150000,
+                        kept: 250000,
+                        saved: 0,
+                        held: 0,
+                        from: DateTime(2026, 9),
+                        to: DateTime(2026, 9, 2),
                       ),
-                    ],
+                      trail: [
+                        DayClose(
+                          day: DateTime(2026, 9),
+                          kept: 250000,
+                          saved: 0,
+                          received: 400000,
+                          spent: 150000,
+                        ),
+                      ],
+                      days: 2,
+                      style: HomeSavingsStyle.off,
+                      height: 120,
+                    ),
+                    // Without it the days are not drawn, and they have a
+                    // painter too.
+                    touch: true,
                   ),
                   BalanceLine(points: const [10, 40, 30, 90, 70]),
                   SpendWiseMark(size: 24),

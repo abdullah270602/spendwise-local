@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../../app/category_tones.dart';
-import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
+import 'coins/home_coins.dart';
 import 'dashboard_screen.dart';
 import 'home_categories.dart';
 import 'home_savings.dart';
-import 'month_form.dart';
 import 'month_trail.dart';
+import 'month_view.dart';
 
 /// Home, at Home's size, drawn by Home's own widgets.
 ///
@@ -47,31 +47,21 @@ class HomePreview extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        MonthHeadline(
-          kept: figures.kept,
-          savedMinor: figures.saved,
-          setsSavingAside: style.setsSavingAside,
-          on: label,
-        ),
-        const SizedBox(height: 8),
-        // The same form Home draws, morphing between choices rather than
-        // replaying, so what a choice changes is what is seen to move.
-        MonthForm(
-          trail: monthTrail(viewModel, figures),
-          days: daysInPeriod(period ?? viewModel.uiHomePeriod, figures),
-          height: 132,
-          duration: Motion.hero * .5,
-          setsSavingAside: style.setsSavingAside,
-          showsSaving: style == HomeSavingsStyle.divided,
-        ),
-        const SizedBox(height: 12),
-        MonthLegend(
-          received: figures.received,
-          kept: figures.kept,
-          spent: figures.spent,
-          savedMinor: figures.saved,
-          setsSavingAside: style.setsSavingAside,
-          namesTheSaving: style.namesTheSaving,
+        // Kept in the tree between choices, so what a choice changes is what is
+        // seen to move.
+        HomeCoins(
+          view: MonthView(
+            figures: figures,
+            trail: monthTrail(viewModel, figures),
+            days: daysInPeriod(period ?? viewModel.uiHomePeriod, figures),
+            style: style,
+            height: 132,
+            loans: loansIn(viewModel, figures),
+          ),
+          gutter: 0,
+          figure: SpendWiseType.figure,
+          name: label,
+          touch: false,
         ),
         if (extra != HomeSavingsExtra.none) ...[
           const SizedBox(height: 14),
@@ -82,9 +72,9 @@ class HomePreview extends StatelessWidget {
   }
 }
 
-/// The optional line beneath the shape.
+/// The optional line beneath the coins.
 ///
-/// Kept below a hairline and outside the legend, because it reports something
+/// Kept apart from their names, because it reports something
 /// the figures above do not: one of them is a balance, and a balance folded
 /// in among flow figures quietly changes what all of them mean.
 class _Underneath extends StatelessWidget {
