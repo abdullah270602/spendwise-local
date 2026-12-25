@@ -828,8 +828,7 @@ class _SeismographPainter extends CustomPainter with GroundAware {
   }
 
   /// Carries the values this frame painted with, so a test can read the
-  /// reveal and dim progress back the same way `motion_contract_test` reads
-  /// `_FlowShapePainter`'s fields, and so a test can hold the fixed scale to
+  /// reveal and dim progress back, and so a test can hold the fixed scale to
   /// account: the largest deviation actually drawn this frame, against the
   /// lane's own half-width, is what tells a calm month from a violent one.
   @override

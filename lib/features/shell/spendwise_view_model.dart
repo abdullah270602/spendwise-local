@@ -898,7 +898,7 @@ extension SpendWiseAdvancedAccess on SpendWiseViewModel {
       _advanced?.applyReviewDecision(decision) ??
       Future.error(UnsupportedError('Review rules are not available'));
 
-  /// Sticky view choices (Ledger chart/plain, Accounts map/plain). Reads are
+  /// Sticky view choices. Reads are
   /// synchronous and writes are fire-and-forget so a toggle never waits on
   /// storage -- these are preferences, not data.
   String? uiViewPreference(String key) => _advanced?.viewPreference(key);

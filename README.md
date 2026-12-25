@@ -142,9 +142,9 @@ it did not. Six colour pairings, each made for both.
 
 <div align="center">
 <br>
-<img src="assets/screenshots/accounts.png" width="30%" alt="Savings held back from available to spend">
+<img src="assets/screenshots/entry.png" width="30%" alt="One entry, every fact on it changed where it stands">
 &nbsp;
-<img src="assets/screenshots/loan.png" width="30%" alt="Marking a payment as a loan">
+<img src="assets/screenshots/loan.png" width="30%" alt="A loan, and what is still out">
 &nbsp;
 <img src="assets/screenshots/insights.png" width="30%" alt="Insights">
 </div>

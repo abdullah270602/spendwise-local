@@ -57,14 +57,10 @@ final class HomeWidgetSnapshot {
   /// is false.
   final double savedOfKept;
 
-  /// Mirrors the fraction [FlowShape] itself derives from a kept and a spent
-  /// figure -- same denominator floor, same clamp -- so the widget can never
-  /// show a split Home would not. [style] is folded in the same way Home's
-  /// own screen folds it before handing figures to the ribbon: "Only what I
-  /// can spend" takes saving out of the figure, so it takes it out of the
-  /// shape too; "Saving gets its own branch" leaves the figure alone and
-  /// instead divides the branch, the same way [FlowShape]'s own
-  /// `SavedTreatment.branch` divides it on Home.
+  /// The split the widget draws, from the same figures Home shows. [style] is
+  /// folded in the way Home folds it: "Only what I can spend" takes saving out
+  /// of the figure, so it comes out of the shape too; "Saving counted on its
+  /// own" leaves the figure alone and divides the branch instead.
   factory HomeWidgetSnapshot.from(HomeFigures figures, HomeSavingsStyle style) {
     // A share of nothing is not a share -- Home never draws a confident
     // split before anything has actually arrived, and the widget does not
@@ -79,9 +75,8 @@ final class HomeWidgetSnapshot {
         : figures.kept;
     final total = math.max(1, kept.abs() + figures.spent.abs());
 
-    // A branch that would divide nothing is no branch at all -- the same
-    // guard `FlowShape` applies to `widget.saved` before it ever reaches the
-    // painter, kept here so a month with nothing put away draws the plain
+    // A branch that would divide nothing is no branch at all, so a
+    // month with nothing put away draws the plain
     // two-branch split even when "siblings" is the chosen style.
     final hasSavedBranch =
         style == HomeSavingsStyle.siblings &&

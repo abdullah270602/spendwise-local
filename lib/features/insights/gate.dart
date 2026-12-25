@@ -730,8 +730,7 @@ class _GateRowState extends State<_GateRow> with TickerProviderStateMixin {
     // Always wrapped, at zero alpha when idle -- see `_crossFlash`'s own
     // comment for why this cannot be conditional on a flash actually being in
     // progress. The flash a row gets the moment it crosses the corridor is a
-    // soft highlight that blooms and decays, on FlowShape's own wobble
-    // duration rather than a number invented for this one purpose.
+    // soft highlight that blooms and decays.
     content = AnimatedBuilder(
       animation: _crossFlash,
       builder: (context, child) => ColoredBox(

@@ -3496,7 +3496,7 @@ final class LocalLedger {
     );
   }
 
-  /// Sticky per-screen view choices (Ledger chart/plain, Accounts map/plain).
+  /// Sticky per-screen view choices.
   /// Deliberately a free-form key so a new toggle does not need a migration.
   String? viewPreference(String key) {
     final rows = _db.select('SELECT value FROM app_settings WHERE key = ?', [

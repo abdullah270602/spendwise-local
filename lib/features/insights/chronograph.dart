@@ -529,8 +529,7 @@ class _ChronographPainter extends CustomPainter with GroundAware {
   }
 
   /// Carries the values this frame painted with, so a test can read the
-  /// entrance and reduced-motion state back the same way `motion_contract_test`
-  /// already reads `_FlowShapePainter`'s fields through its own `toString`.
+  /// entrance and reduced-motion state back.
   @override
   String toString() =>
       '_ChronographPainter(entryValue: $entryValue, '

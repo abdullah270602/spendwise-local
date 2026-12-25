@@ -4,7 +4,6 @@ import 'package:intl/intl.dart';
 import '../../app/theme.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
-import '../../widgets/spendwise_components.dart';
 import '../debts/debt_matching.dart';
 import '../debts/debt_sheets.dart' as debt_sheets;
 import '../debts/loan_share.dart';
@@ -274,15 +273,12 @@ class LoanSuggestion extends StatelessWidget {
 }
 
 /// Why no loan is offered against a transfer, said only to somebody who has
-/// one open: a refusal nobody can see looks the same as an oversight.
-String? transferRefusal(Iterable<DebtViewData> debts) {
-  final open = debts
-      .where((item) => !item.isSettled && item.outstanding.minorUnits > 0)
-      .toList();
-  if (open.isEmpty) return null;
-  return 'Both sides are yours, so this is not somebody paying you back. '
-      '${open.length == 1 ? '${open.single.counterparty} is still open at ${formatMoney(open.single.outstanding).replaceAll(' ', '\u00A0')}.' : 'Your ${open.length} open loans are untouched.'}';
-}
+/// one open: a refusal nobody can see looks the same as an oversight. It names
+/// no loan, because the transfer has nothing to do with one.
+String? transferRefusal(Iterable<DebtViewData> debts) =>
+    debts.any((item) => !item.isSettled && item.outstanding.minorUnits > 0)
+    ? 'Both sides are yours, so this cannot pay back a loan.'
+    : null;
 
 /// A bank alert cannot tell spending from lending, so this is the question
 /// only the owner can answer. Folded, because most entries are none of these,

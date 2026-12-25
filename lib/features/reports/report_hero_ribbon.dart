@@ -104,9 +104,8 @@ PdfColor ribbonSpentTone(ReportPaper paper) => paper.spend;
 /// share still yours and the share that left, at true proportion -- Home's
 /// own object, opening the report the way Home opens the app.
 ///
-/// Drawn with solid fills rather than the on-screen [FlowShape]'s translucent
-/// ones. [paperTone] only measures a palette's tones at full strength against
-/// the page; a fill thinned to Home's 34% or 50% alpha is a tone that
+/// Drawn with solid fills rather than translucent ones. [paperTone] only measures a palette's tones at full strength against
+/// the page; a fill thinned to 34% or 50% alpha is a tone that
 /// measurement never looked at, and on an already-graphite tone the result is
 /// exactly the kind of pale, printer-losable fill this page is not allowed to
 /// introduce.
@@ -287,9 +286,9 @@ class RibbonHero implements ReportHero {
 /// exactly by whatever opens the file; a fan of line segments would need
 /// dozens of them to read as smooth at this size, would still be a polygon
 /// under a printer's higher DPI or a reader's zoom, and would cost that many
-/// more instructions in the saved file for a worse result. [FlowShape] on
-/// screen and the flow figure already in `spending_report.dart` both reach
-/// for the same operation for the same reason.
+/// more instructions in the saved file for a worse result. The flow
+/// figure in `spending_report.dart` reaches for the same operation for the
+/// same reason.
 void paintRibbon(
   PdfGraphics canvas,
   PdfPoint size,

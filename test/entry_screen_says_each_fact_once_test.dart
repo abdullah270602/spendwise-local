@@ -291,15 +291,13 @@ void main() {
     );
 
     expect(find.textContaining('Both sides are yours'), findsOneWidget);
-    expect(find.textContaining('not somebody paying you back'), findsOneWidget);
+    expect(find.textContaining('cannot pay back a loan'), findsOneWidget);
     expect(find.text('Record it against this loan'), findsNothing);
     expect(find.textContaining('money coming back on a loan'), findsNothing);
     expect(
-      find.textContaining('Rameez Alvi is still open'),
-      findsOneWidget,
-      reason:
-          'without naming the loan it did not touch, the owner has to take '
-          'on faith that their own transfer did not quietly eat it',
+      find.textContaining('Rameez Alvi'),
+      findsNothing,
+      reason: 'an unrelated transfer has no business naming who owes what',
     );
   });
 
