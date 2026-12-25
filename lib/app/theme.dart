@@ -335,8 +335,13 @@ abstract final class SpendWiseTheme {
   static const gutter = 24.0;
 
   /// Room a tab leaves at its foot so its last line clears the floating bar.
-  static double footer(BuildContext context) =>
-      112 + MediaQuery.viewPaddingOf(context).bottom;
+  ///
+  /// The phone's own buttons are read off the view: the shell's Scaffold has a
+  /// bottom bar, and so tells everything in its body that there are none.
+  static double footer(BuildContext context) {
+    final view = View.of(context);
+    return 112 + view.viewPadding.bottom / view.devicePixelRatio;
+  }
 
   /// The app on graphite.
   ///
