@@ -1,3 +1,4 @@
+import '../../core/brands.dart';
 import '../../core/money.dart';
 import '../../core/money_text.dart';
 import '../models/event_candidate.dart';
@@ -263,8 +264,13 @@ final class NotificationParser {
   );
 
   static final RegExp _merchantPattern = RegExp(
-    r'\bat(?:\s*:\s*|\s+)([A-Za-z][A-Za-z0-9.&\x27\/\s-]{1,60}?)'
-    '$_counterpartyStop',
+    // Through a gateway, the merchant is the right of the star.
+    r'\bat(?:\s*:\s*|\s+)(?:'
+    '$paymentGatewayPrefix'
+    r')?([A-Za-z][A-Za-z0-9.&\x27\/\s-]{1,60}?)'
+    // The country, when the terminal's own number runs on after it.
+    r'(?:(?=\s+Pakistan\s*\d{5,})|'
+    '$_counterpartyStop)',
     caseSensitive: false,
   );
   // Marketing copy reads exactly like a transaction alert -- one amount, one
