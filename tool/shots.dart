@@ -20,7 +20,6 @@ import 'package:spendwise/domain/domain.dart' as domain;
 import 'package:spendwise/domain/domain.dart' show AccountType;
 import 'package:spendwise/features/help/help_screen.dart';
 import 'package:spendwise/features/insights/day_columns.dart';
-import 'package:spendwise/features/looks/looks.dart';
 import 'package:spendwise/features/onboarding/onboarding_screen.dart';
 import 'package:spendwise/features/reports/report_screen.dart';
 import 'package:spendwise/features/review/review_inbox_screen.dart';
@@ -273,54 +272,6 @@ void main() {
       body: LedgerScreen(viewModel: model, decisions: 3, onOpenReview: () {}),
     ),
   );
-
-  // Each look on Home and Accounts: the entrance frame by frame, at rest,
-  // and with a finger on it. `--plain-name "look kiln"` draws one look.
-  for (final look in Look.values) {
-    for (final screen in ['home', 'accounts']) {
-      shot('look ${look.name} $screen', (tester, shot) async {
-        final model = tester
-            .widget<SpendWiseShell>(find.byType(SpendWiseShell))
-            .viewModel;
-        if (screen == 'accounts') await tap(tester, find.text('Accounts'));
-        model.uiSetViewPreference('look_$screen', look.name);
-        await tester.pump();
-        var at = 0;
-        for (final ms in [80, 240, 480, 800, 1200]) {
-          await tester.pump(Duration(milliseconds: ms - at));
-          at = ms;
-          await shot.save('-t$ms');
-        }
-        await tester.pumpAndSettle();
-        await shot.save();
-        final finger = await tester.startGesture(const Offset(300, 380));
-        await tester.pump(const Duration(milliseconds: 50));
-        for (var i = 0; i < 6; i++) {
-          await finger.moveBy(const Offset(-25, 0));
-          await tester.pump(const Duration(milliseconds: 40));
-        }
-        await shot.save('-drag');
-        await tester.pump(const Duration(milliseconds: 600));
-        await shot.save('-held');
-        await finger.up();
-        await tester.pumpAndSettle();
-      });
-      shot(
-        'look ${look.name} $screen large',
-        (tester, shot) async {
-          final model = tester
-              .widget<SpendWiseShell>(find.byType(SpendWiseShell))
-              .viewModel;
-          if (screen == 'accounts') await tap(tester, find.text('Accounts'));
-          model.uiSetViewPreference('look_$screen', look.name);
-          await tester.pumpAndSettle();
-          await shot.save();
-        },
-        textScale: 2,
-        size: const Size(360, 740),
-      );
-    }
-  }
 
   shot(
     'ledger-large',

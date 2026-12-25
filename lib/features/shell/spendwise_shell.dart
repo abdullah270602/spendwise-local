@@ -4,11 +4,9 @@ import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../main.dart';
 import '../../widgets/glaze_kit.dart';
-import '../accounts/accounts_screen.dart';
+import '../accounts/wallet/accounts_wallet.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../insights/insights_screen.dart';
-import '../looks/look_switcher.dart';
-import '../looks/looks.dart';
 import '../onboarding/onboarding_screen.dart';
 import '../review/review_inbox_screen.dart';
 import '../review/review_rules.dart';
@@ -60,13 +58,10 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
       onOpenReview: _openReview,
     ),
     2 => InsightsScreen(viewModel: widget.viewModel),
-    _ =>
-      Look.of(widget.viewModel, 'accounts')?.accounts(widget.viewModel) ??
-          AccountsScreen(viewModel: widget.viewModel),
+    _ => AccountsWallet(viewModel: widget.viewModel),
   };
 
   /// Bumped to play a look's entrance again.
-  int _replay = 0;
 
   void _openReview() => Navigator.of(context).push(
     MaterialPageRoute<void>(
@@ -165,23 +160,7 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
         extendBody: true,
         body: Stack(
           children: [
-            _TabStage(
-              index: index,
-              child: KeyedSubtree(
-                key: ValueKey(_replay),
-                child: _page(index, decisions),
-              ),
-            ),
-            if (looksLab && (index == 0 || index == 3))
-              Positioned(
-                right: 66,
-                top: MediaQuery.viewPaddingOf(context).top + 28,
-                child: LookSwitcher(
-                  viewModel: widget.viewModel,
-                  screen: index == 0 ? 'home' : 'accounts',
-                  onReplay: () => setState(() => _replay++),
-                ),
-              ),
+            _TabStage(index: index, child: _page(index, decisions)),
             // Inset by hand, because there is nothing above it to do the
             // insetting. The shell has no app bar, so the Scaffold does not
             // push its body down, and the status bar is transparent -- a bar

@@ -1,0 +1,81 @@
+/// How often a subscription takes its money.
+enum SubscriptionCycle {
+  weekly('week'),
+  monthly('month'),
+  yearly('year');
+
+  const SubscriptionCycle(this.unit);
+
+  final String unit;
+}
+
+/// Whether it is still being paid, as far as the payments show.
+enum SubscriptionState {
+  /// Paid when expected, and the next payment is ahead.
+  active,
+
+  /// The day it usually renews has passed by more than a few days and nothing
+  /// has come.
+  late,
+
+  /// A whole renewal was missed. It has probably been cancelled.
+  ended,
+}
+
+/// One payment, as the finder reads it.
+class SubscriptionCharge {
+  const SubscriptionCharge({
+    required this.id,
+    required this.payee,
+    required this.at,
+    required this.minor,
+    required this.currency,
+    this.category = '',
+    this.accountId,
+  });
+
+  final String id;
+  final String payee;
+
+  /// In local time.
+  final DateTime at;
+
+  /// Always positive.
+  final int minor;
+  final String currency;
+  final String category;
+  final String? accountId;
+}
+
+/// Something that takes money again and again without being asked.
+class Subscription {
+  const Subscription({
+    required this.key,
+    required this.name,
+    required this.cycle,
+    required this.state,
+    required this.charges,
+    required this.nextAt,
+    required this.sure,
+  });
+
+  /// Stays the same as more payments arrive, so an answer about it is kept.
+  final String key;
+  final String name;
+  final SubscriptionCycle cycle;
+  final SubscriptionState state;
+
+  /// Oldest first, never empty.
+  final List<SubscriptionCharge> charges;
+
+  /// The day it is next expected, date only. Behind today when it is late.
+  final DateTime nextAt;
+
+  /// Seen to repeat, or confirmed by the owner. Otherwise it is a guess, and
+  /// the screen asks.
+  final bool sure;
+
+  /// What it last took.
+  int get minor => charges.last.minor;
+  String get currency => charges.last.currency;
+}

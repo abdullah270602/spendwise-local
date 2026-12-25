@@ -7,8 +7,6 @@ import '../../main.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../capture/capture_state.dart';
-import '../looks/looks.dart';
-import '../looks/month_view.dart';
 import '../settings/home_period_screen.dart';
 import '../settings/settings_screen.dart';
 import '../shell/spendwise_view_model.dart';
@@ -16,7 +14,9 @@ import '../tour/spotlight.dart';
 import '../transactions/ledger_screen.dart';
 import 'home_categories.dart';
 import 'home_savings.dart';
+import 'coins/home_coins.dart';
 import 'month_form.dart';
+import 'month_view.dart';
 import 'month_trail.dart';
 
 /// Home is one figure and one object: what is still yours, and the month it
@@ -126,8 +126,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     day: _day,
                     onDay: (day) => setState(() => _day = day),
                   );
-                  return Look.of(viewModel, 'home')?.home(view) ??
-                      _MonthAnswer(view: view);
+                  return HomeCoins(view: view);
                 },
               ),
             ),
@@ -291,98 +290,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _savings() =>
       _SavingsStrip(accounts: viewModel.accounts, onTap: widget.onOpenAccounts);
-}
-
-/// The figure, the form it came from, and what came in against what left.
-///
-/// While a day is held on the form all three speak about that evening, then
-/// return together.
-class _MonthAnswer extends StatelessWidget {
-  const _MonthAnswer({required this.view});
-
-  final MonthView view;
-
-  @override
-  Widget build(BuildContext context) {
-    final MonthView(:figures, :trail, :style, :held, :hasShare) = view;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            SpendWiseTheme.gutter,
-            22,
-            SpendWiseTheme.gutter,
-            0,
-          ),
-          child: hasShare
-              ? MonthHeadline(
-                  kept: view.kept,
-                  savedMinor: view.saved,
-                  setsSavingAside: style.setsSavingAside,
-                  on: held == null ? null : dayName(held.day),
-                  large: true,
-                )
-              : _Headline(
-                  label: held == null
-                      ? 'Gone so far'
-                      : 'Gone by ${dayName(held.day)}',
-                  minor: view.spent,
-                  color: SpendWiseColors.spend,
-                  large: true,
-                  brisk: held != null,
-                ),
-        ),
-        const SizedBox(height: 14),
-        Semantics(
-          container: true,
-          label: hasShare
-              ? 'Of ${formatMinor(figures.received)} received, '
-                    '${formatMinor(figures.kept)} is still yours and '
-                    '${formatMinor(figures.spent)} was spent.'
-              : '${formatMinor(figures.spent)} has gone out and nothing has '
-                    'come in.',
-          child: ValueListenableBuilder<int>(
-            valueListenable: homeReturnRevision,
-            builder: (context, visits, _) => MonthForm(
-              trail: trail,
-              days: view.days,
-              height: view.height,
-              setsSavingAside: style.setsSavingAside,
-              showsSaving: style == HomeSavingsStyle.divided,
-              // Unfolded in full once; coming back to it is brisker.
-              duration: visits == 0 ? Motion.hero : Motion.hero * .55,
-              onDay: view.onDay,
-              describe: (i) =>
-                  '${dayName(trail[i].day)}, '
-                  '${formatMinor(trail[i].kept, cents: false)} still yours',
-            ),
-          ),
-        ),
-        const SizedBox(height: 18),
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: SpendWiseTheme.gutter,
-          ),
-          child: hasShare
-              ? MonthLegend(
-                  received: view.received,
-                  kept: view.kept,
-                  spent: view.spent,
-                  savedMinor: view.saved,
-                  setsSavingAside: style.setsSavingAside,
-                  namesTheSaving: style.namesTheSaving,
-                  brisk: held != null,
-                )
-              : Text(
-                  'Nothing has come in yet, so there is no share to show. '
-                  'It appears once money arrives.',
-                  style: SpendWiseType.body,
-                ),
-        ),
-      ],
-    );
-  }
 }
 
 /// "Tue 9 Dec".
