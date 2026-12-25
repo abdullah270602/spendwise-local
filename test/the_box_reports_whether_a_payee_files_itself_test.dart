@@ -29,7 +29,7 @@ void main() {
     LocalLedger ledger,
     String payee,
     String categoryId, {
-    bool remember = true,
+    bool? remember = true,
   }) {
     final account = ledger.snapshot().accounts.single;
     final id = ledger.addManualTransaction(
@@ -89,6 +89,25 @@ void main() {
     // that matches what the box claims to be.
     file(ledger, 'Corner Grocer', 'groceries', remember: false);
     expect(ledger.filesItself('Corner Grocer'), isFalse);
+  });
+
+  test('an edit that says nothing about the category leaves the rule', () {
+    // An entry filed as an exception to its payee's rule, then opened again to
+    // fix only its amount. The rule has to survive, still pointing where it did.
+    final ledger = seeded();
+    addTearDown(ledger.close);
+    file(ledger, 'Corner Grocer', 'groceries');
+    file(ledger, 'Corner Grocer', 'transport', remember: null);
+    expect(ledger.filesItself('Corner Grocer'), isTrue);
+    expect(
+      ledger
+          .classifyDescription(
+            text: 'Corner Grocer',
+            kind: TransactionKind.expense,
+          )
+          .categoryId,
+      'groceries',
+    );
   });
 
   test('the rule is keyed on the readable name, not the bank spelling', () {

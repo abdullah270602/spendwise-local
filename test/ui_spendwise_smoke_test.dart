@@ -101,25 +101,17 @@ void main() {
         ),
       ),
     );
-    // The bordered panel with a tinted icon whose whole content was the
-    // words "No linked evidence" is gone. The absence is a summary line on
-    // the one row that offers the alert, and opening it is what says why
-    // there is nothing behind this entry.
     await tester.scrollUntilVisible(
       find.text('Where this came from'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('YOU  ·  NO ALERT'), findsOneWidget);
+    expect(find.text('You, by hand'), findsOneWidget);
     await tester.tap(find.text('Where this came from'));
     await tester.pumpAndSettle();
     expect(find.textContaining('You typed this'), findsOneWidget);
     expect(find.textContaining('one supporting observation'), findsNothing);
-    // The kind used to be printed twice: an eyebrow saying "expense" and a
-    // "Type: Expense" row four lines under it. The eyebrow is the one that
-    // survived.
-    expect(find.text('EXPENSE'), findsOneWidget);
-    expect(find.text('Expense'), findsNothing);
+    expect(find.text('Expense'), findsOneWidget, reason: 'said once');
   });
 
   testWidgets('transaction edit recovers from a stale account assignment', (
@@ -146,11 +138,13 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byTooltip('Edit classification'));
+    // The account this was filed against has gone. Its row still opens, and
+    // offers the accounts there are.
+    await tester.tap(find.text('No account'));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Edit classification'), findsOneWidget);
+    expect(find.text('Which account?'), findsOneWidget);
     expect(find.text('Everyday'), findsOneWidget);
   });
 

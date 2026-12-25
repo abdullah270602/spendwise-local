@@ -15,15 +15,17 @@ import 'package:spendwise/app/ground.dart';
 import 'package:spendwise/app/spendwise_controller.dart';
 import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/data/local_ledger.dart';
-import 'package:spendwise/domain/models/canonical_transaction.dart';
 import 'package:spendwise/features/insights/day_columns.dart';
-import 'package:spendwise/domain/models/account.dart';
+import 'package:spendwise/domain/domain.dart' show AccountType;
+import 'package:spendwise/domain/domain.dart' as domain;
 import 'package:spendwise/features/review/review_inbox_screen.dart';
 import 'package:spendwise/features/settings/appearance_screen.dart';
 import 'package:spendwise/features/settings/settings_screen.dart';
 import 'package:spendwise/features/shell/spendwise_shell.dart';
 import 'package:spendwise/features/transactions/ledger_screen.dart';
 import 'package:spendwise/features/transactions/ledger_summary.dart';
+import 'package:spendwise/features/shell/spendwise_view_model.dart';
+import 'package:spendwise/features/transactions/transaction_details_screen.dart';
 
 typedef Steps = Future<void> Function(WidgetTester tester, Shot shot);
 
@@ -72,14 +74,15 @@ void shot(
   String name,
   Steps steps, {
   double textScale = 1,
-  Size size = const Size(393, 852),
+  double width = 393,
+  Size? size,
   void Function(LocalLedger ledger)? seed,
   void Function(LocalLedger ledger)? fresh,
   Widget Function(SpendWiseController)? home,
 }) {
   for (final ground in Ground.all) {
     testWidgets('$name ${ground.id}', (tester) async {
-      tester.view.physicalSize = size * 2;
+      tester.view.physicalSize = (size ?? Size(width, 852)) * 2;
       tester.view.devicePixelRatio = 2;
       tester.view.viewPadding = const FakeViewPadding(top: 70, bottom: 40);
       tester.view.padding = const FakeViewPadding(top: 70, bottom: 40);
@@ -114,6 +117,67 @@ void shot(
 Future<void> tap(WidgetTester tester, Finder finder) async {
   await tester.tap(finder.first);
   await tester.pumpAndSettle();
+}
+
+Future<void> _tapText(WidgetTester tester, String text) async {
+  await tester.ensureVisible(find.text(text).first);
+  await tester.pumpAndSettle();
+  await tap(tester, find.text(text));
+}
+
+/// A charge in a currency its account does not keep.
+void _foreign(LocalLedger ledger) {
+  final now = DateTime.now();
+  ledger.addManualTransaction(
+    kind: domain.TransactionKind.expense,
+    amountMinor: 4200,
+    currency: 'USD',
+    occurredAt: DateTime(now.year, now.month, 9, 11),
+    accountId: ledger.snapshot().accounts.first.id,
+    description: 'Northwind Storage',
+    categoryId: 'subscriptions',
+  );
+}
+
+/// The entry called [title], opened as a screen of its own.
+Widget Function(SpendWiseController) _entry(String title) => (model) {
+  final entry = model.transactions.firstWhere((item) => item.title == title);
+  return TransactionDetailsScreen(viewModel: model, transaction: entry);
+};
+
+/// An alert the reader was not sure of. The demo ledger holds none, and the
+/// screen draws the entry it is handed when the ledger does not know it.
+Widget _unsure(SpendWiseController model) {
+  final account = model.accounts.first;
+  final at = DateTime.now();
+  return TransactionDetailsScreen(
+    viewModel: model,
+    transaction: TransactionViewData(
+      id: 'unsure',
+      title: 'AL-NOOR TRD 8841',
+      subtitle: account.name,
+      amount: const MoneyViewData(-115000),
+      kind: TransactionKind.expense,
+      occurredAt: at,
+      category: 'Shopping',
+      accountName: account.name,
+      accountId: account.id,
+      isReviewed: false,
+      evidence: [
+        EvidenceViewData(
+          id: 'alert',
+          sourceLabel: 'Northbank',
+          observedAt: at,
+          state: EvidenceState.accepted,
+          title: 'Northbank',
+          body: 'Debit PKR 1,150 a/c 7104 AL-NOOR TRD 8841',
+          parserId: 'pk.generic.debit',
+          confidence: .62,
+          reasons: const ['matched_rule_debit'],
+        ),
+      ],
+    ),
+  );
 }
 
 void main() {
@@ -217,7 +281,7 @@ void main() {
       (14, 520000, 'travel'),
     ]) {
       ledger.addManualTransaction(
-        kind: TransactionKind.expense,
+        kind: domain.TransactionKind.expense,
         amountMinor: minor,
         occurredAt: DateTime(now.year, now.month - 1, day, 9),
         accountId: account,
@@ -278,10 +342,10 @@ void main() {
     prefs: {'insights_share': 'off', 'insights_change': 'seismograph'},
   );
   insights('gate', prefs: {'insights_share': 'off', 'insights_change': 'gate'});
-  insights('narrow', size: const Size(360, 852));
+  insights('narrow', width: 360);
   insights(
     'large',
-    size: const Size(360, 852),
+    width: 360,
     textScale: 2,
     then: (tester, shot) => tap(tester, find.text('Groceries')),
   );
@@ -376,7 +440,7 @@ void main() {
       await shot.save('-page');
     },
     textScale: 2,
-    size: const Size(360, 852),
+    width: 360,
   );
 
   shot('accounts-empty', (tester, shot) async {
@@ -439,5 +503,116 @@ void main() {
     'review',
     (tester, shot) async => shot.save(),
     home: (model) => ReviewPage(viewModel: model),
+  );
+
+  shot('entry-expense', (tester, shot) async {
+    await shot.save();
+    await _tapText(tester, 'Whose money was this?');
+    await _tapText(tester, 'Where this came from');
+    await shot.save('-open');
+  }, home: _entry('Imtiaz Super Market'));
+
+  shot(
+    'entry-edits',
+    (tester, shot) async {
+      await _tapText(tester, 'Expense');
+      await shot.save('-kind');
+      await _tapText(tester, 'Transfer');
+      await shot.save('-destination');
+      await _tapText(tester, 'Emergency Fund');
+      await shot.save('-done');
+      await tap(tester, find.text('Undo'));
+      await _tapText(tester, 'Imtiaz Super Market');
+      await shot.save('-name');
+      await tester.tapAt(const Offset(200, 60));
+      await tester.pumpAndSettle();
+      await tap(tester, find.textContaining('5,400'));
+      await shot.save('-amount');
+      await tester.tapAt(const Offset(200, 60));
+      await tester.pumpAndSettle();
+      await _tapText(tester, 'Groceries');
+      await tap(tester, find.text('Food & dining'));
+      await tap(tester, find.byType(Switch));
+      await shot.save('-category');
+    },
+    seed: _foreign,
+    home: _entry('Imtiaz Super Market'),
+  );
+
+  shot(
+    'entry-transfer',
+    (tester, shot) async => shot.save(),
+    home: _entry('Into the emergency fund'),
+  );
+
+  shot(
+    'entry-income',
+    (tester, shot) async => shot.save(),
+    home: _entry('Salary'),
+  );
+
+  shot('entry-pending', (tester, shot) async {
+    await shot.save();
+    await _tapText(tester, 'Where this came from');
+    await _tapText(tester, 'How it was read');
+    await tester.ensureVisible(find.text('Reader'));
+    await tester.pumpAndSettle();
+    await shot.save('-evidence');
+  }, home: _unsure);
+
+  shot(
+    'entry-foreign',
+    (tester, shot) async {
+      await shot.save();
+      await _tapText(tester, 'Enter what it cost in PKR');
+      await shot.save('-cost');
+    },
+    seed: _foreign,
+    home: _entry('Northwind Storage'),
+  );
+
+  shot('entry-loan', (tester, shot) async {
+    await shot.save();
+    await _tapText(tester, 'Open the loan');
+    await shot.save('-sheet');
+    await tap(tester, find.text('Record cash coming back'));
+    await tester.enterText(find.byType(TextField), '6000');
+    await tester.pumpAndSettle();
+    await shot.save('-cash');
+    await tap(tester, find.text('Record it'));
+    await shot.save('-part');
+  }, home: _entry('To Hamza'));
+
+  shot(
+    'entry-repaid',
+    (tester, shot) async {
+      await shot.save();
+      await _tapText(tester, 'Record it against this loan');
+      await shot.save('-sheet');
+      await tap(tester, find.text('Record it'));
+      await shot.save('-done');
+    },
+    seed: (ledger) => ledger.addManualTransaction(
+      kind: domain.TransactionKind.income,
+      amountMinor: 1000000,
+      occurredAt: DateTime.now(),
+      accountId: ledger.snapshot().accounts.first.id,
+      description: 'From Hamza',
+    ),
+    home: _entry('From Hamza'),
+  );
+
+  shot('entry-lend', (tester, shot) async {
+    await _tapText(tester, 'Whose money was this?');
+    await _tapText(tester, 'I lent it out');
+    await shot.save();
+  }, home: _entry('Shell fuel'));
+
+  shot(
+    'entry-narrow',
+    (tester, shot) async => shot.save(),
+    width: 360,
+    textScale: 2,
+    home: _entry('Into the emergency fund'),
   );
 }

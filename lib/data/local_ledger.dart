@@ -4160,7 +4160,10 @@ final class LocalLedger {
     /// not merely a refusal to learn: it also retires a rule already standing,
     /// because the box it comes from reports whether this payee files itself
     /// and unticking a true thing has to make it false.
-    bool rememberCategory = true,
+    ///
+    /// Null leaves whatever rule stands alone: what changed was not the
+    /// category, so it says nothing about where this payee belongs.
+    bool? rememberCategory = true,
 
     /// Whether [description] is a name the owner typed rather than one the
     /// parser read. It then outranks the evidence as the key a category rule
@@ -4177,10 +4180,10 @@ final class LocalLedger {
             fromAccountId == toAccountId)) {
       throw ArgumentError('Transfers require two different accounts.');
     }
-    if (!rememberCategory) {
+    if (rememberCategory == false) {
       forgetCategoryRule(description);
     }
-    final learnedRuleId = categoryId == null || !rememberCategory
+    final learnedRuleId = categoryId == null || rememberCategory != true
         ? null
         : _rememberUserCategoryRule(
             transactionId: id,
@@ -4193,7 +4196,8 @@ final class LocalLedger {
       UPDATE transactions SET
         kind=?,amount_minor=?,currency=?,occurred_at=?,account_id=?,
         from_account_id=?,to_account_id=?,description=?,category_id=?,
-        category=?,category_rule_id=?,needs_review=0,locked=1,reconcile_state='confirmed',
+        category=?,category_rule_id=CASE WHEN ? THEN category_rule_id ELSE ? END,
+        needs_review=0,locked=1,reconcile_state='confirmed',
         confidence=100,updated_at=?
       WHERE id=?
       ''',
@@ -4208,6 +4212,7 @@ final class LocalLedger {
         description.trim(),
         categoryId,
         categoryId,
+        rememberCategory == null ? 1 : 0,
         learnedRuleId,
         _now,
         id,

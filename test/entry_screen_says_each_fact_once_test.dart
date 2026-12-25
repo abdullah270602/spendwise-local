@@ -166,7 +166,9 @@ void main() {
       );
     });
 
-    testWidgets('the category is named once, on the fact line', (tester) async {
+    testWidgets('the category is named once, on the row that changes it', (
+      tester,
+    ) async {
       tallPhone(tester);
       await pump(tester, _Fake(), entry());
 
@@ -177,10 +179,12 @@ void main() {
             'the header subtitle and the "Category:" row said the same '
             'word within four lines of each other',
       );
-      expect(find.textContaining('GROCERIES'), findsOneWidget);
+      expect(find.text('Groceries'), findsOneWidget);
     });
 
-    testWidgets('the kind is named once, on the eyebrow', (tester) async {
+    testWidgets('the kind is named once, on the row that changes it', (
+      tester,
+    ) async {
       tallPhone(tester);
       await pump(tester, _Fake(), entry());
 
@@ -189,17 +193,21 @@ void main() {
         1,
         reason: 'an eyebrow reading EXPENSE over a row reading "Expense"',
       );
-      expect(find.text('EXPENSE'), findsOneWidget);
+      expect(find.text('Expense'), findsOneWidget);
     });
 
-    testWidgets('and the Details list is gone entirely', (tester) async {
+    testWidgets('and nothing on it is set in capitals', (tester) async {
       tallPhone(tester);
       await pump(tester, _Fake(), entry());
 
-      expect(find.text('DETAILS'), findsNothing);
-      expect(find.text('Type'), findsNothing);
-      expect(find.text('Category'), findsNothing);
-      expect(find.text('Account'), findsNothing);
+      for (final text in tester.widgetList<Text>(find.byType(Text))) {
+        final said = (text.data ?? '').replaceAll(RegExp('[^A-Za-z]'), '');
+        expect(
+          said.length > 3 && said == said.toUpperCase(),
+          isFalse,
+          reason: 'sentence case everywhere: ${text.data}',
+        );
+      }
     });
   });
 
@@ -282,7 +290,7 @@ void main() {
       ),
     );
 
-    expect(find.text('NO LOAN IS OFFERED HERE'), findsOneWidget);
+    expect(find.textContaining('Both sides are yours'), findsOneWidget);
     expect(find.textContaining('not somebody paying you back'), findsOneWidget);
     expect(find.text('Record it against this loan'), findsNothing);
     expect(find.textContaining('money coming back on a loan'), findsNothing);
@@ -313,7 +321,7 @@ void main() {
       ),
     );
 
-    expect(find.text('NO LOAN IS OFFERED HERE'), findsNothing);
+    expect(find.textContaining('Both sides are yours'), findsNothing);
   });
 
   group('it lays out on a 360dp phone', () {
@@ -348,7 +356,7 @@ void main() {
       expect(tester.takeException(), isNull);
       // The figure steps down one size rather than wrapping: a wrapped
       // amount reads as two amounts.
-      expect(find.text('−PKR 12,450,000'), findsOneWidget);
+      expect(find.text('−12,450,000 PKR'), findsOneWidget);
       await readAll(tester);
     });
 
@@ -398,6 +406,9 @@ class _Fake extends ChangeNotifier implements SpendWiseAdvancedViewModel {
   /// The screen reads the entry back from here rather than trusting the
   /// snapshot it was handed. Empty is enough: it falls back to the entry
   /// under test, and nothing in this file settles anything.
+  @override
+  List<CategoryViewData> get categories => const [];
+
   @override
   List<TransactionViewData> get transactions => const [];
 

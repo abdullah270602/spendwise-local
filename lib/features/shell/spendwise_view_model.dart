@@ -502,7 +502,7 @@ class TransactionCorrectionDraft {
   /// screen. It belongs with the category it is about, before the save
   /// rather than after it, where there is no clock running and the payee and
   /// the category are both on screen to read.
-  final bool rememberPayeeCategory;
+  final bool? rememberPayeeCategory;
 }
 
 @immutable

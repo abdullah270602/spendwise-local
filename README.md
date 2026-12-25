@@ -116,11 +116,11 @@ as bars, as a dial, or as a fader per category — the same figures, three ways.
 "This month" means the 1st to today, compared against the same number of days
 in the month before, so the 3rd never looks like a collapse in spending.
 
-**Learns where things go.** File a shop or person under a category once and
-SpendWise files the next one from them the same way. There is a box under the
-category that says so, ticked by default; untick it and this payment stays
-where you put it while future ones are left alone. The box always shows whether
-that payee files itself, so it is also how you stop it later.
+**Learns where things go.** Tell SpendWise once where a shop or person goes and it
+files the next one from them the same way. There is a switch under
+the category that always shows whether that payee files itself; turn it off and
+this payment stays where you put it while future ones are left alone. Changing
+anything else about an entry leaves the rule as it was.
 
 **Gives it all back.** A PDF report that opens with whichever drawing you
 already read on Insights, or the whole ledger as CSV or JSON. Nothing here

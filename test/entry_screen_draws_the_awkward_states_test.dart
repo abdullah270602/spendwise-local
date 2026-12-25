@@ -126,8 +126,8 @@ void main() {
       ),
     );
 
-    expect(find.text('CASH'), findsOneWidget);
-    expect(find.text('Not spending. Not yet.'), findsOneWidget);
+    expect(find.text('Cash withdrawal'), findsOneWidget);
+    expect(find.textContaining('Still yours, in a pocket'), findsOneWidget);
     expect(find.text('Cash'), findsOneWidget, reason: 'the pocket it went to');
     expect(
       find.text('Whose money was this?'),
@@ -157,7 +157,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Posted, but only 62% sure'), findsOneWidget);
+    expect(find.text('Read at only 62%. Is it right?'), findsOneWidget);
     expect(
       find.textContaining('Counted in the month'),
       findsOneWidget,
@@ -188,10 +188,13 @@ void main() {
       ),
     );
 
-    expect(find.text('Charged in USD. The account keeps PKR.'), findsOneWidget);
+    expect(
+      find.textContaining('Charged in USD, and this account keeps PKR'),
+      findsOneWidget,
+    );
     expect(find.textContaining('will not guess a rate'), findsOneWidget);
     expect(
-      find.text('−USD 42'),
+      find.text('−42 USD'),
       findsOneWidget,
       reason: 'the code travels with the figure, never appended to it',
     );
@@ -223,7 +226,7 @@ void main() {
       ),
     );
 
-    expect(find.textContaining('2 ALERTS'), findsOneWidget);
+    expect(find.textContaining('2 alerts'), findsOneWidget);
     await tester.tap(find.text('Where this came from'));
     await tester.pumpAndSettle();
 
@@ -232,14 +235,14 @@ void main() {
       findsOneWidget,
       reason: 'said before either alert is shown, because that is the fear',
     );
-    expect(find.textContaining('COUNTED'), findsWidgets);
+    expect(find.textContaining('Counted, 94%'), findsOneWidget);
     expect(
-      find.textContaining('SAME PAYMENT'),
+      find.textContaining('Same payment'),
       findsOneWidget,
       reason: '"duplicate" reads like an error the owner should go and fix',
     );
-    expect(find.text('Meridian Bank'), findsWidgets);
-    expect(find.text('PocketPay wallet'), findsOneWidget);
+    expect(find.textContaining('Meridian Bank'), findsWidgets);
+    expect(find.textContaining('PocketPay wallet'), findsWidgets);
   });
 
   testWidgets('an answered entry still shows the reading it corrected', (
@@ -268,7 +271,7 @@ void main() {
     );
 
     expect(find.text('Your answer stands'), findsNothing);
-    expect(find.textContaining('ANSWERED BY YOU'), findsOneWidget);
+    expect(find.textContaining('answered by you'), findsOneWidget);
     expect(
       find.textContaining('71%'),
       findsOneWidget,
@@ -280,9 +283,8 @@ void main() {
   });
 
   testWidgets('paisa are contagious inside a balance block', (tester) async {
-    // The moment one figure in the block needs decimals, all three show
-    // them, or the column of tabular digits stops lining up and the
-    // subtraction stops being checkable by eye — which is its only job.
+    // The moment one balance needs decimals both show them, or the two stop
+    // being checkable by eye against each other -- which is their only job.
     await pump(
       tester,
       entry(
@@ -301,7 +303,7 @@ void main() {
     );
 
     expect(find.text('21,925.00'), findsOneWidget, reason: 'before');
-    expect(find.text('− 0.75'), findsOneWidget, reason: 'what moved');
+    expect(find.text('−0.75 PKR'), findsOneWidget, reason: 'what moved');
     expect(find.text('21,924.25'), findsOneWidget, reason: 'after');
     expect(
       find.text('21,925'),
@@ -316,6 +318,9 @@ void main() {
 class _Fake extends ChangeNotifier implements SpendWiseAdvancedViewModel {
   @override
   List<DebtViewData> get debts => const [];
+
+  @override
+  List<CategoryViewData> get categories => const [];
 
   @override
   List<TransactionViewData> get transactions => const [];

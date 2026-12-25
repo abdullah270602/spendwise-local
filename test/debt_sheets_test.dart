@@ -127,7 +127,7 @@ void main() {
 
     Future<void> openMarkSheet(
       WidgetTester tester,
-      DebtKind kind,
+      DebtKind? kind,
       _FakeViewModel model,
     ) async {
       await tester.pumpWidget(
@@ -141,7 +141,7 @@ void main() {
                     context,
                     viewModel: model,
                     transaction: incoming(),
-                    initialKind: kind,
+                    kind: kind,
                   ),
                   child: const Text('open'),
                 ),
@@ -183,18 +183,48 @@ void main() {
       expect(find.text('This was not spending'), findsOneWidget);
     });
 
-    testWidgets('and the heading follows the answer as it is changed', (
+    testWidgets('with no answer yet, whose money is asked before who', (
       tester,
     ) async {
+      // The kinds used to sit on the same sheet as the name, three of them,
+      // so money that arrived could be marked as money lent out. Whose money
+      // it was is a question of its own now, with the two answers the
+      // direction allows.
       phoneSized(tester);
-      await openMarkSheet(tester, DebtKind.lent, _FakeViewModel(debts: []));
+      await openMarkSheet(tester, null, _FakeViewModel(debts: []));
 
+      expect(find.text('Whose money was it?'), findsOneWidget);
+      expect(find.text('I lent it out'), findsNothing);
       await tester.tap(find.text('I borrowed it'));
       await tester.pumpAndSettle();
 
       expect(find.text('This was not income'), findsOneWidget);
-      expect(find.text('This was not spending'), findsNothing);
     });
+  });
+
+  testWidgets('and at twice the text, with the sheets it opens', (
+    tester,
+  ) async {
+    phoneSized(tester);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await tester.pumpWidget(host(_FakeViewModel(debts: [debt()]), debt()));
+    await openSheet(tester);
+    expect(tester.takeException(), isNull);
+
+    for (final door in [
+      'Record cash coming back',
+      'Write it off',
+      'Lent out',
+    ]) {
+      await tester.ensureVisible(find.text(door));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(door));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: door);
+      Navigator.pop(tester.element(find.byType(SingleChildScrollView).last));
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('the sheet lays out at 360px', (tester) async {
