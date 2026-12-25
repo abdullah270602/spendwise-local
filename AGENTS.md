@@ -44,8 +44,8 @@ actually invalidated. Say which ones you checked and which needed nothing;
 
 **Two looks, on purpose.** Settings, Appearance, Export and Notification
 sources are drawn with Material `Card` and `ListTile` rows and their leading
-and trailing icons. Every other screen is flat hairlines with square corners
-and no icons inside rows. A review will read that as "two design languages
+and trailing icons. Every other screen follows `DESIGN.md`: open ground, the
+glazed disc, no cards and no icons inside rows. A review will read that as "two design languages
 stacked" and want to unify it — one did, and the whole settings family was
 redrawn flat. The owner looked at it on the device and asked for the boxy
 version back: he prefers it there, and a list of destinations to tap reads

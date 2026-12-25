@@ -202,9 +202,21 @@ in `AGENTS.md`. In particular:
   remainder because the bar is drawn to true proportion. It defaults to none:
   Home's answer is the shape and the two figures, and the breakdown is turned
   on by whoever wants it rather than met on a first run.
-- Motion: the ribbon pours downward on open and on returning to Home, travels
-  between proportions rather than jumping when figures change, and answers a
-  tap with a two-pixel damped wobble. Reduced motion turns all of it off.
+- Home is the month as a turned form: one glazed disc a day, as wide as what
+  was still yours that evening, on a rod as long as the period. It unfolds on
+  open and on returning to Home, travels when figures change, and parts under
+  a finger so any evening can be read; the whole screen then speaks for that
+  day. A screen reader steps through it as a slider. Reduced motion turns all
+  movement off (`Motion.reduced`).
+- Navigation is four words -- Home, Ledger, Insights, Accounts -- and one round
+  button that adds an entry. Review is a page rather than a tab, reached from
+  Home or the Ledger while something is waiting and absent otherwise.
+- The look is described in `DESIGN.md`, which is binding. `tool/shots.dart`
+  renders every screen on both grounds from demo data into `build/shots`, on
+  a desktop, with no device: `flutter test tool/shots.dart`.
+- The bundled type is Glaze Sans, renamed from the font it is cut from because
+  the licence reserves that name; `assets/fonts/OFL-GlazeSans.txt` says what
+  was changed. Archivo and JetBrains Mono remain only for the PDF.
 - `Adjust balance` changes only an account's baseline by the difference; it keeps
   existing transactions and avoids fake income/spending.
 - CSV/XLS/XLSX statement import with preview, multi-file/multi-sheet selection,
@@ -240,9 +252,8 @@ in `AGENTS.md`. In particular:
 - Appearance is one door in Settings covering Home, Insights, light-or-dark and
   colour. Colour is no longer filed under "Home": it repaints the whole app and
   only lived there because that was the section that existed.
-- Light mode is the ground the exporter already prints on — `#FAF9F6` paper with
-  `#17191A` ink — so the report a person shares and the screen they read it on
-  are one document. Each palette's paper twin is derived by the exporter's own
+- Light mode is a ground of its own, cooler than the paper the PDF prints on.
+  Each palette's light twin is derived by the exporter's own
   `paperTone` plus a 4.5:1 floor; Slate's is hand-built, because the relight's
   0.40 lightness cap flattens the one palette whose identity is lightness spread.
   Known limitation: the Android splash resolves from the *system* theme alone, so
@@ -260,7 +271,7 @@ in `AGENTS.md`. In particular:
   nothing changed until the next bank alert happened to arrive and the setting
   looked broken for the whole gap.
 - The spending report opens with one of the app's own drawings rather than a
-  layout invented for paper: **the ribbon** (Home's flow shape), **the dial**
+  layout invented for paper: **the ribbon** (what came in, splitting into what stayed and what went), **the dial**
   (the Chronograph), **the desk** (the Mixing Desk) or **the trace** (the
   Seismograph against the previous period). Each carries the same summary and
   the same register beneath, so nothing is lost by preferring one, and the
@@ -273,8 +284,8 @@ in `AGENTS.md`. In particular:
   past the physical edge, invisible rather than ugly, on a document whose whole
   job is to be a record.
 - Settings, Appearance, Export and Notification sources keep the Material
-  `Card`/`ListTile` look, deliberately, while every other screen is flat
-  hairlines. They were redrawn flat in one pass and the owner asked for the
+  `Card`/`ListTile` look, deliberately, while every other screen is drawn from
+  `DESIGN.md`'s kit. They were redrawn flat in one pass and the owner asked for the
   boxy version back after seeing it on the device. `AGENTS.md` says not to
   redo it; a review will keep proposing it.
 - The transaction details screen and the debt sheets follow the same rule. The
@@ -320,7 +331,7 @@ in `AGENTS.md`. In particular:
   row you tap to choose that category.
 - An Android home-screen widget draws the ribbon and nothing else: no digits,
   no percentage, no words. It follows Home's own savings style, so the two
-  objects cannot disagree about the same shape, and it is resizable, falling
+  cannot disagree about the same month, and it is resizable, falling
   back to a flat proportional bar where a cell is too short for a curve to
   read as one. The background is transparent; every filled shape carries a
   two-tone hairline, because a dark outline vanishes on a black wallpaper and

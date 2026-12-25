@@ -4,6 +4,7 @@ import 'package:spendwise/app/brightness_choice.dart';
 import 'package:spendwise/app/ground.dart';
 import 'package:spendwise/app/palette.dart';
 import 'package:spendwise/app/theme.dart';
+import 'package:spendwise/features/review/review_inbox_screen.dart';
 import 'package:spendwise/features/shell/spendwise_shell.dart';
 import 'package:spendwise/features/transactions/transaction_details_screen.dart';
 
@@ -58,11 +59,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: 'Home');
 
-    for (final tab in ['Ledger', 'Review', 'Insights', 'Accounts']) {
+    for (final tab in ['Ledger', 'Insights', 'Accounts']) {
       await tester.tap(find.text(tab));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: tab);
     }
+
+    // Not a tab, but still a screen the shell opens.
+    await tester.pumpWidget(onPaper(ReviewPage(viewModel: fixture)));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'Review');
   });
 
   testWidgets('a transaction detail draws on paper without overflowing', (
