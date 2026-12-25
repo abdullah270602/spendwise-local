@@ -284,8 +284,8 @@ enum NavGlyph { home, ledger, insights, accounts }
 /// Drawn here rather than taken from a set so that each can do, once, on being
 /// chosen, the thing it is a picture of: the roof settles, the lines are
 /// written, the columns grow, a card comes up out of the wallet.
-class NavGlyphPainter extends CustomPainter {
-  const NavGlyphPainter(
+class NavGlyphPainter extends CustomPainter with GroundAware {
+  NavGlyphPainter(
     this.glyph, {
     required this.color,
     required this.open,
@@ -391,5 +391,8 @@ class NavGlyphPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(NavGlyphPainter old) =>
-      old.color != color || old.open != open || old.play != play;
+      groundMoved(old) ||
+      old.color != color ||
+      old.open != open ||
+      old.play != play;
 }
