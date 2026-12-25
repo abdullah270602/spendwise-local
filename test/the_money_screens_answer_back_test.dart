@@ -133,7 +133,7 @@ void main() {
     onAPhone(tester, height: 2600);
     await pumpShell(tester);
 
-    await tester.tap(find.byIcon(Icons.grid_view_outlined).last);
+    await tester.tap(find.text('Accounts'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Add account'));
     await tester.pumpAndSettle();

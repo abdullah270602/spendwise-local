@@ -11,6 +11,7 @@ import 'package:spendwise/features/shell/spendwise_view_model.dart';
 import 'package:spendwise/features/settings/export_screen.dart';
 import 'package:spendwise/features/settings/settings_screen.dart';
 import 'package:spendwise/features/transactions/transaction_details_screen.dart';
+import 'package:spendwise/widgets/shape_kit.dart' show Eyebrow;
 
 void main() {
   testWidgets('home states the month as a shape, not a stack of cards', (
@@ -227,7 +228,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('UBL'), findsOneWidget);
-    // The map prints bare figures; the currency is stated once per screen.
+    // Figures are bare here; the currency is stated where one is typed.
     expect(find.text('477,379'), findsWidgets);
   });
 
@@ -239,15 +240,27 @@ void main() {
         home: Scaffold(body: AccountsScreen(viewModel: viewModel)),
       ),
     );
+    await tester.pumpAndSettle();
     expect(find.text('Enabled Bank'), findsNothing);
+    // A row opens the account's page, with its settings below its entries.
     await tester.tap(find.text('Everyday'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Remove account'), 200);
+    await tester.pumpAndSettle();
+    expect(find.text('Adjust balance'), findsOneWidget);
+
+    await tester.tap(find.text('Notification sources'));
     await tester.pumpAndSettle();
     expect(find.text('Enabled Bank'), findsOneWidget);
     expect(find.text('Disabled Bank'), findsNothing);
-    expect(find.text('Adjust balance'), findsOneWidget);
-    await tester.tap(find.byTooltip('Account actions'));
+    await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
-    expect(find.text('Delete account'), findsOneWidget);
+
+    // Removing asks first.
+    await tester.tap(find.text('Remove account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Remove Everyday?'), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
   });
 
   testWidgets('savings can be selected during account creation', (
@@ -270,9 +283,8 @@ void main() {
       find.widgetWithText(FilledButton, 'Add your first account'),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Bank').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Savings').last);
+    // Every kind is on show; there is no menu to open first.
+    await tester.tap(find.text('Savings'));
     await tester.pumpAndSettle();
     expect(
       find.text(
@@ -293,9 +305,14 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Rainy day'), findsOneWidget);
-    // Nothing spendable exists, so the map has no "available" zone at all.
-    expect(find.text('AVAILABLE TO SPEND'), findsNothing);
-    expect(find.text('SAVINGS'), findsOneWidget);
+    // Nothing spendable exists, so the screen answers for savings instead,
+    // once: a single group is not headed with what the figure already said.
+    expect(find.text('Available to spend'), findsNothing);
+    expect(find.text('Available'), findsNothing);
+    expect(
+      find.byWidgetPredicate((w) => w is Eyebrow && w.text == 'Savings'),
+      findsOneWidget,
+    );
     expect(find.text('200,000'), findsWidgets);
   });
 
@@ -315,8 +332,12 @@ void main() {
     // The screen keeps its name, the way Insights does.
     expect(find.text('Accounts'), findsOneWidget);
     expect(find.text('125,000'), findsNothing);
-    expect(find.text('AVAILABLE TO SPEND'), findsOneWidget);
-    expect(find.text('SAVINGS'), findsOneWidget);
+    expect(find.text('Available to spend'), findsOneWidget);
+    expect(find.text('Available'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((w) => w is Eyebrow && w.text == 'Savings'),
+      findsOneWidget,
+    );
     expect(find.text('25,000'), findsWidgets);
     expect(find.text('100,000'), findsWidgets);
     expect(find.text('Emergency fund'), findsOneWidget);
