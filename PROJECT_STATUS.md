@@ -4,7 +4,7 @@ Last updated: 2026-12-25
 
 ## Current release
 
-- Version: `0.10.0+57`
+- Version: `0.10.1+58`
 - Android package: `com.spendwise.app` — keep this stable so upgrades retain data.
 - Public repository: <https://github.com/abdullah270602/spendwise-local>
 - Latest release: <https://github.com/abdullah270602/spendwise-local/releases/tag/v0.10.0> — the tag and the code are the same commit.
@@ -207,6 +207,8 @@ in `AGENTS.md`. In particular:
   Home or the Ledger while something is waiting and absent otherwise.
 - Subscriptions (`lib/features/subscriptions/`) are found from the ledger, not
   typed in or stored; only the owner's answers are kept, in a view preference.
+  A change of plan is followed through its change of price and day
+  (`_addPlanChanges`); a company that also sells credit is asked about.
 - `assets/brands` holds icons of well-known companies, which are trademarks of
   their owners. Deleting the folder and `lib/core/brands.dart` falls back to
   category glyphs.

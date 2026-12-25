@@ -353,6 +353,57 @@ void main() {
       expect(week.nextAt, DateTime(2031, 2, 17));
     });
 
+    group('through a change of plan', () {
+      // Half price for a month, then a smaller plan, then a bigger one taken
+      // before the month was up, with credit bought beside it.
+      final plans = [
+        _paid('Grok Xai', _on(1, 19), 4000),
+        _paid('Grok Xai', _on(2, 14), 1400),
+        _paid('Grok Xai', _on(2, 19), 2200),
+        _paid('Grok Xai', _on(3, 3), 1400),
+        _paid('Grok Xai', _on(3, 5), 7000),
+      ];
+
+      test('down, and then up on another day', () {
+        final found = find(plans, _on(3, 25)).single;
+        expect(found.key, 'grok');
+        expect(
+          [for (final paid in found.charges) paid.minor],
+          [400000, 220000, 700000],
+        );
+        expect(found.nextAt, DateTime(2031, 4, 5));
+        // It also sells credit, so it is asked about.
+        expect(found.sure, isFalse);
+        expect(find(plans, _on(3, 25), {'grok': true}).single.sure, isTrue);
+        expect(find(plans, _on(3, 25), {'grok': false}), isEmpty);
+      });
+
+      test('and is the same one once it renews, whatever it is called', () {
+        for (final name in ['SPACEXAI', 'SpaceX AI', 'X.AI']) {
+          final later = [
+            ...plans,
+            _paid(name, _on(4, 5), 7100),
+            _paid(name, _on(5, 5), 7050),
+          ];
+          final found = find(later, _on(5, 8), {'grok': true}).single;
+          expect(found.name, 'Grok');
+          expect(found.charges, hasLength(5));
+          expect(found.nextAt, DateTime(2031, 6, 5));
+        }
+      });
+
+      test('one that sells nothing else is not asked about', () {
+        final found = find([
+          _paid('ChatGPT', _on(1, 4), 6000),
+          _paid('ChatGPT', _on(2, 4), 6000),
+          _paid('ChatGPT', _on(2, 15), 50000),
+        ], _on(2, 20)).single;
+        expect(found.charges, hasLength(3));
+        expect(found.nextAt, DateTime(2031, 3, 15));
+        expect(found.sure, isTrue);
+      });
+    });
+
     test('stopped and taken up again on another day is still one', () {
       final found = find([
         _paid('Netflix', _on(1, 3), 700),

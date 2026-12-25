@@ -71,6 +71,7 @@ List<Subscription> findSubscriptions(
     kept.add(chain);
   }
 
+  _addPlanChanges(families.values, taken, kept);
   _addSingles(families.values, taken, kept, today);
   final joined = _joinResumed(kept);
   return _finish(joined, all, answers, today);
@@ -511,6 +512,114 @@ int _grace(SubscriptionCycle cycle) => switch (cycle) {
   SubscriptionCycle.monthly => 4,
   SubscriptionCycle.yearly => 10,
 };
+
+/// A plan moved up or down is the same subscription at another price, and
+/// moving up in the middle of a month moves the day as well. The payments then
+/// keep neither a price nor a day, which is all a chain has to go on.
+///
+/// Only for a company known to sell subscriptions. One that also sells things
+/// once can look like this by chance, so there it is asked, not told.
+void _addPlanChanges(
+  Iterable<List<_Item>> families,
+  Set<_Item> taken,
+  List<_Chain> kept,
+) {
+  for (final family in families) {
+    final byKey = <String, List<_Item>>{};
+    for (final item in family) {
+      if (item.isKnown && !item.reading.isStore) {
+        (byKey[item.reading.key] ??= []).add(item);
+      }
+    }
+    for (final MapEntry(:key, value: items) in byKey.entries) {
+      final own = [
+        for (final chain in kept)
+          if (chain.items.any((item) => item.reading.key == key)) chain,
+      ];
+      if (own.any((chain) => chain.cycle != SubscriptionCycle.monthly)) {
+        continue;
+      }
+      _Chain? longest;
+      for (var i = 0; i < items.length; i++) {
+        final chain = _followPlans(items, i);
+        if (chain != null &&
+            chain.items.length > (longest?.items.length ?? 0)) {
+          longest = chain;
+        }
+      }
+      if (longest == null) continue;
+      // What was found by price and day is only ever added to.
+      final all = longest.items.toSet();
+      if (own.any((chain) => !chain.items.every(all.contains)) ||
+          own.any((chain) => chain.items.length == all.length) ||
+          longest.items.any(
+            (item) =>
+                taken.contains(item) &&
+                !own.any((chain) => chain.items.contains(item)),
+          )) {
+        continue;
+      }
+      // Somebody who buys often has two a month apart without meaning to.
+      final from = longest.items.first.number;
+      final among = items.where((item) => item.number >= from).length;
+      if (among > longest.items.length * 2) continue;
+      longest.sure =
+          own.any((chain) => chain.sure) ||
+          items.last.reading.kind == PayeeKind.subscriptions;
+      kept
+        ..removeWhere(own.contains)
+        ..add(longest);
+      taken.addAll(longest.items);
+    }
+  }
+}
+
+/// Follows a plan from payment [start], through every change of price: on to
+/// the next month's day, or failing that to a dearer payment before it, from
+/// which the days are counted anew. Null unless it opens with a full month
+/// and changes at least once; an unchanging one is found by price.
+_Chain? _followPlans(List<_Item> items, int start) {
+  var latest = _Chain([items[start]], SubscriptionCycle.monthly);
+  final earlier = <_Item>[];
+  var changed = false;
+  var from = start + 1;
+  while (true) {
+    final due = _number(latest.due());
+    final last = latest.last.charge;
+    int? renewal, move;
+    for (var i = from; i < items.length; i++) {
+      final item = items[i];
+      if (item.number > due + 2) break;
+      if (item.number >= due - 2) {
+        final apart = (item.number - due).abs();
+        if (renewal == null || apart < (items[renewal].number - due).abs()) {
+          renewal = i;
+        }
+      } else if (item.charge.currency == last.currency &&
+          item.charge.minor > last.minor * 1.08 &&
+          (move == null || item.charge.minor > items[move].charge.minor)) {
+        move = i;
+      }
+    }
+    final next = renewal ?? move;
+    if (next == null) break;
+    if (renewal == null && earlier.isEmpty && latest.items.length < 2) {
+      return null;
+    }
+    if ((latest.last.priceGap(items[next]) ?? 0) > .08) changed = true;
+    if (renewal != null) {
+      latest.add(items[renewal]);
+    } else {
+      earlier.addAll(latest.items);
+      latest = _Chain([items[next]], SubscriptionCycle.monthly);
+    }
+    from = next + 1;
+  }
+  if (!changed) return null;
+  return earlier.isEmpty
+      ? latest
+      : _Resumed(_Chain(earlier, SubscriptionCycle.monthly), latest);
+}
 
 /// One payment so far, to a company that sells little else or with a text
 /// that says what it is. Dropped once its renewal fails to come.

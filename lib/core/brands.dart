@@ -38,7 +38,7 @@ const _brands = <String, List<String>>{
   'google_one': ['google one', 'google google one'],
   'google_play': ['google play'],
   'gourmet': ['gourmet'],
-  'grok': ['grok', 'xai', 'x ai'],
+  'grok': ['grok', 'xai', 'x ai', 'spacexai', 'spacex ai', 'spacex xai'],
   'hevy': ['hevy', 'google hevy'],
   'imtiaz': ['imtiaz super', 'imtiaz mega', 'imtiaz store'],
   'indrive': ['indrive', 'indriver'],

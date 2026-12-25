@@ -114,7 +114,7 @@ const _mixed = <String, List<String>>{
   'DigitalOcean': [],
   'GoDaddy': [],
   'Google': ['google play'],
-  'Grok': ['xai', 'x ai'],
+  'Grok': ['xai', 'x ai', 'spacexai', 'spacex ai', 'spacex xai'],
   'Hostinger': [],
   'Microsoft': ['msft'],
   'Namecheap': [],

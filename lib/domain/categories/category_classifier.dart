@@ -156,6 +156,8 @@ const _rules = <_CategoryRule>[
     'openrouter',
     'grok',
     'xai',
+    'spacexai',
+    'spacex ai',
     'claude',
     'anthropic',
 
