@@ -15,13 +15,6 @@ import 'account_mark.dart';
 import 'account_sheets.dart';
 import 'wallet/account_face.dart';
 
-/// What an account's month is drawn in: put away, there to spend, or owed.
-Color accountTone(AccountViewData account) => account.balance.minorUnits < 0
-    ? SpendWiseColors.spend
-    : account.isIncluded
-    ? SpendWiseColors.keep
-    : SpendWiseColors.mine;
-
 /// What a card is called while it goes from the wallet to its page.
 Object accountCardTag(String id) => ('account card', id);
 
@@ -65,8 +58,7 @@ Route<void> accountRoute(
   );
 }
 
-/// What one entry did to one account: the rule the balance itself is made by,
-/// so a trace walked back from today ends on the figure above it.
+/// What one entry did to one account: the rule the balance itself is made by.
 int _effect(TransactionViewData item, String account) {
   final amount = item.amount.minorUnits.abs();
   return switch (item.kind) {
@@ -149,21 +141,14 @@ class _AccountScreenState extends State<AccountScreen> {
             .toList()
           ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
     final now = DateTime.now();
-    final month = [
-      for (final item in entries)
-        if (item.occurredAt.toLocal() case final at
-            when at.year == now.year && at.month == now.month)
-          (day: at.day, moved: _effect(item, account.id)),
-    ];
+    var month = false;
     var came = 0, went = 0;
-    final daily = List.filled(now.day, 0);
-    for (final entry in month) {
-      entry.moved > 0 ? came += entry.moved : went -= entry.moved;
-      daily[math.min(entry.day, now.day) - 1] += entry.moved;
-    }
-    final trace = List.filled(now.day + 1, account.balance.minorUnits);
-    for (var i = now.day; i > 0; i--) {
-      trace[i - 1] = trace[i] - daily[i - 1];
+    for (final item in entries) {
+      final at = item.occurredAt.toLocal();
+      if (at.year != now.year || at.month != now.month) continue;
+      month = true;
+      final moved = _effect(item, account.id);
+      moved > 0 ? came += moved : went -= moved;
     }
 
     final shown = _all ? entries : entries.take(_few).toList();
@@ -179,20 +164,8 @@ class _AccountScreenState extends State<AccountScreen> {
           sliver: SliverList.list(
             children: [
               _card(context, account),
-              if (month.length > 1) ...[
-                const SizedBox(height: 18),
-                Semantics(
-                  image: true,
-                  label: 'Balance through ${DateFormat.MMMM().format(now)}',
-                  child: BalanceLine(
-                    points: trace,
-                    color: accountTone(account),
-                    height: 88,
-                  ),
-                ),
-              ],
-              if (month.isNotEmpty) ...[
-                const SizedBox(height: 20),
+              if (month) ...[
+                const SizedBox(height: 24),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [

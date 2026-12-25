@@ -9,7 +9,6 @@ import 'package:spendwise/features/dashboard/coins/home_coins.dart';
 import 'package:spendwise/features/dashboard/home_savings.dart';
 import 'package:spendwise/features/dashboard/month_trail.dart';
 import 'package:spendwise/features/dashboard/month_view.dart';
-import 'package:spendwise/widgets/shape_kit.dart';
 import 'package:spendwise/widgets/spendwise_components.dart';
 
 /// What a light mode breaks that nothing else in the app does.
@@ -75,7 +74,6 @@ void main() {
                     // painter too.
                     touch: true,
                   ),
-                  BalanceLine(points: const [10, 40, 30, 90, 70]),
                   SpendWiseMark(size: 24),
                 ],
               ),
