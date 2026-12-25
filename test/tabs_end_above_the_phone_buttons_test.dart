@@ -28,9 +28,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Accounts').last);
+    await tester.tap(find.byTooltip('Accounts'));
     await tester.pumpAndSettle();
-    final bar = tester.getRect(find.text('Insights').last).top - 16;
+    final bar = tester.getRect(find.byTooltip('Insights')).top - 16;
     await tester.tap(find.text('Take cards out').first);
     await tester.pumpAndSettle();
     expect(

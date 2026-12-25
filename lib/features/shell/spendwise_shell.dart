@@ -12,6 +12,7 @@ import '../review/review_rules.dart';
 import '../tour/spotlight.dart';
 import '../transactions/ledger_screen.dart';
 import '../transactions/manual_transaction_sheet.dart';
+import 'nav_bar.dart';
 import 'spendwise_view_model.dart';
 
 class SpendWiseShell extends StatefulWidget {
@@ -29,7 +30,7 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
   int index = 0;
 
   /// Measured to place the walkthrough's spotlight over each tab.
-  final _navKey = GlobalKey();
+  final _navKey = GlobalKey<NavBarState>();
 
   @override
   void initState() {
@@ -60,8 +61,6 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
     _ => AccountsWallet(viewModel: widget.viewModel),
   };
 
-  /// Bumped to play a look's entrance again.
-
   void _openReview() => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => ReviewPage(viewModel: widget.viewModel),
@@ -78,21 +77,6 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
     });
   }
 
-  /// Where one tab sits on screen. The bar lays its words out in equal
-  /// columns, so its box plus an index is enough.
-  Rect? _tabRect(int destination) {
-    final box = _navKey.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null || !box.attached || !box.hasSize) return null;
-    final origin = box.localToGlobal(Offset.zero);
-    final width = box.size.width / _tabs.length;
-    return Rect.fromLTWH(
-      origin.dx + width * destination,
-      origin.dy,
-      width,
-      box.size.height,
-    );
-  }
-
   /// Four stops over the live app, in the order money moves through it.
   void startWalkthrough() {
     Spotlight.run(
@@ -103,7 +87,7 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
           body:
               'What is still yours, and what has gone, in coins. Drag across '
               'them to go back through the days.',
-          rect: () => _tabRect(0) ?? Rect.zero,
+          rect: () => _navKey.currentState?.placeOf(0) ?? Rect.zero,
           onEnter: () => _selectPage(0),
         ),
         SpotlightStop(
@@ -112,13 +96,13 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
               'Every entry, newest first. Tap one to fix its category, its '
               'direction or its account. If SpendWise is unsure of something, '
               '"to review" appears at the top.',
-          rect: () => _tabRect(1) ?? Rect.zero,
+          rect: () => _navKey.currentState?.placeOf(1) ?? Rect.zero,
           onEnter: () => _selectPage(1),
         ),
         SpotlightStop(
           title: 'Insights',
           body: 'Where the money went, and when.',
-          rect: () => _tabRect(2) ?? Rect.zero,
+          rect: () => _navKey.currentState?.placeOf(2) ?? Rect.zero,
           onEnter: () => _selectPage(2),
         ),
         SpotlightStop(
@@ -126,7 +110,7 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
           body:
               'Your wallet, a card for each account. Add the last digits and '
               'alerts file themselves.',
-          rect: () => _tabRect(3) ?? Rect.zero,
+          rect: () => _navKey.currentState?.placeOf(3) ?? Rect.zero,
           onEnter: () => _selectPage(3),
         ),
       ],
@@ -211,9 +195,9 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
               ),
           ],
         ),
-        bottomNavigationBar: _WordBar(
+        bottomNavigationBar: _Foot(
           barKey: _navKey,
-          words: _tabs,
+          names: _tabs,
           selected: index,
           onSelected: _selectPage,
           onAdd: widget.viewModel.accounts.isEmpty
@@ -299,29 +283,28 @@ class _TabStageState extends State<_TabStage> {
   );
 }
 
-/// Four words and one action.
+/// Four places and one action.
 ///
-/// Words rather than icons, because none of these four has a picture people
-/// already agree on. Adding an entry sits beside them, not among them: it is a
-/// thing to do, not a place to be.
-class _WordBar extends StatelessWidget {
-  const _WordBar({
+/// Adding an entry sits beside the places, not among them: it is a thing to
+/// do, not somewhere to be.
+class _Foot extends StatelessWidget {
+  const _Foot({
     required this.barKey,
-    required this.words,
+    required this.names,
     required this.selected,
     required this.onSelected,
     required this.onAdd,
   });
 
   final Key barKey;
-  final List<String> words;
+  final List<String> names;
   final int selected;
   final ValueChanged<int> onSelected;
 
   /// Null until there is an account to add to.
   final VoidCallback? onAdd;
 
-  static const _height = 58.0;
+  static const _height = NavBar.height;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -346,48 +329,11 @@ class _WordBar extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              child: Material(
+              child: NavBar(
                 key: barKey,
-                color: SpendWiseColors.surfaceRaised,
-                shape: StadiumBorder(
-                  side: BorderSide(color: SpendWiseColors.line),
-                ),
-                child: SizedBox(
-                  height: _height,
-                  child: Padding(
-                    padding: const EdgeInsets.all(5),
-                    child: Stack(
-                      children: [
-                        AnimatedAlign(
-                          duration: Motion.of(context, Motion.base),
-                          curve: Motion.curve,
-                          alignment: Alignment(
-                            -1 + 2 * selected / (words.length - 1),
-                            0,
-                          ),
-                          child: FractionallySizedBox(
-                            widthFactor: 1 / words.length,
-                            heightFactor: 1,
-                            child: DecoratedBox(
-                              decoration: ShapeDecoration(
-                                color: SpendWiseColors.fg.withValues(
-                                  alpha: .09,
-                                ),
-                                shape: const StadiumBorder(),
-                              ),
-                            ),
-                          ),
-                        ),
-                        Row(
-                          children: [
-                            for (var i = 0; i < words.length; i++)
-                              Expanded(child: _word(context, i)),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                names: names,
+                selected: selected,
+                onSelected: onSelected,
               ),
             ),
             if (onAdd != null) ...[
@@ -416,40 +362,6 @@ class _WordBar extends StatelessWidget {
               ),
             ],
           ],
-        ),
-      ),
-    ),
-  );
-
-  Widget _word(BuildContext context, int i) => Semantics(
-    selected: i == selected,
-    button: true,
-    child: InkWell(
-      customBorder: const StadiumBorder(),
-      onTap: () => onSelected(i),
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: AnimatedDefaultTextStyle(
-              duration: Motion.of(context, Motion.quick),
-              style: SpendWiseType.eyebrow.copyWith(
-                fontSize: 13,
-                letterSpacing: -.1,
-                fontWeight: FontWeight.w600,
-                color: i == selected ? SpendWiseColors.fg : SpendWiseColors.dim,
-              ),
-              // Held near one size: four words shrunk to fit by different
-              // amounts read as four different kinds of thing.
-              child: Text(
-                words[i],
-                maxLines: 1,
-                textScaler: MediaQuery.textScalerOf(context)
-                    .clamp(maxScaleFactor: 1.12),
-              ),
-            ),
-          ),
         ),
       ),
     ),

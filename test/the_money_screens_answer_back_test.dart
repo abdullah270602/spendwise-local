@@ -86,7 +86,7 @@ void main() {
     onAPhone(tester, height: 2600);
     await pumpShell(tester);
 
-    await tester.tap(find.text('Insights'));
+    await tester.tap(find.byTooltip('Insights'));
     await tester.pumpAndSettle();
 
     final entry = find.text('Save this as a report');
@@ -134,7 +134,7 @@ void main() {
     onAPhone(tester, height: 2600);
     await pumpShell(tester);
 
-    await tester.tap(find.text('Accounts'));
+    await tester.tap(find.byTooltip('Accounts'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Add account'));
     await tester.pumpAndSettle();

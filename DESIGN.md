@@ -35,6 +35,8 @@ screen is made of one of these, or has no picture.
   bank's icon, a letter, or banknotes for cash. A bank's icon is read from the
   phone; well-known companies' are bundled in `assets/brands`, matched by
   `lib/core/brands.dart`.
+- **The bar is icons, and the open one says its name.** `NavBar` draws its own
+  four. Each does what it is a picture of when it is chosen, once.
 - **Days ahead are a tray.** `RenewalTray` is a glazed calendar with a well for
   each day and a company's icon struck on a coin in the well of the day it takes
   its money. Dates still to come are drawn this way and no other.

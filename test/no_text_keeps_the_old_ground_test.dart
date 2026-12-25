@@ -101,7 +101,7 @@ void main() {
     expect(unreadableIn(tester), isEmpty, reason: 'Home, on paper');
 
     for (final tab in ['Ledger', 'Insights', 'Accounts']) {
-      await tester.tap(find.text(tab));
+      await tester.tap(find.byTooltip(tab));
       await tester.pumpAndSettle();
       expect(unreadableIn(tester), isEmpty, reason: '$tab, on paper');
     }

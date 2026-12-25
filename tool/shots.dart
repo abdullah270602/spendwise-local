@@ -406,8 +406,8 @@ void main() {
   }, settle: false);
 
   shot('home-returns', (tester, shot) async {
-    await tap(tester, find.text('Ledger'));
-    await tester.tap(find.text('Home'));
+    await tap(tester, find.byTooltip('Ledger'));
+    await tester.tap(find.byTooltip('Home'));
     await roll(tester, shot, [for (var ms = 60; ms <= 760; ms += 100) ms]);
     await tester.pumpAndSettle();
   });
@@ -475,12 +475,12 @@ void main() {
   }
 
   shot('ledger', (tester, shot) async {
-    await tap(tester, find.text('Ledger'));
+    await tap(tester, find.byTooltip('Ledger'));
     await shot.save();
   });
 
   shot('ledger-search', (tester, shot) async {
-    await tap(tester, find.text('Ledger'));
+    await tap(tester, find.byTooltip('Ledger'));
     await tap(tester, find.byTooltip('Search the ledger'));
     await tester.enterText(find.byType(TextField), 'meezan');
     await tester.pumpAndSettle();
@@ -488,7 +488,7 @@ void main() {
   });
 
   shot('ledger-filter', (tester, shot) async {
-    await tap(tester, find.text('Ledger'));
+    await tap(tester, find.byTooltip('Ledger'));
     await tap(tester, find.byTooltip('Filter the ledger'));
     await tap(tester, find.text('Money out'));
     await tap(tester, find.widgetWithText(ChoiceChip, 'Groceries'));
@@ -498,7 +498,7 @@ void main() {
   });
 
   shot('ledger-months', (tester, shot) async {
-    await tap(tester, find.text('Ledger'));
+    await tap(tester, find.byTooltip('Ledger'));
     await tap(tester, find.byTooltip('Previous month'));
     await shot.save('-before');
     await tap(tester, find.bySemanticsLabel(RegExp('^Showing ')));
@@ -506,7 +506,7 @@ void main() {
   });
 
   shot('ledger-scrolled', (tester, shot) async {
-    await tap(tester, find.text('Ledger'));
+    await tap(tester, find.byTooltip('Ledger'));
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -420));
     await tester.pumpAndSettle();
     await shot.save();
@@ -524,7 +524,7 @@ void main() {
   shot(
     'ledger-large',
     (tester, shot) async {
-      await tap(tester, find.text('Ledger'));
+      await tap(tester, find.byTooltip('Ledger'));
       await shot.save();
       await tap(tester, find.byTooltip('Record something by hand'));
       await shot.save('-add');
@@ -534,7 +534,7 @@ void main() {
   );
 
   shot('insights', (tester, shot) async {
-    await tap(tester, find.text('Insights'));
+    await tap(tester, find.byTooltip('Insights'));
     await shot.save();
   });
 
@@ -568,7 +568,7 @@ void main() {
   }) => shot(
     'insights-$name',
     (tester, shot) async {
-      await tap(tester, find.text('Insights'));
+      await tap(tester, find.byTooltip('Insights'));
       await then?.call(tester, shot);
       await shot.save();
     },
@@ -647,12 +647,12 @@ void main() {
   }
 
   shot('accounts', (tester, shot) async {
-    await tap(tester, find.text('Accounts'));
+    await tap(tester, find.byTooltip('Accounts'));
     await shot.save();
   });
 
   Future<void> openAccounts(WidgetTester tester) =>
-      tap(tester, find.text('Accounts'));
+      tap(tester, find.byTooltip('Accounts'));
 
   for (final count in [1, 2, 4, 7, 12]) {
     shot(
@@ -697,7 +697,7 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await tester.tap(find.text('Accounts'));
+      await tester.tap(find.byTooltip('Accounts'));
       await film('in', 40, 8);
       await _decoded(tester);
       await tester.tap(find.text('UBL Current'));

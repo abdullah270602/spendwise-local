@@ -60,7 +60,7 @@ void main() {
     expect(tester.takeException(), isNull, reason: 'Home');
 
     for (final tab in ['Ledger', 'Insights', 'Accounts']) {
-      await tester.tap(find.text(tab));
+      await tester.tap(find.byTooltip(tab));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: tab);
     }
