@@ -143,60 +143,49 @@ class _LedgerScreenState extends State<LedgerScreen> {
       },
       child: SafeArea(
         bottom: false,
-        child: GestureDetector(
-          excludeFromSemantics: true,
-          onHorizontalDragEnd: scoped
-              ? (drag) {
-                  final speed = drag.primaryVelocity ?? 0;
-                  if (speed > 250) _stepMonth(-1);
-                  if (speed < -250 && !_atCurrentMonth) _stepMonth(1);
-                }
-              : null,
-          behavior: HitTestBehavior.translucent,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _header(context),
-              _filters(context),
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: Motion.of(context, Motion.base),
-                  switchInCurve: Motion.curve,
-                  switchOutCurve: Curves.easeInCubic,
-                  layoutBuilder: (current, previous) => Stack(
-                    fit: StackFit.expand,
-                    children: [...previous, ?current],
-                  ),
-                  transitionBuilder: (child, animation) {
-                    final arriving = child.key == ValueKey(page);
-                    return IgnorePointer(
-                      ignoring: !arriving,
-                      child: FadeTransition(
-                        opacity: CurvedAnimation(
-                          parent: animation,
-                          curve: const Interval(.35, 1),
-                        ),
-                        child: SlideTransition(
-                          position: Tween(
-                            begin: Offset(
-                              .16 * _direction * (arriving ? 1 : -1),
-                              0,
-                            ),
-                            end: Offset.zero,
-                          ).animate(animation),
-                          child: child,
-                        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _header(context),
+            _filters(context),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: Motion.of(context, Motion.base),
+                switchInCurve: Motion.curve,
+                switchOutCurve: Curves.easeInCubic,
+                layoutBuilder: (current, previous) => Stack(
+                  fit: StackFit.expand,
+                  children: [...previous, ?current],
+                ),
+                transitionBuilder: (child, animation) {
+                  final arriving = child.key == ValueKey(page);
+                  return IgnorePointer(
+                    ignoring: !arriving,
+                    child: FadeTransition(
+                      opacity: CurvedAnimation(
+                        parent: animation,
+                        curve: const Interval(.35, 1),
                       ),
-                    );
-                  },
-                  child: KeyedSubtree(
-                    key: ValueKey(page),
-                    child: _list(context, page),
-                  ),
+                      child: SlideTransition(
+                        position: Tween(
+                          begin: Offset(
+                            .16 * _direction * (arriving ? 1 : -1),
+                            0,
+                          ),
+                          end: Offset.zero,
+                        ).animate(animation),
+                        child: child,
+                      ),
+                    ),
+                  );
+                },
+                child: KeyedSubtree(
+                  key: ValueKey(page),
+                  child: _list(context, page),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

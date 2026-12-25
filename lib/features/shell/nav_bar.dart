@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -17,12 +18,16 @@ class NavBar extends StatefulWidget {
     required this.names,
     required this.selected,
     required this.onSelected,
+    this.swipe,
   });
 
   /// In the order of [NavGlyph.values].
   final List<String> names;
   final int selected;
   final ValueChanged<int> onSelected;
+
+  /// Where a finger has the pages. The bar goes with it, step for step.
+  final ValueListenable<double?>? swipe;
 
   static const height = 58.0;
 
@@ -40,6 +45,7 @@ class NavBarState extends State<NavBar> with SingleTickerProviderStateMixin {
   late List<double> _from = [
     for (var i = 0; i < widget.names.length; i++) i == widget.selected ? 1 : 0,
   ];
+  late List<double> _now = _from;
   (double, double)? _pillFrom;
   (double, double) _pill = (0, 0);
   bool _right = true;
@@ -64,11 +70,17 @@ class NavBarState extends State<NavBar> with SingleTickerProviderStateMixin {
   void didUpdateWidget(NavBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.selected == widget.selected) return;
-    _from = [
-      for (var i = 0; i < widget.names.length; i++)
-        _open(i, oldWidget.selected),
-    ];
-    _pillFrom = _pill;
+    if (widget.swipe?.value == null) {
+      _from = _now;
+      _pillFrom = _pill;
+    } else {
+      // The finger has already brought it here; only the icon has its turn.
+      _from = [
+        for (var i = 0; i < widget.names.length; i++)
+          i == widget.selected ? 1 : 0,
+      ];
+      _pillFrom = null;
+    }
     _right = widget.selected > oldWidget.selected;
     _go
       ..duration = Motion.of(context, Motion.slow)
@@ -81,11 +93,14 @@ class NavBarState extends State<NavBar> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
-  double _open(int i, int selected) => lerpDouble(
-    _from[i],
-    i == selected ? 1 : 0,
-    Motion.curve.transform(_go.value),
-  )!;
+  double _open(int i) => switch (widget.swipe?.value) {
+    final at? => (1 - (at - i).abs()).clamp(0.0, 1.0),
+    null => lerpDouble(
+      _from[i],
+      i == widget.selected ? 1 : 0,
+      Motion.curve.transform(_go.value),
+    )!,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -110,7 +125,7 @@ class NavBarState extends State<NavBar> with SingleTickerProviderStateMixin {
             padding: const EdgeInsets.all(_inset),
             child: LayoutBuilder(
               builder: (context, box) => AnimatedBuilder(
-                animation: _go,
+                animation: Listenable.merge([_go, widget.swipe]),
                 builder: (context, _) =>
                     _places(box.maxWidth, words, style, scaler),
               ),
@@ -147,7 +162,7 @@ class NavBarState extends State<NavBar> with SingleTickerProviderStateMixin {
         math.min(word + _icon + _gap + 28, width - _least * (count - 1)),
     ];
 
-    final open = [for (var i = 0; i < count; i++) _open(i, widget.selected)];
+    final open = _now = [for (var i = 0; i < count; i++) _open(i)];
     final total = open.fold(0.0, (sum, share) => sum + share);
     final widths = [
       for (var i = 0; i < count; i++)
@@ -160,16 +175,24 @@ class NavBarState extends State<NavBar> with SingleTickerProviderStateMixin {
         }(),
     ];
 
-    // The pill's leading edge sets off first and the other catches it up.
-    final left = _shut(widget.selected) * widget.selected;
-    final to = (left / width, (left + _wide[widget.selected]) / width);
-    final from = _pillFrom ?? to;
-    final lead = Motion.curve.transform(_go.value);
-    final trail = Curves.fastOutSlowIn.transform(_go.value);
-    _pill = (
-      lerpDouble(from.$1, to.$1, _right ? trail : lead)!,
-      lerpDouble(from.$2, to.$2, _right ? lead : trail)!,
-    );
+    (double, double) rest(int i) =>
+        (_shut(i) * i / width, (_shut(i) * i + _wide[i]) / width);
+    if (widget.swipe?.value case final at?) {
+      final a = rest(at.floor().clamp(0, count - 1));
+      final b = rest(at.ceil().clamp(0, count - 1));
+      final t = at - at.floor();
+      _pill = (lerpDouble(a.$1, b.$1, t)!, lerpDouble(a.$2, b.$2, t)!);
+    } else {
+      // The pill's leading edge sets off first and the other catches it up.
+      final to = rest(widget.selected);
+      final from = _pillFrom ?? to;
+      final lead = Motion.curve.transform(_go.value);
+      final trail = Curves.fastOutSlowIn.transform(_go.value);
+      _pill = (
+        lerpDouble(from.$1, to.$1, _right ? trail : lead)!,
+        lerpDouble(from.$2, to.$2, _right ? lead : trail)!,
+      );
+    }
 
     return Stack(
       children: [

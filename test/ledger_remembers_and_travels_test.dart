@@ -50,24 +50,14 @@ void main() {
       .position
       .pixels;
 
-  testWidgets('a flick goes to the month before, and back', (tester) async {
+  // It used to turn the month. A swipe now turns the tabs, and one movement
+  // cannot mean both: the months have their arrows.
+  testWidgets('a swipe leaves the month where it is', (tester) async {
     await open(tester);
-
     await tester.fling(find.text('Shop 3'), const Offset(200, 0), 900);
     await tester.pumpAndSettle();
-    expect(find.text('Last month shop'), findsOneWidget);
-
-    await tester.fling(
-      find.text('Last month shop'),
-      const Offset(-200, 0),
-      900,
-    );
-    await tester.pumpAndSettle();
     expect(find.text(thisMonth), findsOneWidget);
-
-    await tester.fling(find.text('Shop 3'), const Offset(-200, 0), 900);
-    await tester.pumpAndSettle();
-    expect(find.text(thisMonth), findsOneWidget, reason: 'nothing is later');
+    expect(find.text('Last month shop'), findsNothing);
   });
 
   testWidgets('leaving the tab and returning keeps the place', (tester) async {

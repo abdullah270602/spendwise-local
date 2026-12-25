@@ -115,7 +115,10 @@ void main() {
     final finger = await tester.startGesture(
       days.centerRight - const Offset(5, 0),
     );
-    await finger.moveBy(const Offset(-30, 0));
+    await finger.moveBy(
+      const Offset(-30, 0),
+      timeStamp: const Duration(milliseconds: 200),
+    );
     await finger.moveBy(const Offset(40, 0));
     await tester.pumpAndSettle();
     // Past the last day there is, so it reads today.

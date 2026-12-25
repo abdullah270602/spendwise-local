@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../widgets/steady_drag.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../widgets/shape_kit.dart';
@@ -224,22 +225,17 @@ class _DayColumnsState extends State<DayColumns> with TickerProviderStateMixin {
       onIncrease: () => _step(1),
       onDecrease: () => _step(-1),
       child: LayoutBuilder(
-        builder: (context, space) => GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          excludeFromSemantics: true,
-          onHorizontalDragStart: (d) =>
-              _touch(d.localPosition.dx, space.maxWidth),
-          onHorizontalDragUpdate: (d) =>
-              _touch(d.localPosition.dx, space.maxWidth),
-          onHorizontalDragEnd: (_) => widget.onHold!(null),
+        builder: (context, space) => SteadyTouch(
+          onDrag: (x) => _touch(x, space.maxWidth),
+          onRelease: () => widget.onHold!(null),
           // A tap holds a day so it can be read; tapping it again lets go.
-          onTapUp: (d) {
-            final before = widget.held;
-            final at = (d.localPosition.dx / space.maxWidth * analytics.slots)
-                .floor()
-                .clamp(0, _count - 1);
-            if (before == at) return widget.onHold!(null);
-            _touch(d.localPosition.dx, space.maxWidth);
+          onTap: (x) {
+            final at = (x / space.maxWidth * analytics.slots).floor().clamp(
+              0,
+              _count - 1,
+            );
+            if (widget.held == at) return widget.onHold!(null);
+            _touch(x, space.maxWidth);
           },
           child: drawing,
         ),

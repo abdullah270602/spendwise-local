@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../widgets/steady_drag.dart';
 import '../../../app/motion.dart';
 import '../../../app/theme.dart';
 import '../../../widgets/shape_kit.dart';
@@ -741,18 +742,13 @@ class CoinTableState extends State<CoinTable>
               'still yours';
     final shown = math.min(_day ?? _last, _last);
     return LayoutBuilder(
-      builder: (context, space) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        excludeFromSemantics: true,
-        onHorizontalDragStart: (d) =>
-            _touch(d.localPosition.dx, space.maxWidth),
-        onHorizontalDragUpdate: (d) =>
-            _touch(d.localPosition.dx, space.maxWidth),
-        onHorizontalDragEnd: (_) => _release(),
+      builder: (context, space) => SteadyTouch(
+        onDrag: (x) => _touch(x, space.maxWidth),
+        onRelease: _release,
         // A tap holds a day so it can be read; tapping it again lets go.
-        onTapUp: (d) {
+        onTap: (x) {
           final before = _day;
-          _touch(d.localPosition.dx, space.maxWidth);
+          _touch(x, space.maxWidth);
           if (before != null && before == _day) _release();
         },
         child: Column(
@@ -768,10 +764,20 @@ class CoinTableState extends State<CoinTable>
               child: picture,
             ),
             widget.captions,
-            RepaintBoundary(
-              child: CustomPaint(
-                size: const Size(double.infinity, 40),
-                painter: _DaysPainter(this),
+            // The days themselves: any drag along them is about them.
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onHorizontalDragStart: (d) =>
+                  _touch(d.localPosition.dx, space.maxWidth),
+              onHorizontalDragUpdate: (d) =>
+                  _touch(d.localPosition.dx, space.maxWidth),
+              onHorizontalDragEnd: (_) => _release(),
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  size: const Size(double.infinity, 48),
+                  painter: _DaysPainter(this),
+                ),
               ),
             ),
           ],

@@ -1,6 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../widgets/glaze_kit.dart';
 import '../accounts/wallet/accounts_wallet.dart';
@@ -14,6 +14,7 @@ import '../transactions/ledger_screen.dart';
 import '../transactions/manual_transaction_sheet.dart';
 import 'nav_bar.dart';
 import 'spendwise_view_model.dart';
+import 'tab_pages.dart';
 
 class SpendWiseShell extends StatefulWidget {
   const SpendWiseShell({super.key, required this.viewModel});
@@ -32,6 +33,9 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
   /// Measured to place the walkthrough's spotlight over each tab.
   final _navKey = GlobalKey<NavBarState>();
 
+  /// Where a finger has the pages, for the bar to follow.
+  final _swipe = ValueNotifier<double?>(null);
+
   @override
   void initState() {
     super.initState();
@@ -41,6 +45,7 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
   @override
   void dispose() {
     walkthroughRequested.removeListener(_onWalkthroughRequested);
+    _swipe.dispose();
     super.dispose();
   }
 
@@ -143,7 +148,13 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
         extendBody: true,
         body: Stack(
           children: [
-            _TabStage(index: index, child: _page(index, decisions)),
+            TabPages(
+              index: index,
+              count: _tabs.length,
+              page: (tab) => _page(tab, decisions),
+              swipe: _swipe,
+              onTurned: _selectPage,
+            ),
             // Inset by hand, because there is nothing above it to do the
             // insetting. The shell has no app bar, so the Scaffold does not
             // push its body down, and the status bar is transparent -- a bar
@@ -199,6 +210,7 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
           barKey: _navKey,
           names: _tabs,
           selected: index,
+          swipe: _swipe,
           onSelected: _selectPage,
           onAdd: widget.viewModel.accounts.isEmpty
               ? null
@@ -222,67 +234,6 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
   );
 }
 
-/// Shows one tab at a time and moves between them the way they lie in the
-/// bar: going right, the next page comes from the right.
-///
-/// Only the tab on screen exists. The one being left is kept just until it has
-/// finished leaving, so a write never rebuilds four screens to show one.
-class _TabStage extends StatefulWidget {
-  const _TabStage({required this.index, required this.child});
-
-  final int index;
-  final Widget child;
-
-  @override
-  State<_TabStage> createState() => _TabStageState();
-}
-
-class _TabStageState extends State<_TabStage> {
-  int _direction = 1;
-
-  @override
-  void didUpdateWidget(_TabStage old) {
-    super.didUpdateWidget(old);
-    if (old.index != widget.index) {
-      _direction = widget.index > old.index ? 1 : -1;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: Motion.of(context, Motion.base),
-    switchInCurve: Motion.curve,
-    switchOutCurve: Curves.easeInCubic,
-    layoutBuilder: (current, previous) =>
-        Stack(fit: StackFit.expand, children: [...previous, ?current]),
-    transitionBuilder: (child, animation) {
-      final arriving = child.key == ValueKey(widget.index);
-      final from = .08 * _direction * (arriving ? 1 : -1);
-      return IgnorePointer(
-        ignoring: !arriving,
-        child: FadeTransition(
-          opacity: CurvedAnimation(
-            parent: animation,
-            // Fade through, not across: two ledgers overlaid is a smear.
-            curve: const Interval(.35, 1),
-          ),
-          child: SlideTransition(
-            position: Tween(
-              begin: Offset(from, 0),
-              end: Offset.zero,
-            ).animate(animation),
-            child: child,
-          ),
-        ),
-      );
-    },
-    child: KeyedSubtree(
-      key: ValueKey(widget.index),
-      child: RepaintBoundary(child: widget.child),
-    ),
-  );
-}
-
 /// Four places and one action.
 ///
 /// Adding an entry sits beside the places, not among them: it is a thing to
@@ -292,6 +243,7 @@ class _Foot extends StatelessWidget {
     required this.barKey,
     required this.names,
     required this.selected,
+    required this.swipe,
     required this.onSelected,
     required this.onAdd,
   });
@@ -299,6 +251,7 @@ class _Foot extends StatelessWidget {
   final Key barKey;
   final List<String> names;
   final int selected;
+  final ValueListenable<double?> swipe;
   final ValueChanged<int> onSelected;
 
   /// Null until there is an account to add to.
@@ -333,6 +286,7 @@ class _Foot extends StatelessWidget {
                 key: barKey,
                 names: names,
                 selected: selected,
+                swipe: swipe,
                 onSelected: onSelected,
               ),
             ),

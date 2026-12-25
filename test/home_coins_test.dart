@@ -19,6 +19,9 @@ import 'light_mode_fixture.dart';
 
 /// Home counts the month in coins. The picture has no text to be wrong in, so
 /// what it claims is held here.
+/// A finger that rests on a picture before it moves is reading it.
+const _landed = Duration(milliseconds: 200);
+
 void main() {
   Widget home(SpendWiseViewModel model) => DashboardScreen(
     viewModel: model,
@@ -264,7 +267,7 @@ void main() {
     final rest = standing(tester);
     final box = tester.getRect(find.byType(CoinTable));
     final finger = await tester.startGesture(box.center);
-    await finger.moveBy(const Offset(-40, 0));
+    await finger.moveBy(const Offset(-40, 0), timeStamp: _landed);
     await finger.moveBy(const Offset(-100, 0));
     await tester.pump();
     final first = day(tester);
@@ -310,7 +313,7 @@ void main() {
         final flying = table(tester).motion.flying;
         final box = tester.getRect(find.byType(CoinTable));
         final finger = await tester.startGesture(box.center);
-        await finger.moveBy(const Offset(-40, 0));
+        await finger.moveBy(const Offset(-40, 0), timeStamp: _landed);
         await finger.moveTo(box.topLeft + const Offset(4, 60));
         expect(day(tester), 0);
         expect(standing(tester), before, reason: 'at $ms ms');
@@ -460,7 +463,7 @@ void main() {
     final finger = await tester.startGesture(
       box.topCenter + const Offset(0, 80),
     );
-    await finger.moveBy(const Offset(-30, 0));
+    await finger.moveBy(const Offset(-30, 0), timeStamp: _landed);
     await finger.moveTo(box.topLeft + const Offset(10, 80));
     await tester.pumpAndSettle();
     expect(find.textContaining('Still yours, '), findsOneWidget);
