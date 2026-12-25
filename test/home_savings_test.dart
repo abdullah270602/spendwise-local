@@ -209,13 +209,12 @@ void main() {
       );
     });
 
-    test('three of them draw the saved slice', () {
+    test('two of them draw what was saved', () {
       // "Only what I can spend" is not among them: it removes saving from the
       // ribbon as well as from the figure.
       expect(HomeSavingsStyle.values.where((s) => s.changesTheShape), [
         HomeSavingsStyle.siblings,
         HomeSavingsStyle.divided,
-        HomeSavingsStyle.seam,
       ]);
     });
 

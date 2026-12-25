@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/features/dashboard/dashboard_screen.dart';
-import 'package:spendwise/widgets/shape_kit.dart';
+import 'package:spendwise/features/dashboard/month_form.dart';
 import 'package:spendwise/features/reports/report_hero.dart';
 import 'package:spendwise/features/reports/spending_report.dart';
 import 'package:spendwise/features/dashboard/home_savings.dart';
@@ -53,7 +53,7 @@ void main() {
       // an ordinary month.
       await pumpHome(tester, _SavedMore());
 
-      expect(find.text('OVERSPENT'), findsNothing);
+      expect(find.text('Overspent'), findsNothing);
       expect(
         find.textContaining('-'),
         findsNothing,
@@ -69,9 +69,10 @@ void main() {
       // The ribbon has always clamped. The test is that the caption now
       // reaches the same place, so the picture and its own label cannot
       // describe two different months.
-      final shape = tester.widget<FlowShape>(find.byType(FlowShape));
-      expect(shape.keptMinor, 0);
-      expect(find.text('AVAILABLE'), findsOneWidget);
+      final form = tester.widget<MonthForm>(find.byType(MonthForm));
+      expect(form.setsSavingAside, isTrue);
+      expect(form.trail.last.kept, 500000);
+      expect(find.text('Available'), findsOneWidget);
     });
   });
 
@@ -104,28 +105,20 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.text('OVERSPENT'),
+          find.text('Overspent'),
           findsNothing,
           reason: 'a month that put money away did not overspend',
         );
 
         // The part is never bigger than the whole, whichever way saving is
-        // drawn. A shape that says otherwise is worse than one that omits it.
-        final shape = tester.widget<FlowShape>(find.byType(FlowShape));
-        expect(
-          shape.keptMinor,
-          isNonNegative,
-          reason: 'the ribbon cannot divide a negative',
-        );
-        expect(
-          shape.keptMinor + shape.spentMinor,
-          lessThanOrEqualTo(shape.receivedMinor),
-          reason: 'the branches cannot add up to more than what came in',
-        );
+        // drawn: what is left and what went cannot exceed what came in.
+        final legend = tester.widget<MonthLegend>(find.byType(MonthLegend));
+        expect(legend.kept, isNonNegative);
+        expect(legend.kept + legend.spent, lessThanOrEqualTo(legend.received));
       });
     }
 
-    testWidgets('and the denominator is the same figure in all five', (
+    testWidgets('and the denominator is the same figure in every style', (
       tester,
     ) async {
       // Whatever saving does to the picture, it does not change what came in.
@@ -150,8 +143,8 @@ void main() {
         );
         await tester.pumpAndSettle();
         denominators[style.id] = tester
-            .widget<FlowShape>(find.byType(FlowShape))
-            .receivedMinor;
+            .widget<MonthLegend>(find.byType(MonthLegend))
+            .received;
       }
 
       expect(denominators.values.toSet(), hasLength(1));

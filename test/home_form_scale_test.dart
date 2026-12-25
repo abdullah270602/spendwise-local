@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/features/dashboard/dashboard_screen.dart';
-import 'package:spendwise/widgets/shape_kit.dart';
+import 'package:spendwise/features/dashboard/month_form.dart';
 
 import 'home_categories_honoured_test.dart' as home;
 
-/// With the breakdown hidden the ribbon is the whole of Home, so it takes a
+/// With the breakdown hidden the form is the whole of Home, so it takes a
 /// share of the screen rather than a fixed number of pixels.
 ///
 /// The bound at the top of that range is not cosmetic. A fixed 210 looked
@@ -36,10 +36,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    return tester.getRect(find.byType(FlowShape));
+    return tester.getRect(find.byType(MonthForm));
   }
 
-  testWidgets('the ribbon grows with the screen', (tester) async {
+  testWidgets('the form grows with the screen', (tester) async {
     final small = await shapeOn(tester, 360, 640, categories: 'off');
     final medium = await shapeOn(tester, 360, 800, categories: 'off');
     final large = await shapeOn(tester, 412, 915, categories: 'off');
@@ -55,7 +55,7 @@ void main() {
       await shapeOn(tester, width, height, categories: 'off');
       final tray = tester.getRect(
         find.ancestor(
-          of: find.textContaining('SCAN THE TRAY'),
+          of: find.textContaining('Scan the tray'),
           matching: find.byType(InkWell),
         ),
       );
@@ -72,7 +72,7 @@ void main() {
   ) async {
     // Both cases scale with the screen; the breakdown simply gets less of it,
     // because the rows beneath need somewhere to be. It used to be pinned at
-    // 168 whatever the phone, so the ribbon shrank as a proportion of every
+    // 168 whatever the phone, so the form shrank as a proportion of every
     // larger screen until it read as squashed under its own figures.
     final bare = await shapeOn(tester, 360, 800, categories: 'off');
     final full = await shapeOn(tester, 360, 800, categories: 'all');
@@ -82,14 +82,14 @@ void main() {
     expect(
       tallFull.height,
       greaterThan(full.height),
-      reason: 'a taller phone gets a taller ribbon here too',
+      reason: 'a taller phone gets a taller form here too',
     );
   });
 
   testWidgets('and the breakdown is still readable without scrolling', (
     tester,
   ) async {
-    // The ribbon may take more room, but not so much that the rows it
+    // The form may take more room, but not so much that the rows it
     // introduces are pushed off the first screen -- that would make the
     // setting that draws them pointless.
     await shapeOn(tester, 360, 800, categories: 'all');
@@ -104,11 +104,11 @@ void main() {
     );
   });
 
-  testWidgets('a short screen is not given a ribbon it cannot afford', (
+  testWidgets('a short screen is not given a form it cannot afford', (
     tester,
   ) async {
-    // The floor matters as much as the ceiling: below about 190 the curve
-    // stops reading as a shape and becomes a stripe.
+    // The floor matters as much as the ceiling: below about 190 the discs
+    // stop reading as a form and becomes a stripe.
     final small = await shapeOn(tester, 360, 640, categories: 'off');
     expect(small.height, greaterThanOrEqualTo(190));
     expect(small.height, lessThan(640 * 0.4));

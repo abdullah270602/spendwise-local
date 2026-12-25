@@ -81,7 +81,9 @@ class LightModeFixture extends ChangeNotifier
     ),
   ];
 
-  static final _day = DateTime(2026, 9, 10, 18, 42);
+  // Today, because Home and the Ledger open on the month in progress: a fixed
+  // date passes only during its own month.
+  static final _day = DateTime.now();
 
   @override
   List<TransactionViewData> get transactions => [

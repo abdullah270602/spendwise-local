@@ -1,3 +1,8 @@
+Glaze Sans and Glaze Sans Wide are modified versions of the font named in the
+copyright line below: static cuts of the variable original, with a plain
+tabular zero in place of the barred one. Renamed because the licence reserves
+the original name.
+
 Copyright 2022 The Mona Sans Project Authors (https://github.com/github/mona-sans), with Reserved Font Name "Mona"
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

@@ -653,10 +653,15 @@ class CategoryRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            AnimatedMinor(
-              item.amount.minorUnits,
-              cents: false,
-              style: SpendWiseType.rowStrong,
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: AnimatedMinor(
+                  item.amount.minorUnits,
+                  cents: false,
+                  style: SpendWiseType.rowStrong,
+                ),
+              ),
             ),
           ],
         ),

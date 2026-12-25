@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/ground.dart';
 import 'package:spendwise/app/palette.dart';
 import 'package:spendwise/app/theme.dart';
+import 'package:spendwise/features/dashboard/month_form.dart';
+import 'package:spendwise/features/dashboard/month_trail.dart';
 import 'package:spendwise/widgets/shape_kit.dart';
 import 'package:spendwise/widgets/spendwise_components.dart';
 
@@ -34,7 +36,7 @@ void main() {
     'a painter built on one ground repaints when it is asked to draw on another',
     (tester) async {
       // Three real painters, reached through the three widgets that are public:
-      // the Home ribbon, the balance line, and the app's own mark.
+      // the form on Home, the balance line, and the app's own mark.
       Future<List<CustomPainter>> pump(Ground on) async {
         SpendWiseColors.apply(SpendWisePalette.sage, on: on);
         await tester.pumpWidget(
@@ -43,11 +45,18 @@ void main() {
             home: Scaffold(
               body: Column(
                 children: [
-                  FlowShape(
-                    receivedMinor: 400000,
-                    keptMinor: 250000,
-                    spentMinor: 150000,
-                    animate: false,
+                  MonthForm(
+                    height: 120,
+                    days: 2,
+                    trail: [
+                      DayClose(
+                        day: DateTime(2026, 9),
+                        kept: 250000,
+                        saved: 0,
+                        received: 400000,
+                        spent: 150000,
+                      ),
+                    ],
                   ),
                   BalanceLine(points: const [10, 40, 30, 90, 70]),
                   SpendWiseMark(size: 24),

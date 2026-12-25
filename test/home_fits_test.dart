@@ -63,7 +63,7 @@ void main() {
       _Fake(categories: 'off', savings: 'off'),
       textScale: 2.0,
     );
-    expectLegendOnScreen(tester, ['STILL YOURS', 'GONE']);
+    expectLegendOnScreen(tester, ['Still yours', 'Gone']);
   });
 
   testWidgets('and with the breakdown on', (tester) async {
@@ -72,7 +72,7 @@ void main() {
       _Fake(categories: 'all', savings: 'off'),
       textScale: 2.0,
     );
-    expectLegendOnScreen(tester, ['STILL YOURS', 'GONE']);
+    expectLegendOnScreen(tester, ['Still yours', 'Gone']);
   });
 
   testWidgets('and with saving named as well, which makes it three', (
@@ -83,12 +83,12 @@ void main() {
       _Fake(categories: 'off', savings: 'siblings'),
       textScale: 2.0,
     );
-    expectLegendOnScreen(tester, ['AVAILABLE', 'SAVED', 'GONE']);
+    expectLegendOnScreen(tester, ['Available', 'Saved', 'Gone']);
   });
 
   testWidgets('and at the ordinary text size it is unchanged', (tester) async {
     await pumpHome(tester, _Fake(categories: 'off', savings: 'off'));
-    expectLegendOnScreen(tester, ['STILL YOURS', 'GONE']);
+    expectLegendOnScreen(tester, ['Still yours', 'Gone']);
   });
 
   testWidgets('everything on Home can be hit', (tester) async {

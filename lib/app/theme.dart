@@ -199,20 +199,18 @@ mixin GroundAware on CustomPainter {
       old is! GroundAware || old.groundStamp != groundStamp;
 }
 
-/// Type is one family in two widths. Mona Sans Wide is for money and nothing
+/// Type is one family in two widths. Glaze Sans Wide is for money and nothing
 /// else, so a figure is recognisable as a figure before it is read; the
 /// regular width carries every word. There is no monospace and nothing is set
 /// in capitals: figures line up because they are tabular.
 abstract final class SpendWiseType {
-  static const sans = 'MonaSans';
-  static const wide = 'MonaSansWide';
+  static const sans = 'GlazeSans';
+  static const wide = 'GlazeSansWide';
 
-  /// Figures share one width so columns line up. The set's tabular zero is
-  /// slashed, which reads as code; stylistic set 8 is the plain one.
-  static const _tabular = [
-    FontFeature.tabularFigures(),
-    FontFeature('ss08'),
-  ];
+  /// Figures share one width so columns line up. The font this is cut
+  /// from bars its tabular zero, which reads as struck out; the bundled files
+  /// carry a plain one (assets/fonts/OFL-GlazeSans.txt).
+  static const _tabular = [FontFeature.tabularFigures()];
 
   /// The answer on Home. One per app.
   static const hero = TextStyle(

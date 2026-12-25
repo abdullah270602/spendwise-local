@@ -38,19 +38,19 @@ flutter:
   assets:
     - assets/fonts/
   fonts:
-    - family: MonaSans
+    - family: GlazeSans
       fonts:
-        - asset: assets/fonts/MonaSans-400.ttf
+        - asset: assets/fonts/GlazeSans-400.ttf
           weight: 400
-        - asset: assets/fonts/MonaSans-500.ttf
+        - asset: assets/fonts/GlazeSans-500.ttf
           weight: 500
-        - asset: assets/fonts/MonaSans-600.ttf
+        - asset: assets/fonts/GlazeSans-600.ttf
           weight: 600
-        - asset: assets/fonts/MonaSans-700.ttf
+        - asset: assets/fonts/GlazeSans-700.ttf
           weight: 700
-    - family: MonaSansWide
+    - family: GlazeSansWide
       fonts:
-        - asset: assets/fonts/MonaSansWide-500.ttf
+        - asset: assets/fonts/GlazeSansWide-500.ttf
           weight: 500
-        - asset: assets/fonts/MonaSansWide-600.ttf
+        - asset: assets/fonts/GlazeSansWide-600.ttf
           weight: 600

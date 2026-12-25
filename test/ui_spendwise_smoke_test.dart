@@ -24,11 +24,11 @@ void main() {
     );
     await tester.pumpAndSettle();
     // The month alone: the shape below it says what happened to it.
-    expect(find.textContaining('RECEIVED 4,000'), findsOneWidget);
+    expect(find.text('4,000'), findsOneWidget);
     // 4,000 arrived, 1,500 left, so 2,500 is still yours.
-    expect(find.text('STILL YOURS'), findsOneWidget);
+    expect(find.text('Still yours'), findsOneWidget);
     expect(find.text('2,500'), findsOneWidget);
-    expect(find.text('GONE'), findsOneWidget);
+    expect(find.text('Gone'), findsOneWidget);
     expect(find.text('1,500'), findsOneWidget);
     expect(find.byTooltip('Settings and privacy'), findsOneWidget);
   });
@@ -43,8 +43,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(FloatingActionButton), findsNothing);
-    // The tab bar is five destinations of daily work; settings is a control.
+    expect(find.byTooltip('Record something by hand'), findsNothing);
+    // The bar is four destinations of daily work; settings is a control.
     expect(find.text('Settings'), findsNothing);
     await tester.tap(find.byTooltip('Settings and privacy'));
     await tester.pumpAndSettle();
@@ -185,7 +185,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('MISSING SOMETHING? SCAN THE TRAY'));
+    await tester.tap(find.text('Missing something? Scan the tray'));
     await tester.pumpAndSettle();
 
     expect(model.trayScans, 1);

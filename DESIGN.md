@@ -15,8 +15,8 @@ it does not have one.
   your own accounts, the category ramp names categories. Nothing else is
   coloured. In a list, money going out is plain ink with a minus sign; only
   what arrived is coloured.
-- **Two widths of one family.** Mona Sans Wide (`hero`, `figure`, `amount`) is
-  for money only. Mona Sans carries words. Sentence case everywhere: no
+- **Two widths of one family.** Glaze Sans Wide (`hero`, `figure`, `amount`) is
+  for money only. Glaze Sans carries words. Sentence case everywhere: no
   capitals, no letter-spaced labels, no monospace.
 - **Space separates, not lines.** No hairlines between rows, no outlined
   boxes. A group that must be told apart is a `Panel`: a fill, no border, no

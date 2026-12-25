@@ -143,7 +143,10 @@ void main() {
           saved: 100000,
         );
         final plain = HomeWidgetSnapshot.from(month, HomeSavingsStyle.off);
-        for (final style in [HomeSavingsStyle.divided, HomeSavingsStyle.seam]) {
+        for (final style in [
+          HomeSavingsStyle.divided,
+          HomeSavingsStyle.fromId('seam'),
+        ]) {
           final snapshot = HomeWidgetSnapshot.from(month, style);
           expect(snapshot.keptFraction, plain.keptFraction, reason: style.id);
           expect(snapshot.hasSavedBranch, isFalse, reason: style.id);

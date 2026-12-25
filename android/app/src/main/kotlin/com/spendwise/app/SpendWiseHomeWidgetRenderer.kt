@@ -14,29 +14,10 @@ import kotlin.math.roundToInt
 /// one or two fractions, a flag, and three colours, none of which crossed
 /// from Dart carrying an amount.
 ///
-/// This is a second implementation of the static case of `FlowShape` --
-/// `reveal` fixed at 1, no wobble -- because a widget is redrawn on demand
-/// rather than animated. It draws exactly the three shapes Home itself
-/// offers as `HomeSavingsStyle`: the plain two-branch split ("off" and
-/// "only what I can spend" -- the widget cannot tell those apart by shape,
-/// because Home doesn't either, having already folded the difference into
-/// the fraction before either one reaches a ribbon), and the three-branch
-/// split ("saving gets its own branch"). `HomeSavingsStyle.divided` and
-/// `.seam` mark the same division as a shading inside the kept ribbon
-/// rather than a branch beside it -- legible on a phone screen someone is
-/// looking at up close, and indistinguishable from noise at launcher scale
-/// with no legend to explain what the shading means. So this renderer never
-/// draws them; a month set to either style publishes the same two-branch
-/// shape "off" would.
-///
-/// That duplication of Home's own geometry is the one this project's own
-/// build note warned against, and it survives here only because
-/// `flow_shape_geometry_ports_test.dart` (in the Flutter test suite) reads
-/// the named constants back out of both this file and
-/// `lib/widgets/shape_kit.dart` as plain text and fails the moment either
-/// one changes without the other. Touching a constant below without
-/// touching that test, or the Dart file it compares against, is the mistake
-/// this whole arrangement exists to catch loudly instead of silently.
+/// The ribbon is the widget's own drawing. Home used to draw it too and now
+/// turns the month as discs, which needs a figure per day; the widget is only
+/// ever told ratios, in the clear, so it keeps the picture two ratios can
+/// make. `divided` publishes the same two-branch shape `off` does.
 ///
 /// There used to be a fixed near-black card behind all of this, matching
 /// the app's own ground so the palette's `keep` and `spend` tones -- picked
@@ -49,10 +30,7 @@ import kotlin.math.roundToInt
 /// for the technique, and the class comment on why it is not a shadow or a
 /// gradient in disguise.
 object SpendWiseHomeWidgetRenderer {
-    // Mirrors `_buildFlowGeometry`'s local constants of the same name --
-    // dp figures, scaled by `density` at the point they are used below,
-    // because unlike Flutter's logical pixels this canvas is measured in
-    // real device pixels.
+    // Scaled by `density` where used: this canvas is in device pixels.
     private const val BAR_HEIGHT_DP = 10f
     private const val TOP_Y_DP = 6f
     private const val TOP_WIDTH_FRACTION = 0.46f
@@ -61,28 +39,18 @@ object SpendWiseHomeWidgetRenderer {
     private const val CONTROL_2_FRACTION = 0.60f
 
     /// The gap between the kept and saved footings when the "siblings" style
-    /// draws three branches -- mirrors `shape_kit.dart`'s `siblingGapDp`.
+    /// draws three branches.
     private const val SIBLING_GAP_DP = 6f
 
-    // The alphas the kept, spent and saved ribbons are painted at in
-    // shape_kit.dart's `_buildFlowGeometry` (`SpendWiseColors.keep/spend/mine`
-    // `.withValues(alpha: ...)`), and the trunk tone, which is a true
-    // constant in that file rather than part of the user's palette choice
-    // -- SpendWiseColors.fg never changes with `SpendWiseColors.apply`,
-    // unlike `keep`, `spend` and `mine`, so it never needs to cross the
-    // channel at all. These alphas are not part of the guarded geometry
-    // contract above: an alpha changes how a branch reads, never which
-    // branch a tap or a glance lands on, which is the line
-    // `flow_shape_geometry_ports_test.dart` actually polices.
     private const val KEPT_RIBBON_ALPHA = 0.30f
     private const val SPENT_RIBBON_ALPHA = 0.48f
     private const val SAVED_RIBBON_ALPHA = 0.34f
-    private const val TRUNK_COLOR = 0xFFE9E7E2.toInt()
+    private const val TRUNK_COLOR = 0xFFEDF3F2.toInt()
 
     /// The keyline's dark ring -- mirrors `SpendWiseColors.bg`, the app's own
     /// near-black ground. Not the widget's background any more (there is
     /// none), just one half of the two-tone outline in [drawHalo].
-    private const val OUTLINE_DARK_COLOR = 0xFF0F1113.toInt()
+    private const val OUTLINE_DARK_COLOR = 0xFF0B1113.toInt()
 
     /// The keyline's light ring. Deliberately the same value as
     /// [TRUNK_COLOR] rather than a second constant -- both are
@@ -292,9 +260,7 @@ object SpendWiseHomeWidgetRenderer {
     /// The full ribbon: a trunk (everything that arrived) fanning by two
     /// cubic Beziers into a kept branch and a spent branch, with a third
     /// branch carved out of the kept side when [hasSavedBranch] is set.
-    /// Formula-for-formula the static case of `_buildFlowGeometry`'s
-    /// `asBranch` path -- see the class comment for how the two are kept
-    /// from drifting apart. Every filled shape is haloed once it is drawn --
+    /// Every filled shape is haloed once it is drawn --
     /// see [drawHalo] for why a fill alone, translucent or not, is no
     /// longer enough to promise an edge a person can actually see.
     private fun drawRibbon(
@@ -333,7 +299,7 @@ object SpendWiseHomeWidgetRenderer {
 
         // A branch of its own comes out of the kept side, because that is
         // where the money actually came from -- kept narrows by exactly the
-        // saved slice, the same way `_buildFlowGeometry` narrows it.
+        // saved slice.
         val savedTopW = if (hasSavedBranch) keptW * savedFraction else 0f
         val liveKeptW = keptW - savedTopW
         val gap = if (hasSavedBranch && savedTopW > 0f) SIBLING_GAP_DP * density else 0f

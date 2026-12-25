@@ -31,36 +31,31 @@ void main() {
     );
   }
 
-  // Two segments, a 2px gap between them: 298 logical pixels to divide.
-  const rentShare = 238.4; // 298 * 0.8
-  const foodShare = 59.6; // 298 * 0.2
+  // Two segments, a 3px gap between them: 297 logical pixels to divide.
+  const rentShare = 237.6; // 297 * 0.8
+  const foodShare = 59.4; // 297 * 0.2
 
-  List<double> widthsOn(WidgetTester tester) => tester
-      .widgetList<SizedBox>(
-        find.descendant(
-          of: find.byType(SegmentBar),
-          matching: find.byType(SizedBox),
-        ),
-      )
-      // The bar's own outer SizedBox (its fixed height) and the gap between
-      // segments are SizedBoxes too; only an animated segment pairs its width
-      // with the ColoredBox it is colouring.
-      .where((box) => box.child is ColoredBox)
-      .map((box) => box.width!)
-      .toList();
+  List<double> widthsOn(WidgetTester tester) => [
+    for (final box
+        in find
+            .descendant(
+              of: find.byType(SegmentBar),
+              matching: find.byType(DecoratedBox),
+            )
+            .evaluate())
+      box.size!.width,
+  ];
 
   double widthOf(WidgetTester tester, String id) => tester
-      .widget<SizedBox>(
+      .getSize(
         find.descendant(
           // `SegmentBar.ids` is typed `List<Object>?`, so the key it builds
-          // is a `ValueKey<Object>` even for a caller passing strings --
-          // `ValueKey`'s equality checks `runtimeType`, so matching it here
-          // with a bare `ValueKey<String>` would never find it.
+          // is a `ValueKey<Object>` even for a caller passing strings.
           of: find.byKey(ValueKey<Object>(id)),
-          matching: find.byType(SizedBox),
+          matching: find.byType(DecoratedBox),
         ),
       )
-      .width!;
+      .width;
 
   Widget bar(List<double> weights) => SegmentBar(
     key: const ValueKey('bar'),
@@ -129,5 +124,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(widthOf(tester, 'rent'), closeTo(foodShare, 0.5));
     expect(widthOf(tester, 'food'), closeTo(rentShare, 0.5));
+  });
+
+  testWidgets('a segment that joins never pushes the bar past its width', (
+    tester,
+  ) async {
+    await pump(tester, bar(const [0.8, 0.2]));
+    await tester.pumpAndSettle();
+    await pump(tester, bar(const [0.4, 0.2, 0.4]));
+    for (var i = 0; i < 9; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+      expect(
+        widthsOn(tester).fold<double>(0, (a, b) => a + b),
+        closeTo(294, 0.5),
+      );
+    }
   });
 }

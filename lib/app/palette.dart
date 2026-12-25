@@ -190,7 +190,7 @@ final class SpendWisePalette {
       Color(0xFFA587EC),
       Color(0xFF8ED39C),
       Color(0xFFF08CC2),
-      Color(0xFF45C6B6),
+      Color(0xFF45BFC6),
       Color(0xFF8B989D),
     ],
   );
@@ -239,7 +239,7 @@ final class SpendWisePalette {
     blurb: 'Almost no colour at all. Direction reads from weight, not hue.',
     keep: Color(0xFF333D42),
     spend: Color(0xFF4E595F),
-    mine: Color(0xFF677379),
+    mine: Color(0xFF626E74),
     ramp: [
       Color(0xFF333D42),
       Color(0xFF404B51),
@@ -248,7 +248,7 @@ final class SpendWisePalette {
       Color(0xFF566269),
       Color(0xFF3B464B),
       Color(0xFF5D696F),
-      Color(0xFF68747B),
+      Color(0xFF636F76),
     ],
   );
 

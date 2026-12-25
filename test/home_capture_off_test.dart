@@ -84,7 +84,7 @@ void main() {
     // does not work.
     await pumpHome(tester, _Fake());
 
-    expect(find.textContaining('SCAN THE TRAY'), findsOneWidget);
+    expect(find.textContaining('Scan the tray'), findsOneWidget);
   });
 }
 

@@ -50,11 +50,11 @@ Future<void> _fonts() async {
     await loader.load();
   }
 
-  await load('MonaSans', [
-    for (final w in [400, 500, 600, 700]) 'assets/fonts/MonaSans-$w.ttf',
+  await load('GlazeSans', [
+    for (final w in [400, 500, 600, 700]) 'assets/fonts/GlazeSans-$w.ttf',
   ]);
-  await load('MonaSansWide', [
-    for (final w in [500, 600]) 'assets/fonts/MonaSansWide-$w.ttf',
+  await load('GlazeSansWide', [
+    for (final w in [500, 600]) 'assets/fonts/GlazeSansWide-$w.ttf',
   ]);
   final root = File(Platform.resolvedExecutable).parent.path;
   for (final up in ['', '/..', '/../..', '/../../..', '/../../../..']) {

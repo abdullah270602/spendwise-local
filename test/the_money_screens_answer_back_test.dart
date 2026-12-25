@@ -86,7 +86,7 @@ void main() {
     onAPhone(tester, height: 2600);
     await pumpShell(tester);
 
-    await tester.tap(find.byIcon(Icons.ssid_chart_outlined).last);
+    await tester.tap(find.text('Insights'));
     await tester.pumpAndSettle();
 
     final entry = find.text('Save this as a report');

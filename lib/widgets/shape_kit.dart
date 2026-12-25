@@ -73,114 +73,96 @@ class ViewToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FittedBox(
     fit: BoxFit.scaleDown,
-    child: Container(
-      padding: const EdgeInsets.all(4),
-      decoration: ShapeDecoration(
-        color: SpendWiseColors.fg.withValues(alpha: .06),
-        shape: const StadiumBorder(),
-      ),
-      child: IntrinsicWidth(
-        child: Stack(
-          children: [
-            // One pill that travels, rather than one per option taking turns.
-            Positioned.fill(
-              child: AnimatedAlign(
-                duration: Motion.of(context, Motion.base),
-                curve: Motion.curve,
-                alignment: Alignment(
-                  options.length < 2
-                      ? 0
-                      : -1 + 2 * selected / (options.length - 1),
-                  0,
-                ),
-                child: FractionallySizedBox(
-                  widthFactor: 1 / options.length,
-                  heightFactor: 1,
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      color: SpendWiseColors.fg,
-                      shape: const StadiumBorder(),
-                    ),
+    child: IntrinsicWidth(
+      child: Stack(
+        children: [
+          // Drawn 34 tall inside a 48 tall touch area: at 48 drawn it read
+          // on the phone as a slab rather than a switch.
+          Positioned.fill(
+            top: 7,
+            bottom: 7,
+            child: DecoratedBox(
+              key: const ValueKey('view-toggle-track'),
+              decoration: ShapeDecoration(
+                color: SpendWiseColors.fg.withValues(alpha: .06),
+                shape: const StadiumBorder(),
+              ),
+            ),
+          ),
+          // One pill that travels, rather than one per option taking turns.
+          Positioned.fill(
+            left: 3,
+            right: 3,
+            top: 10,
+            bottom: 10,
+            child: AnimatedAlign(
+              duration: Motion.of(context, Motion.base),
+              curve: Motion.curve,
+              alignment: Alignment(
+                options.length < 2
+                    ? 0
+                    : -1 + 2 * selected / (options.length - 1),
+                0,
+              ),
+              child: FractionallySizedBox(
+                widthFactor: 1 / options.length,
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: SpendWiseColors.fg,
+                    shape: const StadiumBorder(),
                   ),
                 ),
               ),
             ),
-            Row(
-              children: [
-                for (var i = 0; i < options.length; i++)
-                  Expanded(
-                    child: Semantics(
-                      selected: i == selected,
-                      button: true,
-                      child: InkWell(
-                        customBorder: const StadiumBorder(),
-                        onTap: i == selected ? null : () => onSelected(i),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 40),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: Center(
-                              widthFactor: 1,
-                              child: AnimatedDefaultTextStyle(
-                                duration: Motion.of(context, Motion.quick),
-                                style: SpendWiseType.eyebrow.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: i == selected
-                                      ? SpendWiseColors.bg
-                                      : SpendWiseColors.dim,
-                                ),
-                                child: Text(options[i], maxLines: 1),
+          ),
+          Row(
+            children: [
+              for (var i = 0; i < options.length; i++)
+                Expanded(
+                  child: Semantics(
+                    selected: i == selected,
+                    button: true,
+                    child: InkWell(
+                      customBorder: const StadiumBorder(),
+                      onTap: i == selected ? null : () => onSelected(i),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Center(
+                            widthFactor: 1,
+                            child: AnimatedDefaultTextStyle(
+                              duration: Motion.of(context, Motion.quick),
+                              style: SpendWiseType.eyebrow.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: i == selected
+                                    ? SpendWiseColors.bg
+                                    : SpendWiseColors.dim,
                               ),
+                              child: Text(options[i], maxLines: 1),
                             ),
                           ),
                         ),
                       ),
                     ),
                   ),
-              ],
-            ),
-          ],
-        ),
+                ),
+            ],
+          ),
+        ],
       ),
     ),
   );
 }
 
-/// The Home screen in one object: a bar of everything that came in, splitting
-/// into the share still yours and the share that left. True proportion -- the
-/// thin clay thread is thin because 11% is thin.
-/// Where the saved slice is drawn, when there is one.
-enum SavedTreatment {
-  /// Not drawn at all.
-  none,
-
-  /// Its own branch, beside kept and spent.
-  branch,
-
-  /// A division marked inside the kept footing, which keeps "still yours"
-  /// meaning what it already means.
-  inset,
-
-  /// The same division, shaded along the inner edge of the kept ribbon.
-  seam,
-}
-
-/// An amount that travels to its new value instead of jumping to it.
-///
-/// The figure and the shape are the same statement, so they have to move
-/// together -- a ribbon that redraws beside a number that snaps reads as two
-/// unrelated things happening at once. First build sets the value outright;
-/// only a change animates.
+/// A figure that travels to its new value, and never counts up from nothing.
 class AnimatedMinor extends StatelessWidget {
   const AnimatedMinor(
     this.minorUnits, {
     super.key,
     this.style,
     this.cents = true,
-    // Deliberately the same duration and curve as FlowShape's morph -- this
-    // is the only place it is used unconditionally (MonthLegend), and that
-    // is exactly the figure the ribbon travels beside. Change one, change
-    // both, or the shape and the number arrive at different times.
     this.duration = const Duration(milliseconds: 800),
   });
 
@@ -202,572 +184,6 @@ class AnimatedMinor extends StatelessWidget {
     builder: (context, value, _) =>
         Text(formatMinor(value, cents: cents), style: style),
   );
-}
-
-class FlowShape extends StatefulWidget {
-  const FlowShape({
-    super.key,
-    required this.receivedMinor,
-    required this.keptMinor,
-    required this.spentMinor,
-    this.savedMinor = 0,
-    this.saved = SavedTreatment.none,
-    this.height = 168,
-    this.animate = true,
-    this.duration = const Duration(milliseconds: 1300),
-    this.wobble = false,
-  });
-
-  final int receivedMinor;
-  final int keptMinor;
-  final int spentMinor;
-
-  /// Money moved into savings over the same period. Never more than what was
-  /// kept: it came out of that, not out of thin air.
-  final int savedMinor;
-  final SavedTreatment saved;
-  final double height;
-  final bool animate;
-
-  /// How long the ribbon takes to draw itself in. Shorter where the drawing
-  /// is a response to a tap rather than an arrival: a settings preview that
-  /// takes the better part of a second and a half to answer feels broken,
-  /// not considered -- Home gets the long, settled pour (see the default
-  /// above); the settings previews pass something quicker of their own.
-  final Duration duration;
-
-  /// Whether a tap disturbs the ribbon with a small, damped settle -- liquid
-  /// nudged, not a button pressed. Off by default: the settings previews
-  /// already replay their own draw-in on every choice, and a wobble on top of
-  /// that would be a second reason to touch a figure someone is trying to
-  /// read carefully, which is exactly the gimmick to avoid there. Home turns
-  /// it on.
-  final bool wobble;
-
-  /// How long the ribbon takes to travel between two sets of proportions.
-  /// Deliberately the same as [AnimatedMinor]'s, so the shape and the figures
-  /// beside it read as one movement rather than two that happen to coincide.
-  static const _morphDuration = Duration(milliseconds: 800);
-
-  /// How long a tap's wobble takes to settle back to rest. Long enough to
-  /// read as a considered, physical settle rather than a flinch, short
-  /// enough that a second tap never has to wait it out.
-  static const _wobbleDuration = Duration(milliseconds: 760);
-
-  @override
-  State<FlowShape> createState() => _FlowShapeState();
-}
-
-class _FlowShapeState extends State<FlowShape>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _wobbleController = AnimationController(
-    duration: FlowShape._wobbleDuration,
-    vsync: this,
-  );
-
-  /// Which branch the most recent tap landed on -- null before any tap, and
-  /// null again whenever one misses every branch. The wobble ticker below
-  /// reads this, so only this one branch's paths are ever displaced.
-  _FlowBranch? _wobbleBranch;
-
-  // The geometry a tap needs to test itself against is the geometry that was
-  // actually last painted, not a fresh derivation from the raw money fields
-  // -- so each build caches the values the deepest builder below hands to
-  // the painter, and a later tap rebuilds the identical paths from them.
-  double _lastKeptFraction = 0;
-  double _lastSavedOfKept = 0;
-  SavedTreatment _lastSaved = SavedTreatment.none;
-  double _lastReveal = 1;
-
-  @override
-  void dispose() {
-    _wobbleController.dispose();
-    super.dispose();
-  }
-
-  void _onTapUp(TapUpDetails details) {
-    // A tap that lands while reduced motion is on gets no reply -- the whole
-    // point of that setting is that nothing moves without being asked to
-    // settle again, and a wobble is exactly that.
-    if (MediaQuery.disableAnimationsOf(context)) return;
-    final size = context.size;
-    if (size == null) return;
-    final geometry = _buildFlowGeometry(
-      size: size,
-      keptFraction: _lastKeptFraction,
-      savedOfKept: _lastSavedOfKept,
-      saved: _lastSaved,
-      reveal: _lastReveal,
-    );
-    final branch = geometry.branchAt(details.localPosition);
-    // A tap that lands between the branches, or out in the margin beside
-    // them, is not a poke at anything -- it gets no reply, rather than
-    // nudging whichever branch happened to be nearest.
-    if (branch == null) return;
-    setState(() => _wobbleBranch = branch);
-    _wobbleController.forward(from: 0);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final total = math.max(1, widget.keptMinor.abs() + widget.spentMinor.abs());
-    final keptFraction = (widget.keptMinor.abs() / total).clamp(0.0, 1.0);
-    // Saving is a slice of what was kept, so it is measured against that and
-    // can never exceed it -- a shape where the part is bigger than the whole
-    // is worse than one that omits the part.
-    final savedOfKept = widget.keptMinor.abs() == 0
-        ? 0.0
-        : (widget.savedMinor.clamp(0, widget.keptMinor.abs()) /
-                  widget.keptMinor.abs())
-              .clamp(0.0, 1.0);
-    final treatment = widget.savedMinor <= 0
-        ? SavedTreatment.none
-        : widget.saved;
-    final reduce = MediaQuery.disableAnimationsOf(context);
-    // Two motions, not one. `reveal` draws the ribbon in once and then stays
-    // at 1 forever. The proportions were passed to the painter raw, so when
-    // the real figures changed the shape jumped to its new split while the
-    // legend beneath it was still counting -- the two halves of one sentence
-    // disagreeing for half a second. They now travel together, on the same
-    // duration and curve the figures use.
-    final morph = reduce ? Duration.zero : FlowShape._morphDuration;
-    final shape = TweenAnimationBuilder<double>(
-      tween: Tween(end: keptFraction),
-      duration: morph,
-      curve: Curves.easeOutQuint,
-      builder: (context, kept, _) => TweenAnimationBuilder<double>(
-        tween: Tween(end: savedOfKept),
-        duration: morph,
-        curve: Curves.easeOutQuint,
-        builder: (context, savedShare, _) => TweenAnimationBuilder<double>(
-          tween: Tween(begin: widget.animate && !reduce ? 0 : 1, end: 1),
-          duration: reduce ? Duration.zero : widget.duration,
-          // Liquid filling a shape does not bounce past full -- the pour
-          // gets a long, soft-tailed curve with no overshoot, never a
-          // springy one.
-          curve: Curves.easeOutQuint,
-          builder: (context, t, _) {
-            // Cached so `_onTapUp`, which runs outside of build, can rebuild
-            // exactly this frame's geometry later.
-            _lastKeptFraction = kept;
-            _lastSavedOfKept = savedShare;
-            _lastSaved = treatment;
-            _lastReveal = t;
-
-            Widget paintAt(double wobbleOffset) => CustomPaint(
-              size: Size.infinite,
-              painter: _FlowShapePainter(
-                keptFraction: kept,
-                savedOfKept: savedShare,
-                saved: treatment,
-                reveal: t,
-                wobbleBranch: _wobbleBranch,
-                wobbleOffset: wobbleOffset,
-              ),
-              child: SizedBox(height: widget.height, width: double.infinity),
-            );
-
-            if (!widget.wobble) return paintAt(0);
-
-            return AnimatedBuilder(
-              animation: _wobbleController,
-              builder: (context, _) {
-                final wt = _wobbleController.value;
-                // A decaying sine: it starts at rest, is nudged, and rings
-                // itself out within the one pass -- liquid settling, not a
-                // spring bounce. Three-ish cycles land back on (near) zero
-                // exactly at t = 1, so there is no visible snap when the
-                // controller stops ticking.
-                final settle = math.exp(-3.5 * wt) * math.sin(wt * math.pi * 6);
-                // 2 logical pixels at the peak -- enough to read as
-                // disturbed, never enough to blur a figure or misplace a
-                // tap target. Applied to one branch's paths only, inside the
-                // painter -- the trunk above it never moves.
-                return paintAt(settle * 2.0);
-              },
-            );
-          },
-        ),
-      ),
-    );
-
-    if (!widget.wobble) return shape;
-
-    return GestureDetector(
-      // The wobble is a reply to a poke, not a control -- it does nothing a
-      // screen reader user needs announced, so it stays out of the semantics
-      // tree rather than making the ribbon read as a button.
-      excludeFromSemantics: true,
-      behavior: HitTestBehavior.opaque,
-      onTapUp: _onTapUp,
-      child: shape,
-    );
-  }
-}
-
-/// Which of the ribbon's branches a tap landed on, and which one a wobble is
-/// currently allowed to move. The top bar is deliberately not one of these --
-/// it is the trunk they hang from, and never moves.
-enum _FlowBranch { kept, spend, saved }
-
-/// One filled shape and the colour it is painted in. A branch is one or more
-/// of these -- a curved body, sometimes a flat footing beneath it -- that
-/// always move together.
-class _FlowPiece {
-  const _FlowPiece(this.path, this.color);
-  final Path path;
-  final Color color;
-}
-
-/// Every path the ribbon is made of, grouped by which branch it belongs to.
-/// Built once from the same numbers the painter would otherwise recompute
-/// inline, so painting and hit-testing can never quietly disagree about
-/// where a branch actually is.
-class _FlowGeometry {
-  const _FlowGeometry({
-    required this.trunk,
-    required this.kept,
-    required this.spend,
-    required this.saved,
-  });
-
-  final _FlowPiece trunk;
-  final List<_FlowPiece> kept;
-  final List<_FlowPiece> spend;
-  final List<_FlowPiece> saved;
-
-  /// Which branch, if any, contains [point]. Checked against the real curved
-  /// paths -- not their bounding boxes -- so a tap near the waist of a curve
-  /// lands on the branch it actually touches. Saved is checked first because,
-  /// where it is drawn at all, it sits visually on top of (or carved out of)
-  /// kept.
-  _FlowBranch? branchAt(Offset point) {
-    if (saved.any((piece) => piece.path.contains(point))) {
-      return _FlowBranch.saved;
-    }
-    if (kept.any((piece) => piece.path.contains(point))) {
-      return _FlowBranch.kept;
-    }
-    if (spend.any((piece) => piece.path.contains(point))) {
-      return _FlowBranch.spend;
-    }
-    return null;
-  }
-}
-
-/// The seven numbers that decide the shape of the flow, in one place.
-///
-/// There are two other implementations of this geometry: the Home-screen
-/// widget redraws the static case in Kotlin, because a widget's process
-/// cannot reach the ledger and so cannot be handed a live Flutter render;
-/// and the wobble test works out where each branch's foot lands so it can
-/// tap one. `flow_shape_geometry_ports_test.dart` reads this file and the
-/// Kotlin one back as text and fails the moment a name here disagrees with
-/// its counterpart there.
-///
-/// The test copy had no such guard, and held its own `.075` after this file
-/// moved on — so a tap aimed at the "Gone" branch landed on empty ground and
-/// the failure read as a broken wobble rather than as a stale number. It
-/// reads these now. A constant with three copies and two guards is a
-/// constant with one copy too many.
-///
-/// See `android/app/src/main/kotlin/com/spendwise/app/SpendWiseHomeWidgetRenderer.kt`.
-class FlowGeometry {
-  const FlowGeometry._();
-
-  /// The height of the bar at the top and of each foot.
-  static const barH = 10.0;
-
-  /// How far the trunk sits below the top of the canvas.
-  static const topY = 6.0;
-
-  /// The trunk's width as a share of the canvas. Deliberately narrower than
-  /// the canvas so the ribbon has room to fan outward -- the widening is
-  /// what reads as "this became these".
-  static const topWidthFraction = .46;
-
-  /// How close the feet come to the edge of the canvas, and with it how far
-  /// the two branches splay apart.
-  ///
-  /// It was .075, which put each foot almost on the edge and opened a wide
-  /// wedge of empty ground between them -- the shape read as two legs rather
-  /// than as one thing dividing. The app's own mark is the argument: a trunk
-  /// whose branches lean apart just enough to leave a narrow lens between
-  /// them. Home draws that mark with live figures in it, so the two should
-  /// look like the same idea.
-  static const marginFraction = .14;
-
-  /// Where each branch's curve begins to bend, and where it stops. Both
-  /// control points share an x with the endpoint on their own side, so the
-  /// curve leaves the trunk vertically and arrives at the foot vertically,
-  /// and never bows wider than the foot it lands on.
-  static const control1Fraction = .42;
-  static const control2Fraction = .60;
-
-  /// The gap between the kept and saved footings in the "siblings" style.
-  static const siblingGapDp = 6.0;
-}
-
-/// Builds every path and colour the ribbon is made of, at the given size and
-/// proportions. Used both to paint the ribbon and, given the same values, to
-/// test a tap against the shapes actually on screen.
-_FlowGeometry _buildFlowGeometry({
-  required Size size,
-  required double keptFraction,
-  required double savedOfKept,
-  required SavedTreatment saved,
-  required double reveal,
-}) {
-  final w = size.width;
-  final h = size.height;
-  const barH = FlowGeometry.barH;
-  const topY = FlowGeometry.topY;
-  const topWidthFraction = FlowGeometry.topWidthFraction;
-  const marginFraction = FlowGeometry.marginFraction;
-  const control1Fraction = FlowGeometry.control1Fraction;
-  const control2Fraction = FlowGeometry.control2Fraction;
-  const siblingGapDp = FlowGeometry.siblingGapDp;
-
-  // The source bar is deliberately narrower than the canvas so the ribbon has
-  // room to fan outward -- the widening is what reads as "this became these".
-  final topW = w * topWidthFraction;
-  final topX = (w - topW) / 2;
-  final botY = h - barH - 2;
-  final margin = w * marginFraction;
-
-  final keptW = topW * keptFraction;
-  final spentW = topW - keptW;
-
-  // Bottom bars grow toward the two edges as the reveal runs.
-  final keptBotX = topX - (topX - margin) * reveal;
-  final spentBotRight = topX + topW + (w - margin - topX - topW) * reveal;
-  final spentBotX = spentBotRight - spentW;
-
-  final splitX = topX + keptW;
-  final c1 = topY + barH + (botY - topY - barH) * control1Fraction;
-  final c2 = topY + barH + (botY - topY - barH) * control2Fraction;
-  final yTop = topY + barH;
-
-  Path ribbon(double aTop, double bTop, double aBot, double bBot) => Path()
-    ..moveTo(aTop, yTop)
-    ..cubicTo(aTop, c1, aBot, c2, aBot, botY)
-    ..lineTo(bBot, botY)
-    ..cubicTo(bBot, c2, bTop, c1, bTop, yTop)
-    ..close();
-
-  // A branch of its own comes out of the kept side, because that is where
-  // the money actually came from -- so kept narrows by exactly the saved
-  // slice and the two still add up to what was kept before.
-  final asBranch = saved == SavedTreatment.branch;
-  final savedTopW = asBranch ? keptW * savedOfKept : 0.0;
-  final liveKeptW = keptW - savedTopW;
-  final savedBotW = asBranch ? keptW * savedOfKept : 0.0;
-  final gap = (asBranch && savedBotW > 0) ? siblingGapDp * reveal : 0.0;
-
-  // Every alpha here belongs to the ground rather than to the ribbon, because
-  // a translucent fill points at whatever is behind it. On graphite it walks
-  // the tone toward near-black, away from the text, and the branch gains
-  // presence; on paper the same number walks it toward the ground and the
-  // branch loses a fifth of its separation. See `Ground.keptBranchAlpha`.
-  final ground = SpendWiseColors.ground;
-  final kept = <_FlowPiece>[
-    _FlowPiece(
-      ribbon(topX, topX + liveKeptW, keptBotX, keptBotX + liveKeptW),
-      SpendWiseColors.keep.withValues(alpha: ground.keptBranchAlpha),
-    ),
-  ];
-  final savedPieces = <_FlowPiece>[];
-  if (asBranch) {
-    savedPieces.add(
-      _FlowPiece(
-        ribbon(
-          topX + liveKeptW,
-          splitX,
-          keptBotX + liveKeptW + gap,
-          keptBotX + liveKeptW + gap + savedBotW,
-        ),
-        SpendWiseColors.mine.withValues(alpha: ground.savedBranchAlpha),
-      ),
-    );
-  }
-  final spend = <_FlowPiece>[
-    _FlowPiece(
-      ribbon(splitX, topX + topW, spentBotX, spentBotX + spentW),
-      SpendWiseColors.spend.withValues(alpha: ground.spentBranchAlpha),
-    ),
-  ];
-
-  // A seam shades the inner edge of the kept ribbon rather than dividing it,
-  // so "still yours" is still one shape and still one number -- but it is
-  // its own path, drawn on top, and so its own branch to tap.
-  if (saved == SavedTreatment.seam) {
-    final seamW = keptW * savedOfKept;
-    savedPieces.add(
-      _FlowPiece(
-        ribbon(
-          topX + keptW - seamW,
-          splitX,
-          keptBotX + keptW - seamW,
-          keptBotX + keptW,
-        ),
-        SpendWiseColors.mine.withValues(alpha: ground.seamAlpha),
-      ),
-    );
-  }
-
-  final trunk = _FlowPiece(
-    Path()..addRect(Rect.fromLTWH(topX, topY, topW, barH)),
-    SpendWiseColors.fg,
-  );
-
-  if (asBranch) {
-    kept.add(
-      _FlowPiece(
-        Path()..addRect(Rect.fromLTWH(keptBotX, botY, liveKeptW, barH)),
-        SpendWiseColors.keep,
-      ),
-    );
-    savedPieces.add(
-      _FlowPiece(
-        Path()..addRect(
-          Rect.fromLTWH(keptBotX + liveKeptW + gap, botY, savedBotW, barH),
-        ),
-        SpendWiseColors.mine,
-      ),
-    );
-  } else {
-    kept.add(
-      _FlowPiece(
-        Path()..addRect(Rect.fromLTWH(keptBotX, botY, keptW, barH)),
-        SpendWiseColors.keep,
-      ),
-    );
-    // The inset marks the saved part of the footing itself: same bar, same
-    // total, a shaded portion and a tick where it divides -- a real, separate
-    // rectangle, so a real, separate branch to tap.
-    if (saved == SavedTreatment.inset) {
-      final insetW = keptW * savedOfKept;
-      savedPieces.add(
-        _FlowPiece(
-          Path()..addRect(
-            Rect.fromLTWH(keptBotX + keptW - insetW, botY, insetW, barH),
-          ),
-          SpendWiseColors.mine,
-        ),
-      );
-      savedPieces.add(
-        _FlowPiece(
-          Path()..addRect(
-            Rect.fromLTWH(keptBotX + keptW - insetW - 1, botY, 1, barH),
-          ),
-          SpendWiseColors.background,
-        ),
-      );
-    }
-  }
-  spend.add(
-    _FlowPiece(
-      Path()..addRect(Rect.fromLTWH(spentBotX, botY, spentW, barH)),
-      SpendWiseColors.spend,
-    ),
-  );
-
-  return _FlowGeometry(
-    trunk: trunk,
-    kept: kept,
-    spend: spend,
-    saved: savedPieces,
-  );
-}
-
-class _FlowShapePainter extends CustomPainter with GroundAware {
-  _FlowShapePainter({
-    required this.keptFraction,
-    required this.savedOfKept,
-    required this.saved,
-    required this.reveal,
-    this.wobbleBranch,
-    this.wobbleOffset = 0,
-  });
-
-  final double keptFraction;
-  final double savedOfKept;
-  final SavedTreatment saved;
-  final double reveal;
-
-  /// Which branch a tap has set wobbling, if any.
-  final _FlowBranch? wobbleBranch;
-
-  /// How far [wobbleBranch] is displaced right now, in logical pixels. Every
-  /// other branch, and the trunk, always draw at zero.
-  final double wobbleOffset;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    const barH = FlowGeometry.barH;
-    const topY = FlowGeometry.topY;
-
-    // `reveal` already widens the bottom bars out from the top one; clipping
-    // to a window that grows downward over the same value turns that widen
-    // into a pour -- the fill visibly travels from the received bar into its
-    // branches, rather than the branches simply arriving at full width. The
-    // window's top edge never rises above the bottom of the top bar, so the
-    // bar itself is never clipped, only what is still below it.
-    final pourTo = (topY + barH) + (h - (topY + barH)) * reveal;
-    canvas.save();
-    canvas.clipRect(Rect.fromLTWH(0, 0, w, pourTo));
-
-    final geometry = _buildFlowGeometry(
-      size: size,
-      keptFraction: keptFraction,
-      savedOfKept: savedOfKept,
-      saved: saved,
-      reveal: reveal,
-    );
-
-    final paint = Paint()..style = PaintingStyle.fill;
-    void drawBranch(List<_FlowPiece> pieces, _FlowBranch branch) {
-      final offset = branch == wobbleBranch
-          ? Offset(0, wobbleOffset)
-          : Offset.zero;
-      for (final piece in pieces) {
-        canvas.drawPath(
-          offset == Offset.zero ? piece.path : piece.path.shift(offset),
-          paint..color = piece.color,
-        );
-      }
-    }
-
-    drawBranch(geometry.kept, _FlowBranch.kept);
-    drawBranch(geometry.saved, _FlowBranch.saved);
-    drawBranch(geometry.spend, _FlowBranch.spend);
-    // The trunk they all hang from -- it never wobbles, so it is drawn
-    // straight from the geometry with no offset applied.
-    canvas.drawPath(geometry.trunk.path, paint..color = geometry.trunk.color);
-    canvas.restore();
-  }
-
-  /// Carries the values it was built with, so the proportions the ribbon is
-  /// currently painting can be read back -- by a debugger, and by the tests
-  /// that hold it to travelling between two splits rather than jumping, and
-  /// to wobbling one branch at a time.
-  @override
-  String toString() =>
-      '_FlowShapePainter(keptFraction: $keptFraction, '
-      'savedOfKept: $savedOfKept, reveal: $reveal, saved: ${saved.name}, '
-      'wobbleBranch: ${wobbleBranch?.name}, wobbleOffset: $wobbleOffset)';
-
-  @override
-  bool shouldRepaint(_FlowShapePainter old) =>
-      groundMoved(old) ||
-      old.keptFraction != keptFraction ||
-      old.savedOfKept != savedOfKept ||
-      old.saved != saved ||
-      old.reveal != reveal ||
-      old.wobbleBranch != wobbleBranch ||
-      old.wobbleOffset != wobbleOffset;
 }
 
 /// A month of running balance, drawn as steps: money does not drift, it lands
@@ -900,12 +316,7 @@ class SegmentBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (weights.isEmpty) return SizedBox(height: height);
-    // The same travel FlowShape gives its own kept/spent split, so a category
-    // taking a bigger bite of the month reads as the same kind of movement as
-    // the ribbon above it, not an unrelated jump cut beneath it.
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : FlowShape._morphDuration;
+    final duration = Motion.of(context, const Duration(milliseconds: 800));
     final total = weights.fold<double>(0, (sum, w) => sum + math.max(0.0, w));
     return SizedBox(
       height: height,
@@ -930,8 +341,10 @@ class SegmentBar extends StatelessWidget {
                   tween: Tween(end: widthFor(i)),
                   duration: duration,
                   curve: Curves.easeOutQuint,
-                  builder: (context, width, _) => SizedBox(
-                    width: width,
+                  // Shares rather than widths: a segment that joins mid-travel
+                  // squeezes the others instead of overflowing the bar.
+                  builder: (context, width, _) => Expanded(
+                    flex: math.max(1, (width * 1000).round()),
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: colors[i % colors.length],
