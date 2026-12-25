@@ -48,6 +48,7 @@ class ReviewRule {
     required this.id,
     required this.count,
     required this.unit,
+    required this.ask,
     required this.claim,
     required this.actions,
     this.evidence,
@@ -66,7 +67,10 @@ class ReviewRule {
   /// Reads under the count: "alerts from Meezan".
   final String unit;
 
-  /// What SpendWise believes about them, in the user's words.
+  /// The question, as one person would put it to another.
+  final String ask;
+
+  /// Why it is being asked: what SpendWise believes about them.
   final String claim;
 
   /// A verbatim sample so the belief is checkable, not asserted.
@@ -164,6 +168,9 @@ List<ReviewRule> buildReviewRules({
         id: 'redirect',
         count: misread.length,
         unit: _fromSource(misread),
+        ask: misread.length == 1
+            ? 'Did this money go out?'
+            : 'Did this money go out, all ${misread.length} times?',
         claim: 'Money "credited to" someone else, from your account.',
         evidence: _trim(sample.body),
         highlights: const ['credited to', 'from your account'],
@@ -218,6 +225,9 @@ List<ReviewRule> buildReviewRules({
         id: 'loan-${debt.id}',
         count: candidates.length,
         unit: _fromSource(candidates),
+        ask: incoming
+            ? 'Is this ${debt.counterparty} paying you back?'
+            : 'Is this you paying ${debt.counterparty} back?',
         claim: incoming
             ? '${debt.counterparty} has money out with you. This looks '
                   'like it coming back.'
@@ -269,6 +279,9 @@ List<ReviewRule> buildReviewRules({
         id: 'route',
         count: unrouted.length,
         unit: _fromSource(unrouted),
+        ask: unrouted.length == 1
+            ? 'Which account is this?'
+            : 'Which account are these?',
         claim: ownAccounts.isEmpty
             ? 'No account matched. You have not set one up yet.'
             : 'No account matched. Nothing here has reached a balance.',
@@ -298,9 +311,10 @@ List<ReviewRule> buildReviewRules({
       ReviewRule(
         id: 'transfer',
         count: ownMoves.length,
-        unit: ownMoves.length == 1
-            ? 'suspected own transfer'
-            : 'suspected own transfers',
+        unit: ownMoves.length == 1 ? 'transfer' : 'transfers',
+        ask: ownMoves.length == 1
+            ? 'Did you send this to yourself?'
+            : 'Did you send these to yourself?',
         claim: 'Money moved between accounts you own. Not spending.',
         evidence: _sampleTitles(ownMoves),
         alternative: 'Some went to someone else',
@@ -332,6 +346,9 @@ List<ReviewRule> buildReviewRules({
         id: 'categorize',
         count: uncategorised.length,
         unit: _fromSource(uncategorised),
+        ask: uncategorised.length == 1
+            ? 'What was this for?'
+            : 'What were these for?',
         claim: 'Read correctly, but not filed under anything yet.',
         evidence: _sampleTitles(uncategorised),
         alternative: 'They belong in different categories',
@@ -369,7 +386,8 @@ List<ReviewRule> buildReviewRules({
         count: group.length,
         unit: name.isEmpty
             ? (group.length == 1 ? 'alert' : 'alerts')
-            : 'from $name',
+            : (group.length == 1 ? 'entry from $name' : 'entries from $name'),
+        ask: group.length == 1 ? 'Is this right?' : 'Are these right?',
         claim: out == group.length
             ? 'Read as money out. The amounts and merchants look clean.'
             : out == 0
@@ -421,6 +439,7 @@ List<ReviewRule> buildReviewRules({
             ? (one ? 'alert' : 'alerts')
             : (one ? 'alert from $app' : 'alerts from $app'),
         // The line above already says how many, and from where.
+        ask: one ? 'Is this a payment?' : 'Are these payments?',
         claim: one
             ? 'This never reached your ledger.'
             : 'These never reached your ledger.',

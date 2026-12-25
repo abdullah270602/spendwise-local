@@ -999,6 +999,33 @@ void supportingShots() {
       await tester.pumpAndSettle();
       await shot.save('-6');
     });
+    if (suffix.isEmpty) {
+      still('asks-moves', (_) => ReviewPage(viewModel: _Asking()), (
+        tester,
+        shot,
+      ) async {
+        Future<void> roll(String name) async {
+          for (var ms = 0; ms <= 640; ms += 16) {
+            await tester.pump(const Duration(milliseconds: 16));
+            if (ms % 96 != 0) continue;
+            await shot.save('-$name-${'$ms'.padLeft(3, '0')}');
+          }
+          await tester.pumpAndSettle();
+        }
+
+        await tester.tap(find.text('Later'));
+        await roll('later');
+        await tester.tap(find.text('Later'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Drop all 2'));
+        await roll('drop');
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(FilledButton).first);
+        await roll('settle');
+        await tester.pump(const Duration(seconds: 5));
+      });
+    }
     still('prefs', (model) => SettingsScreen(viewModel: model), (
       tester,
       shot,
@@ -1199,6 +1226,12 @@ class _Asking extends LightModeFixture {
         status: 'review',
       ),
   ];
+
+  @override
+  List<AlertViewData> alerts({
+    String? packageName,
+    bool onlyUnresolved = true,
+  }) => unroutedAlerts;
 
   @override
   Map<String, String> unresolvedAlertStatuses(String? packageName) =>

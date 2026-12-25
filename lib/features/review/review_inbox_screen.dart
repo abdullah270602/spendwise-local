@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart' show DateFormat;
 
 import '../../app/category_tones.dart';
 import '../../app/failure_text.dart';
@@ -13,10 +12,12 @@ import '../../widgets/category_picker.dart';
 import '../../widgets/entry_mark.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
+import '../accounts/account_mark.dart';
 import '../capture/capture_state.dart';
 import '../settings/source_selection_screen.dart';
 import '../shell/spendwise_view_model.dart';
 import '../transactions/transaction_details_screen.dart';
+import 'alert_card.dart';
 import 'review_rules.dart';
 
 /// What the ledger held at one moment: how many entries it has, and how much
@@ -66,6 +67,9 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
   /// must not stand in front of the rest.
   final _later = <String>[];
 
+  /// How the question on screen will go.
+  _Exit _exit = _Exit.settled;
+
   /// The last answer, until it has had time to be read and taken back.
   _Receipt? receipt;
   Timer? _receiptTimer;
@@ -85,7 +89,19 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
     ];
   }
 
+  /// Read once for each question: an answer changes the ledger while the alert
+  /// it was given about is still on the table.
+  AlertSample _sampleFor(ReviewRule rule) {
+    if (_sample?.$1 != rule.id) {
+      _sample = (rule.id, AlertSample.of(rule, widget.viewModel));
+    }
+    return _sample!.$2;
+  }
+
+  (String, AlertSample)? _sample;
+
   void _putOff(ReviewRule rule) => setState(() {
+    _exit = _Exit.later;
     _later
       ..remove(rule.id)
       ..add(rule.id);
@@ -123,11 +139,14 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
               ),
             ),
           Expanded(
-            child: _CardStage(
+            child: _Table(
+              exit: _exit,
               child: rule != null
                   ? _Question(
                       key: ValueKey(rule.id),
                       rule: rule,
+                      sample: _sampleFor(rule),
+                      viewModel: widget.viewModel,
                       busyAction: applyingAction,
                       onApply: (action) => _apply(rule, action),
                       onAlternative: () => _alternative(rule),
@@ -220,6 +239,9 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
     setState(() {
       applying = rule;
       applyingAction = action;
+      _exit = decision.kind == ReviewDecisionKind.dismissSource
+          ? _Exit.dropped
+          : _Exit.settled;
     });
     try {
       await widget.viewModel.uiApplyReviewDecision(decision);
@@ -228,6 +250,7 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
         _Receipt(
           count: _settledBetween(decision, before, _read(decision)),
           of: before.waiting,
+          mark: _markFor(decision),
           lesson: widget.viewModel.uiTakeCategoryLesson(),
           undo: undo != null && undo.isNotEmpty ? undo : null,
         ),
@@ -245,6 +268,30 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
         });
       }
     }
+  }
+
+  /// What stands for the place an answer sent them.
+  Widget Function(double size) _markFor(ReviewDecision decision) {
+    final account = widget.viewModel.accounts
+        .where((item) => item.id == decision.accountId)
+        .firstOrNull;
+    if (account != null) {
+      return (size) => AccountMark(
+        viewModel: widget.viewModel,
+        account: account,
+        size: size,
+      );
+    }
+    if (decision.category case final category?) {
+      final tone = widget.viewModel.tonesFor([category]).of(category);
+      return (size) => CategoryMark(category, tone: tone, size: size);
+    }
+    final dropped = decision.kind == ReviewDecisionKind.dismissSource;
+    return (size) => Icon(
+      dropped ? Icons.delete_outline_rounded : Icons.check_circle_rounded,
+      size: size,
+      color: dropped ? SpendWiseColors.dim : SpendWiseColors.keep,
+    );
   }
 
   /// One question answered, folded back into the decision. Every other field
@@ -528,7 +575,19 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
                       ),
                     );
                   }
-                  return _AlertCard(alert: alerts[index - 1]);
+                  final alert = alerts[index - 1];
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: AlertCard(
+                      sample: AlertSample.ofAlert(alert),
+                      viewModel: widget.viewModel,
+                      note: [
+                        _status(alert),
+                        if (alert.reason case final why? when why.isNotEmpty)
+                          why,
+                      ].join('. '),
+                    ),
+                  );
                 },
               ),
             ),
@@ -656,6 +715,10 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: SpendWiseTheme.gutter,
                 ),
+                leading: AccountMark(
+                  viewModel: widget.viewModel,
+                  account: account,
+                ),
                 title: Text(account.name),
                 subtitle: Text(
                   [
@@ -739,45 +802,10 @@ class _SwipeHint extends StatelessWidget {
   );
 }
 
-/// One captured alert: when it arrived, what it said, and where it ended up.
-class _AlertCard extends StatelessWidget {
-  const _AlertCard({required this.alert});
-
-  final AlertViewData alert;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 24),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          '${DateFormat('d MMM, HH:mm').format(alert.observedAt)} · '
-          '${alert.sourceLabel} · ${_status(alert)}',
-          style: SpendWiseType.metaTight,
-        ),
-        const SizedBox(height: 6),
-        if (alert.title.isNotEmpty) ...[
-          Text(alert.title, style: SpendWiseType.rowStrong),
-          const SizedBox(height: 2),
-        ],
-        Text(
-          alert.body,
-          style: SpendWiseType.body.copyWith(color: SpendWiseColors.fg),
-        ),
-        if (alert.reason case final reason? when reason.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          Text(reason, style: SpendWiseType.meta),
-        ],
-      ],
-    ),
-  );
-
-  static String _status(AlertViewData alert) {
-    if (alert.reachedLedger) return alert.accountName ?? 'filed';
-    if (alert.ignored) return 'ignored';
-    return alert.accountName == null ? 'no account' : 'unread';
-  }
+String _status(AlertViewData alert) {
+  if (alert.reachedLedger) return 'In ${alert.accountName ?? 'your ledger'}';
+  if (alert.ignored) return 'Ignored';
+  return alert.accountName == null ? 'No account' : 'Not read';
 }
 
 /// A word at the end of a line, ending where the line does.
@@ -814,77 +842,71 @@ class _Remaining extends StatelessWidget {
   );
 }
 
-/// The alerts a question covers, one disc each, not glazed yet: nothing has a
-/// colour until somebody has said what it was.
-class _UnglazedPainter extends CustomPainter with GroundAware {
-  _UnglazedPainter(this.count);
+/// How a question leaves the screen.
+enum _Exit {
+  /// Taken up into the line that says it is settled.
+  settled,
 
-  final int count;
+  /// Let go of.
+  dropped,
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final radius = math.min(size.height / 2, 104.0);
-    const tilt = .42;
-    final edge = radius * tilt + 4;
-    // A long pile closes up rather than running off the card.
-    final step = count < 2
-        ? 0.0
-        : math.min(radius * .5, (size.width - edge * 2) / (count - 1));
-    for (var i = 0; i < count; i++) {
-      paintDisc(
-        canvas,
-        center: Offset(edge + step * i, size.height / 2),
-        radius: radius,
-        tilt: tilt,
-        thickness: 4,
-        color: Color.lerp(SpendWiseColors.bg, SpendWiseColors.fg, .3)!,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_UnglazedPainter old) =>
-      groundMoved(old) || old.count != count;
+  /// Put to the back of the pile.
+  later,
 }
 
-/// Shows one card at a time. The answered one leaves to the left, the way a
-/// dealt card does, and the next comes up from where it was waiting.
-class _CardStage extends StatelessWidget {
-  const _CardStage({required this.child});
+/// What the alert on the table is doing: arriving, or leaving in one of three
+/// ways. The words under it only ever fade.
+class _Moving extends InheritedWidget {
+  const _Moving({
+    required this.animation,
+    required this.exit,
+    required super.child,
+  });
 
+  /// 1 on the table, 0 off it.
+  final Animation<double> animation;
+
+  /// Null while it is the one being asked about.
+  final _Exit? exit;
+
+  static _Moving? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_Moving>();
+
+  @override
+  bool updateShouldNotify(_Moving old) =>
+      old.animation != animation || old.exit != exit;
+}
+
+/// Shows one question at a time, and moves the alert rather than the page.
+class _Table extends StatelessWidget {
+  const _Table({required this.exit, required this.child});
+
+  final _Exit exit;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: Motion.of(context, Motion.slow),
-    layoutBuilder: (current, previous) =>
-        Stack(fit: StackFit.expand, children: [?current, ...previous]),
+    duration: Motion.of(context, const Duration(milliseconds: 620)),
+    layoutBuilder: (current, previous) => Stack(
+      fit: StackFit.expand,
+      // An alert is taken up past the top of the table.
+      clipBehavior: Clip.none,
+      children: [?current, ...previous],
+    ),
     transitionBuilder: (card, animation) {
-      final arriving = card.key == child.key;
-      final travel = CurvedAnimation(
-        parent: animation,
-        curve: const Interval(.25, 1, curve: Motion.curve),
-        reverseCurve: Curves.easeOutCubic,
-      );
+      final here = card.key == child.key;
       return IgnorePointer(
-        ignoring: !arriving,
-        child: FadeTransition(
-          // One is gone before the other is legible: two questions overlaid
-          // is a smear.
-          opacity: CurvedAnimation(
-            parent: animation,
-            curve: Interval(arriving ? .35 : .6, 1),
-          ),
-          child: arriving
-              ? ScaleTransition(
-                  scale: Tween(begin: .95, end: 1.0).animate(travel),
-                  child: card,
-                )
-              : SlideTransition(
-                  position: Tween(
-                    begin: const Offset(-1, 0),
-                    end: Offset.zero,
-                  ).animate(travel),
+        ignoring: !here,
+        child: _Moving(
+          animation: animation,
+          exit: here ? null : exit,
+          child: card is _Question
+              ? card
+              : FadeTransition(
+                  opacity: CurvedAnimation(
+                    parent: animation,
+                    curve: const Interval(.45, 1),
+                  ),
                   child: card,
                 ),
         ),
@@ -899,12 +921,16 @@ class _Question extends StatelessWidget {
   const _Question({
     super.key,
     required this.rule,
+    required this.sample,
+    required this.viewModel,
     required this.busyAction,
     required this.onApply,
     required this.onAlternative,
   });
 
   final ReviewRule rule;
+  final AlertSample sample;
+  final SpendWiseViewModel viewModel;
 
   /// The answer that was tapped, while it runs, so the spinner is on the
   /// button that was touched and the others only wait.
@@ -925,15 +951,38 @@ class _Question extends StatelessWidget {
         constraints: BoxConstraints(
           minHeight: math.max(0, constraints.maxHeight - 22),
         ),
-        // The card takes whatever the answers leave, so the answers are
-        // always under the thumb and never at a different height.
+        // The alert lies in whatever the answers leave, so the answers are
+        // always under the thumb.
         child: IntrinsicHeight(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: _card(context)),
-              const SizedBox(height: 18),
-              ..._answers(context),
+              Expanded(
+                child: _Pile(
+                  count: rule.count,
+                  onTap: busyAction == null && rule.alternative != null
+                      ? onAlternative
+                      : null,
+                  child: AlertCard(
+                    sample: sample,
+                    viewModel: viewModel,
+                    highlights: rule.highlights,
+                    maxLines: 7,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 22),
+              _words(
+                context,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _asked(context),
+                    const SizedBox(height: 22),
+                    ..._answers(context),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -941,37 +990,36 @@ class _Question extends StatelessWidget {
     ),
   );
 
-  Widget _card(BuildContext context) => Panel(
-    padding: const EdgeInsets.all(24),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 84),
-            child: CustomPaint(
-              size: Size.infinite,
-              painter: _UnglazedPainter(math.min(rule.count, 24)),
+  /// Words leave before anything else does and arrive after it: two questions
+  /// laid over one another is a smear.
+  Widget _words(BuildContext context, {required Widget child}) {
+    final moving = _Moving.of(context);
+    return moving == null
+        ? child
+        : FadeTransition(
+            opacity: CurvedAnimation(
+              parent: moving.animation,
+              curve: Interval(moving.exit == null ? .5 : .7, 1),
             ),
-          ),
-        ),
-        const SizedBox(height: 22),
-        Text('${rule.count} ${rule.unit}', style: SpendWiseType.eyebrow),
-        const SizedBox(height: 8),
-        Text(
-          rule.claim,
-          style: SpendWiseType.statement,
-          // Already the largest thing here. Doubled, it pushes the answers it
-          // is asking for off the screen.
-          textScaler: MediaQuery.textScalerOf(context)
-              .clamp(maxScaleFactor: 1.4),
-        ),
-        if (rule.evidence case final evidence?) ...[
-          const SizedBox(height: 16),
-          _Evidence(text: evidence, highlights: rule.highlights),
-        ],
-      ],
-    ),
+            child: child,
+          );
+  }
+
+  Widget _asked(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('${rule.count} ${rule.unit}', style: SpendWiseType.eyebrow),
+      const SizedBox(height: 8),
+      Text(
+        rule.ask,
+        style: SpendWiseType.statement,
+        // Already the largest thing here. Doubled, it pushes the answers it
+        // is asking for off the screen.
+        textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4),
+      ),
+      const SizedBox(height: 8),
+      Text(rule.claim, style: SpendWiseType.body),
+    ],
   );
 
   List<Widget> _answers(BuildContext context) {
@@ -1022,11 +1070,129 @@ class _Question extends StatelessWidget {
   }
 }
 
+/// The alerts a question covers: the one being read, and the edges of up to
+/// two more under it. Tapping it opens the pile.
+class _Pile extends StatelessWidget {
+  const _Pile({required this.count, required this.onTap, required this.child});
+
+  final int count;
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final under = math.min(count - 1, 2);
+    final pile = Stack(
+      clipBehavior: Clip.none,
+      children: [
+        for (var i = under; i > 0; i--)
+          Positioned(
+            left: 12.0 * i,
+            right: 12.0 * i,
+            top: 24,
+            bottom: -9.0 * i,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Color.lerp(
+                  SpendWiseColors.surfaceRaised,
+                  SpendWiseColors.bg,
+                  .32 * i,
+                ),
+                borderRadius: SpendWiseRadius.panel,
+                border: Border.all(color: SpendWiseColors.line),
+              ),
+            ),
+          ),
+        Pressable(
+          onTap: onTap,
+          borderRadius: SpendWiseRadius.panel,
+          child: child,
+        ),
+      ],
+    );
+    final moving = _Moving.of(context);
+    if (moving == null) return Align(alignment: _rest, child: pile);
+    return AnimatedBuilder(
+      animation: moving.animation,
+      child: pile,
+      builder: (context, pile) => _moved(moving, pile!),
+    );
+  }
+
+  /// A little above the middle, where a thing being read is held.
+  static const _rest = Alignment(0, -.25);
+
+  Widget _moved(_Moving moving, Widget pile) {
+    final here = moving.animation.value;
+    final gone = 1 - here;
+    switch (moving.exit) {
+      case null:
+        // After the one before it has cleared the table.
+        final t = Motion.curve.transform(const Interval(.3, 1).transform(here));
+        return Align(
+          alignment: _rest,
+          child: Transform.translate(
+            offset: Offset(0, 34 * (1 - t)),
+            child: Transform.scale(
+              scale: .93 + .07 * t,
+              child: Opacity(
+                opacity: const Interval(.3, .6).transform(here),
+                child: pile,
+              ),
+            ),
+          ),
+        );
+      case _Exit.settled:
+        // Up and into the mark at the head of the line above.
+        final t = Curves.easeInOutCubic.transform(math.min(1, gone / .75));
+        return Align(
+          alignment: Alignment.lerp(_rest, Alignment.topCenter, t)!,
+          child: Transform.translate(
+            offset: Offset(0, -44 * t),
+            child: Transform.scale(
+              scale: 1 - .93 * t,
+              alignment: Alignment.topLeft,
+              child: Opacity(
+                opacity: 1 - const Interval(.6, 1).transform(t),
+                child: pile,
+              ),
+            ),
+          ),
+        );
+      case _Exit.dropped:
+        final t = Curves.easeInCubic.transform(math.min(1, gone / .6));
+        return Align(
+          alignment: _rest,
+          child: Transform.translate(
+            offset: Offset(0, 220 * t),
+            child: Transform.rotate(
+              angle: .07 * t,
+              child: Opacity(opacity: 1 - t, child: pile),
+            ),
+          ),
+        );
+      case _Exit.later:
+        final t = Curves.easeOutCubic.transform(math.min(1, gone / .7));
+        return Align(
+          alignment: _rest,
+          child: Transform.translate(
+            offset: Offset(0, -30 * t),
+            child: Transform.scale(
+              scale: 1 - .1 * t,
+              child: Opacity(opacity: 1 - t, child: pile),
+            ),
+          ),
+        );
+    }
+  }
+}
+
 /// What an answer did, counted from the ledger rather than assumed.
 class _Receipt {
   const _Receipt({
     required this.count,
     required this.of,
+    required this.mark,
     this.lesson,
     this.undo,
   });
@@ -1036,6 +1202,9 @@ class _Receipt {
   /// What the question covered. Usually [count]; when it is not, the
   /// shortfall is stated instead of rounded up.
   final int of;
+
+  /// Where they went: the account, the category, or that it is done.
+  final Widget Function(double size) mark;
 
   /// What the answer taught, when it taught anything. A correction that
   /// changes what the app will do next should not do it silently.
@@ -1068,6 +1237,7 @@ class _ReceiptLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
+      if (receipt.count > 0) ...[receipt.mark(24), const SizedBox(width: 10)],
       Expanded(
         child: Semantics(
           liveRegion: true,
@@ -1099,12 +1269,10 @@ class _LastReceipt extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Drawn to the gutter: a disc is half as wide as the box it sits in.
-        Transform.translate(
-          offset: const Offset(-12, 0),
-          child: Disc(color: SpendWiseColors.keep, size: 56),
-        ),
-        const SizedBox(height: 26),
+        if (receipt.count > 0) ...[
+          receipt.mark(56),
+          const SizedBox(height: 26),
+        ],
         Semantics(
           liveRegion: true,
           child: Text(receipt.text, style: SpendWiseType.statement),
@@ -1149,47 +1317,5 @@ class _SecondaryAction extends StatelessWidget {
             )
           : Text(action.label, textAlign: TextAlign.center),
     );
-  }
-}
-
-/// Quotes the alert verbatim and marks the phrases the decision turned on, so
-/// the user can see why SpendWise thinks what it thinks rather than trust it.
-class _Evidence extends StatelessWidget {
-  const _Evidence({required this.text, required this.highlights});
-
-  final String text;
-  final List<String> highlights;
-
-  @override
-  Widget build(BuildContext context) {
-    final base = SpendWiseType.body;
-    if (highlights.isEmpty) {
-      return Text(text, style: base);
-    }
-    final pattern = RegExp(
-      highlights.map(RegExp.escape).join('|'),
-      caseSensitive: false,
-    );
-    final spans = <TextSpan>[];
-    var cursor = 0;
-    for (final match in pattern.allMatches(text)) {
-      if (match.start > cursor) {
-        spans.add(TextSpan(text: text.substring(cursor, match.start)));
-      }
-      spans.add(
-        TextSpan(
-          text: match.group(0),
-          style: TextStyle(
-            color: SpendWiseColors.fg,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      );
-      cursor = match.end;
-    }
-    if (cursor < text.length) {
-      spans.add(TextSpan(text: text.substring(cursor)));
-    }
-    return Text.rich(TextSpan(style: base, children: spans));
   }
 }
