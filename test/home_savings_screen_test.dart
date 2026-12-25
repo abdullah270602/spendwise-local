@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/features/dashboard/dashboard_screen.dart';
 import 'package:spendwise/features/dashboard/home_savings.dart';
+import 'package:spendwise/features/dashboard/month_form.dart';
 import 'package:spendwise/features/settings/home_savings_screen.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
 import 'package:spendwise/widgets/chooser_kit.dart';
@@ -38,6 +39,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  MonthForm form(WidgetTester tester) =>
+      tester.widget<MonthForm>(find.byType(MonthForm));
+
   group('on Home', () {
     testWidgets('off draws nothing about savings', (tester) async {
       await pump(
@@ -49,11 +53,9 @@ void main() {
         ),
       );
       expect(find.textContaining('put away'), findsNothing);
-      expect(find.text('SAVINGS'), findsNothing);
-      expect(
-        tester.widget<FlowShape>(find.byType(FlowShape)).saved,
-        SavedTreatment.none,
-      );
+      expect(find.text('Savings'), findsNothing);
+      expect(form(tester).showsSaving, isFalse);
+      expect(form(tester).setsSavingAside, isFalse);
     });
 
     testWidgets('a balance is a band and never enters the shape', (
@@ -67,10 +69,10 @@ void main() {
           onOpenAccounts: () {},
         ),
       );
-      expect(find.text('SAVINGS'), findsOneWidget);
+      expect(find.text('Savings'), findsOneWidget);
       expect(
-        tester.widget<FlowShape>(find.byType(FlowShape)).saved,
-        SavedTreatment.none,
+        form(tester).showsSaving,
+        isFalse,
         reason: 'a balance must never enter a picture of flow',
       );
     });
@@ -87,17 +89,16 @@ void main() {
         ),
       );
       expect(find.textContaining('put away this period'), findsOneWidget);
-      expect(
-        tester.widget<FlowShape>(find.byType(FlowShape)).saved,
-        SavedTreatment.none,
-      );
+      expect(form(tester).showsSaving, isFalse);
+      expect(form(tester).setsSavingAside, isFalse);
     });
 
-    testWidgets('each shape treatment reaches the shape', (tester) async {
-      for (final (id, expected) in const [
-        ('siblings', SavedTreatment.branch),
-        ('divided', SavedTreatment.inset),
-        ('seam', SavedTreatment.seam),
+    testWidgets('each treatment reaches the form', (tester) async {
+      // Named on its own, saving leaves the discs as it leaves the figure.
+      // Kept inside, it is the rim of each disc and takes nothing off them.
+      for (final (id, aside, rim) in const [
+        ('siblings', true, false),
+        ('divided', false, true),
       ]) {
         await pump(
           tester,
@@ -107,10 +108,15 @@ void main() {
             onOpenAccounts: () {},
           ),
         );
-        final shape = tester.widget<FlowShape>(find.byType(FlowShape));
-        expect(shape.saved, expected, reason: id);
-        expect(shape.savedMinor, 4000000, reason: id);
+        expect(form(tester).setsSavingAside, aside, reason: id);
+        expect(form(tester).showsSaving, rim, reason: id);
+        expect(form(tester).trail.last.saved, 4000000, reason: id);
       }
+    });
+
+    test('a style that has gone still means what was chosen', () {
+      // "seam" drew the saved part inside what was kept. So does the rim.
+      expect(HomeSavingsStyle.fromId('seam'), HomeSavingsStyle.divided);
     });
 
     testWidgets('the two choices compose', (tester) async {
@@ -123,7 +129,7 @@ void main() {
           onOpenAccounts: () {},
         ),
       );
-      expect(find.text('AVAILABLE'), findsOneWidget);
+      expect(find.text('Available'), findsOneWidget);
       expect(find.textContaining('put away this period'), findsOneWidget);
     });
 
@@ -140,27 +146,30 @@ void main() {
           onOpenAccounts: () {},
         ),
       );
-      expect(find.text('AVAILABLE'), findsOneWidget);
-      expect(find.text('SAVED'), findsNothing);
+      expect(find.text('Available'), findsOneWidget);
+      expect(find.text('Saved'), findsNothing);
       expect(find.textContaining('put away'), findsNothing);
-      final shape = tester.widget<FlowShape>(find.byType(FlowShape));
-      expect(shape.saved, SavedTreatment.none);
-      expect(shape.keptMinor, (18000000 - 3500000) - 4000000);
+      expect(form(tester).showsSaving, isFalse);
+      expect(form(tester).setsSavingAside, isTrue);
+      expect(
+        find.text(formatMinor(18000000 - 3500000 - 4000000, cents: false)),
+        findsOneWidget,
+      );
     });
 
     testWidgets('"nothing underneath" means nothing', (tester) async {
-      // Even where the shape draws the saved slice. If you want the figure as
+      // Even where the form draws the saved part. If you want the figure as
       // well, you ask for it -- otherwise the group label is a lie.
       await pump(
         tester,
         DashboardScreen(
-          viewModel: _Fake(style: 'seam'),
+          viewModel: _Fake(style: 'divided'),
           onSeeLedger: () {},
           onOpenAccounts: () {},
         ),
       );
       expect(find.textContaining('put away'), findsNothing);
-      expect(find.text('SAVINGS'), findsNothing);
+      expect(find.text('Savings'), findsNothing);
     });
 
     testWidgets('money taken back out is a different sentence', (tester) async {
@@ -180,13 +189,13 @@ void main() {
   group('choosing it', () {
     testWidgets('both questions are asked, and named apart', (tester) async {
       await pump(tester, HomeSavingsScreen(viewModel: _Fake(style: 'off')));
-      expect(find.text('IN THE FIGURE'), findsOneWidget);
+      expect(find.text('In the figure'), findsOneWidget);
       for (final style in HomeSavingsStyle.values) {
         await tester.scrollUntilVisible(find.text(style.title), 120);
         expect(find.text(style.title), findsOneWidget, reason: style.id);
       }
-      await tester.scrollUntilVisible(find.text('UNDERNEATH'), 120);
-      expect(find.text('UNDERNEATH'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Underneath'), 120);
+      expect(find.text('Underneath'), findsOneWidget);
       for (final extra in HomeSavingsExtra.values) {
         await tester.scrollUntilVisible(find.text(extra.title), 120);
         expect(find.text(extra.title), findsOneWidget, reason: extra.id);
@@ -221,8 +230,8 @@ void main() {
       // other without being told.
       final viewModel = _Fake(style: 'off', extra: 'moved');
       await pump(tester, HomeSavingsScreen(viewModel: viewModel));
-      await choose(tester, HomeSavingsStyle.seam.title);
-      expect(viewModel.preferences['home_savings'], 'seam');
+      await choose(tester, HomeSavingsStyle.divided.title);
+      expect(viewModel.preferences['home_savings'], 'divided');
       expect(viewModel.preferences['home_savings_extra'], 'moved');
     });
 
@@ -230,7 +239,7 @@ void main() {
       tester,
     ) async {
       await pump(tester, HomeSavingsScreen(viewModel: _Fake(style: 'off')));
-      expect(find.byType(FlowShape), findsOneWidget);
+      expect(find.byType(MonthForm), findsOneWidget);
       expect(find.byType(ChooserScreen), findsOneWidget);
     });
 
@@ -244,25 +253,25 @@ void main() {
         find.text(HomeSavingsExtra.moved.title),
         120,
       );
-      expect(find.byType(FlowShape), findsOneWidget);
+      expect(find.byType(MonthForm), findsOneWidget);
     });
 
     testWidgets('the preview follows the selection', (tester) async {
       final viewModel = _Fake(style: 'off');
       await pump(tester, HomeSavingsScreen(viewModel: viewModel));
-      expect(find.text('STILL YOURS'), findsOneWidget);
-      expect(find.text('AVAILABLE'), findsNothing);
+      expect(find.text('Still yours'), findsOneWidget);
+      expect(find.text('Available'), findsNothing);
 
       await choose(tester, HomeSavingsStyle.available.title);
 
-      expect(find.text('AVAILABLE'), findsOneWidget);
-      expect(find.text('STILL YOURS'), findsNothing);
+      expect(find.text('Available'), findsOneWidget);
+      expect(find.text('Still yours'), findsNothing);
     });
 
     testWidgets('the figure travels to its new value rather than snapping', (
       tester,
     ) async {
-      // The shape and the figure are one statement. A ribbon that redraws
+      // The form and the figure are one statement. A picture that redraws
       // beside a number that jumps reads as two unrelated things happening.
       final viewModel = _Fake(style: 'off');
       await pump(tester, HomeSavingsScreen(viewModel: viewModel));
@@ -292,18 +301,14 @@ void main() {
       expect(find.text(after), findsOneWidget);
     });
 
-    testWidgets('and the ribbon redraws with it', (tester) async {
-      // A fresh key each time, so the shape draws itself in again instead of
-      // blinking into its new arrangement.
+    testWidgets('and the form changes with it', (tester) async {
       final viewModel = _Fake(style: 'off');
       await pump(tester, HomeSavingsScreen(viewModel: viewModel));
-      final first = tester.widget<FlowShape>(find.byType(FlowShape)).key;
+      expect(form(tester).showsSaving, isFalse);
 
-      await choose(tester, HomeSavingsStyle.seam.title);
+      await choose(tester, HomeSavingsStyle.divided.title);
 
-      final second = tester.widget<FlowShape>(find.byType(FlowShape)).key;
-      expect(second, isNot(first));
-      expect(second, isNotNull);
+      expect(form(tester).showsSaving, isTrue);
     });
 
     testWidgets('and it shows the real figures, not an abstraction', (

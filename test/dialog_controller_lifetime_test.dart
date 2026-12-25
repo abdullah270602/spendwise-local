@@ -139,6 +139,16 @@ class _Fake extends ChangeNotifier implements SpendWiseAdvancedViewModel {
   List<DebtViewData> get debts => const [];
 
   @override
+  List<TransactionViewData> get transactions => const [];
+
+  /// Settings says how many questions Review is holding.
+  @override
+  List<ReviewViewData> get reviews => const [];
+
+  @override
+  List<AlertViewData> get unroutedAlerts => const [];
+
+  @override
   DeletedAccountViewData? get lastDeletedAccount => null;
 
   @override

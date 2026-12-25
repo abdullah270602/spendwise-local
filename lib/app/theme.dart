@@ -211,7 +211,7 @@ abstract final class SpendWiseType {
   /// slashed, which reads as code; stylistic set 8 is the plain one.
   static const _tabular = [
     FontFeature.tabularFigures(),
-    FontFeature.stylisticSet(8),
+    FontFeature('ss08'),
   ];
 
   /// The answer on Home. One per app.

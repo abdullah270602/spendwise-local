@@ -5,6 +5,7 @@ import '../../app/ground.dart';
 import '../../app/theme.dart';
 import '../../main.dart';
 import '../../widgets/chooser_kit.dart';
+import '../../widgets/glaze_kit.dart';
 import '../dashboard/home_preview.dart';
 import '../dashboard/home_savings.dart';
 import '../shell/spendwise_view_model.dart';
@@ -58,32 +59,20 @@ class _BrightnessScreenState extends State<BrightnessScreen> {
         ),
       ),
       children: [
-        ChoiceGroup(
-          label: 'Ground',
-          caption: 'What everything else is drawn on.',
-          first: true,
-          children: [
-            for (final choice in BrightnessChoice.values)
-              ChoiceRow(
-                // No line of explanation under each. "Light", "Dark" and
-                // "Follow the system" are three words nobody needs helped
-                // with, and the swatch beside each one is already showing
-                // the answer.
-                title: choice.title,
-                selected: choice == brightnessChoice.value,
-                leading: _GroundSwatch(choice: choice),
-                onTap: () => _choose(choice),
-              ),
-          ],
-        ),
+        for (final choice in BrightnessChoice.values)
+          ChoiceRow(
+            title: choice.title,
+            selected: choice == brightnessChoice.value,
+            leading: _GroundSwatch(choice: choice),
+            onTap: () => _choose(choice),
+          ),
       ],
     );
   }
 }
 
-/// The ground and its ink, at swatch size.
-///
-/// System shows both halves, because both are answers it might give.
+/// Each ground with a disc standing on it, glazed the way that ground
+/// glazes it. System shows both, because both are answers it might give.
 class _GroundSwatch extends StatelessWidget {
   const _GroundSwatch({required this.choice});
 
@@ -96,21 +85,30 @@ class _GroundSwatch extends StatelessWidget {
       BrightnessChoice.light => const [Ground.paper],
       BrightnessChoice.dark => const [Ground.graphite],
     };
-    return SizedBox(
-      width: 34,
-      height: 22,
+    final palette = SpendWiseColors.palette;
+    return Container(
+      width: 52,
+      height: 34,
+      clipBehavior: Clip.antiAlias,
+      // The one ground this screen is already standing on has to stay
+      // visible against itself.
+      foregroundDecoration: BoxDecoration(
+        border: Border.all(color: SpendWiseColors.edge),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(10)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final ground in grounds)
             Expanded(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: ground.bg,
-                  border: Border.all(color: SpendWiseColors.edge),
-                ),
+              child: ColoredBox(
+                color: ground.bg,
                 child: Center(
-                  child: Container(width: 8, height: 2, color: ground.fg),
+                  child: Disc(
+                    size: 20,
+                    color: (ground.isLight ? palette.onPaper : palette).keep,
+                  ),
                 ),
               ),
             ),

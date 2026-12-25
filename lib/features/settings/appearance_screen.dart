@@ -65,7 +65,7 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
           case final change when change.isOn)
         change.title,
     ];
-    return parts.isEmpty ? 'Nothing but the figures' : parts.join('  ·  ');
+    return parts.isEmpty ? 'Nothing but the figures' : parts.join(' · ');
   }
 
   String get _savingsSummary {
@@ -78,7 +78,7 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
       legacyOn: viewModel.uiShowSavingsOnHome,
     );
     if (extra == HomeSavingsExtra.none) return style.title;
-    return '${style.title}  ·  ${extra.title}';
+    return '${style.title} · ${extra.title}';
   }
 
   @override
@@ -87,108 +87,74 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
     body: ListView(
       padding: EdgeInsets.fromLTRB(
         SpendWiseTheme.gutter,
-        18,
+        10,
         SpendWiseTheme.gutter,
-        32 + MediaQuery.viewPaddingOf(context).bottom,
+        14 + MediaQuery.viewPaddingOf(context).bottom,
       ),
       children: [
-        const SectionHeading('Home'),
-        const SizedBox(height: 8),
-        Card(
-          child: Column(
-            children: [
-              _Entry(
-                icon: Icons.date_range_outlined,
-                title: 'How much time Home shows',
-                value: viewModel.uiHomePeriod.title,
-                onTap: () => _open(HomePeriodScreen(viewModel: viewModel)),
-              ),
-              const Divider(height: 1, indent: 56),
-              _Entry(
-                icon: Icons.savings_outlined,
-                title: 'Savings on Home',
-                value: _savingsSummary,
-                onTap: () => _open(HomeSavingsScreen(viewModel: viewModel)),
-              ),
-              const Divider(height: 1, indent: 56),
-              _Entry(
-                icon: Icons.donut_small_outlined,
-                title: 'Categories on Home',
-                value: HomeCategories.fromId(
-                  viewModel.uiViewPreference('home_categories'),
-                ).title,
-                onTap: () => _open(HomeCategoriesScreen(viewModel: viewModel)),
-              ),
-            ],
-          ),
+        SettingsGroup(
+          title: 'Home',
+          children: [
+            SettingsRow(
+              icon: Icons.date_range_outlined,
+              title: 'How much time Home shows',
+              detail: viewModel.uiHomePeriod.title,
+              onTap: () => _open(HomePeriodScreen(viewModel: viewModel)),
+            ),
+            SettingsRow(
+              icon: Icons.savings_outlined,
+              title: 'Savings on Home',
+              detail: _savingsSummary,
+              onTap: () => _open(HomeSavingsScreen(viewModel: viewModel)),
+            ),
+            SettingsRow(
+              icon: Icons.donut_small_outlined,
+              title: 'Categories on Home',
+              detail: HomeCategories.fromId(
+                viewModel.uiViewPreference('home_categories'),
+              ).title,
+              onTap: () => _open(HomeCategoriesScreen(viewModel: viewModel)),
+            ),
+          ],
         ),
-        const SizedBox(height: 22),
-        const SectionHeading('Insights'),
-        const SizedBox(height: 8),
-        Card(
-          child: _Entry(
-            icon: Icons.insights_rounded,
-            title: 'What Insights shows',
-            value: _insightsSummary,
-            onTap: () => _open(
-              InsightsSectionsScreen(
-                viewModel: viewModel,
-                // Settings has no period of its own to offer, so the previews
-                // are drawn for the month, which is what Insights itself
-                // opens on.
-                resolution: AnalyticsResolution.thisMonth,
+        SettingsGroup(
+          title: 'Insights',
+          children: [
+            SettingsRow(
+              icon: Icons.insights_rounded,
+              title: 'What Insights shows',
+              detail: _insightsSummary,
+              onTap: () => _open(
+                InsightsSectionsScreen(
+                  viewModel: viewModel,
+                  // Settings has no period of its own to offer, so the
+                  // previews are drawn for the month, which is what Insights
+                  // itself opens on.
+                  resolution: AnalyticsResolution.thisMonth,
+                ),
               ),
             ),
-          ),
+          ],
         ),
-        const SizedBox(height: 22),
-        // Not under Home. Colour repaints every screen in the app, and it sat
-        // in the Home section only because that was the section that existed.
-        const SectionHeading('Everywhere'),
-        const SizedBox(height: 8),
-        Card(
-          child: Column(
-            children: [
-              _Entry(
-                icon: Icons.contrast_rounded,
-                title: 'Light or dark',
-                value: brightnessChoice.value.title,
-                onTap: () => _open(BrightnessScreen(viewModel: viewModel)),
-              ),
-              const Divider(height: 1, indent: 56),
-              _Entry(
-                icon: Icons.palette_outlined,
-                title: 'Colour',
-                value: SpendWiseColors.palette.name,
-                onTap: () => _open(PaletteScreen(viewModel: viewModel)),
-              ),
-            ],
-          ),
+        // Not under Home: both of these repaint every screen in the app.
+        SettingsGroup(
+          title: 'Everywhere',
+          children: [
+            SettingsRow(
+              icon: Icons.contrast_rounded,
+              title: 'Light or dark',
+              detail: brightnessChoice.value.title,
+              onTap: () => _open(BrightnessScreen(viewModel: viewModel)),
+            ),
+            SettingsRow(
+              icon: Icons.palette_outlined,
+              title: 'Colour',
+              detail: SpendWiseColors.palette.name,
+              onTap: () => _open(PaletteScreen(viewModel: viewModel)),
+            ),
+          ],
         ),
       ],
     ),
-  );
-}
-
-class _Entry extends StatelessWidget {
-  const _Entry({
-    required this.icon,
-    required this.title,
-    required this.value,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String value;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => ListTile(
-    leading: Icon(icon),
-    title: Text(title),
-    subtitle: Text(value),
-    trailing: const Icon(Icons.chevron_right_rounded),
-    onTap: onTap,
   );
 }

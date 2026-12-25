@@ -103,6 +103,16 @@ final _debitInCreditClothing = RegExp(
   caseSensitive: false,
 );
 
+/// The questions this ledger is waiting on, in the order they are asked.
+List<ReviewRule> reviewRulesFor(SpendWiseViewModel viewModel) =>
+    buildReviewRules(
+      transactions: viewModel.transactions,
+      reviews: viewModel.reviews,
+      accounts: viewModel.accounts,
+      unroutedAlerts: viewModel.uiUnroutedAlerts,
+      debts: viewModel.uiDebts,
+    );
+
 /// Groups everything still awaiting a decision into as few rules as possible.
 /// Order matters: a specific, confident rule must come before the catch-all,
 /// or every alert collapses into "confirm these" and the user learns nothing.
@@ -410,11 +420,10 @@ List<ReviewRule> buildReviewRules({
         unit: app == null
             ? (one ? 'alert' : 'alerts')
             : (one ? 'alert from $app' : 'alerts from $app'),
-        claim: app == null
-            ? 'Nothing here reached your ledger.'
-            : one
-            ? 'One alert from $app never reached your ledger.'
-            : '$count alerts from $app never reached your ledger.',
+        // The line above already says how many, and from where.
+        claim: one
+            ? 'This never reached your ledger.'
+            : 'These never reached your ledger.',
         evidence: stuck.isNotEmpty
             ? _trim(stuck.first.body)
             : _reasonOnly(review.description),

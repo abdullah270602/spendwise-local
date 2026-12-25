@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../app/failure_text.dart';
 import '../../app/theme.dart';
 import '../../security/app_lock.dart';
+import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
 
@@ -173,13 +174,13 @@ class _EraseScreenState extends State<EraseScreen> {
   );
 
   List<Widget> _pinGate() => [
-    const Eyebrow('First, your PIN'),
+    const Text('First, your PIN', style: SpendWiseType.statement),
     const SizedBox(height: 12),
     Text(
       'Erasing cannot be undone once it runs, so it asks for the PIN rather '
       'than a fingerprint. A fingerprint can be used on somebody who is '
       'asleep or unwilling.',
-      style: SpendWiseType.body.copyWith(fontSize: 13),
+      style: SpendWiseType.body,
     ),
     const SizedBox(height: 20),
     TextField(
@@ -195,22 +196,19 @@ class _EraseScreenState extends State<EraseScreen> {
   ];
 
   List<Widget> _confirmGate() => [
-    const Eyebrow('What goes'),
+    const Text('Everything goes.', style: SpendWiseType.statement),
     const SizedBox(height: 12),
     Text(
       'Every account, every transaction, every alert kept as evidence, the '
       'categories you taught it, the debts you recorded and every setting.',
-      style: SpendWiseType.body.copyWith(fontSize: 13),
+      style: SpendWiseType.body,
     ),
     const SizedBox(height: 12),
     Text(
       'There is no backup and no copy anywhere else. Nothing about this app '
       'has ever left the phone, which is the point of it, and it is also why '
       'nobody can get this back for you.',
-      style: SpendWiseType.body.copyWith(
-        fontSize: 13,
-        color: SpendWiseColors.spend,
-      ),
+      style: SpendWiseType.body.copyWith(color: SpendWiseColors.fg),
     ),
     const SizedBox(height: 24),
     const Eyebrow('Type $_word to continue'),
@@ -226,6 +224,7 @@ class _EraseScreenState extends State<EraseScreen> {
     const SizedBox(height: 18),
     PrimaryAction(
       label: 'Erase everything',
+      tone: SpendWiseColors.spend,
       onPressed: _typed.text.trim().toUpperCase() == _word ? _begin : null,
     ),
   ];
@@ -233,13 +232,26 @@ class _EraseScreenState extends State<EraseScreen> {
   List<Widget> _countdown() {
     final erasing = _stage == _Stage.erasing;
     return [
+      // What is left of the ledger's time, as the thing itself running out.
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Transform.translate(
+          offset: const Offset(-30, 0),
+          child: Disc(
+            color: SpendWiseColors.spend,
+            share: erasing ? 0 : _left.inSeconds / _grace.inSeconds,
+            size: 132,
+          ),
+        ),
+      ),
+      const SizedBox(height: 26),
       const Eyebrow('Erasing in'),
-      const SizedBox(height: 14),
+      const SizedBox(height: 4),
       Text(
         erasing ? 'now' : '${_left.inSeconds}',
         style: SpendWiseType.statement.copyWith(
-          fontSize: 64,
-          color: SpendWiseColors.spend,
+          fontSize: 54,
+          fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
       const SizedBox(height: 14),
@@ -248,7 +260,7 @@ class _EraseScreenState extends State<EraseScreen> {
             ? 'Removing everything from this device.'
             : 'Nothing has been deleted yet. Stopping now, leaving this '
                   'screen, or closing the app all cancel it.',
-        style: SpendWiseType.body.copyWith(fontSize: 13),
+        style: SpendWiseType.body,
       ),
       const SizedBox(height: 26),
       if (!erasing)

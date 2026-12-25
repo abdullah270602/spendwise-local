@@ -80,12 +80,9 @@ class _HomePeriodScreenState extends State<HomePeriodScreen> {
           if (figures.received == 0) ...[
             const SizedBox(height: 12),
             Text(
-              'Nothing arrived in this window, so there is no proportion to '
-              'show. Pick one that contains a payday.',
-              style: SpendWiseType.body.copyWith(
-                fontSize: 12.5,
-                color: SpendWiseColors.spend,
-              ),
+              'Nothing arrived in this window, so there is nothing to have '
+              'kept. Pick one with a payday in it.',
+              style: SpendWiseType.body,
             ),
           ],
         ],
@@ -144,35 +141,25 @@ class _DayRangeEditor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: 14, bottom: 20),
+    padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            const Eyebrow('Starts on the'),
-            const SizedBox(width: 10),
-            _DayStepper(
-              value: startDay,
-              min: 1,
-              max: 28,
-              onChanged: (value) => onChanged(value, endDay),
-            ),
-          ],
+        _DayStepper(
+          label: 'Starts on the',
+          value: startDay,
+          min: 1,
+          max: 28,
+          onChanged: (value) => onChanged(value, endDay),
         ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            const Eyebrow('Ends on the'),
-            const SizedBox(width: 10),
-            _DayStepper(
-              value: endDay,
-              min: 0,
-              max: 31,
-              zeroLabel: 'today',
-              onChanged: (value) => onChanged(startDay, value),
-            ),
-          ],
+        const SizedBox(height: 8),
+        _DayStepper(
+          label: 'Ends on the',
+          value: endDay,
+          min: 0,
+          max: 31,
+          zeroLabel: 'today',
+          onChanged: (value) => onChanged(startDay, value),
         ),
       ],
     ),
@@ -181,6 +168,7 @@ class _DayRangeEditor extends StatelessWidget {
 
 class _DayStepper extends StatelessWidget {
   const _DayStepper({
+    required this.label,
     required this.value,
     required this.min,
     required this.max,
@@ -188,6 +176,7 @@ class _DayStepper extends StatelessWidget {
     this.zeroLabel,
   });
 
+  final String label;
   final int value;
   final int min;
   final int max;
@@ -195,48 +184,27 @@ class _DayStepper extends StatelessWidget {
   final ValueChanged<int> onChanged;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(border: Border.all(color: SpendWiseColors.edge)),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _Step(
-          icon: Icons.remove_rounded,
-          onTap: value > min ? () => onChanged(value - 1) : null,
-        ),
-        SizedBox(
-          width: 58,
-          child: Text(
-            value == 0 ? (zeroLabel ?? '0') : '$value',
-            textAlign: TextAlign.center,
-            style: SpendWiseType.rowStrong.copyWith(fontSize: 14),
-          ),
-        ),
-        _Step(
-          icon: Icons.add_rounded,
-          onTap: value < max ? () => onChanged(value + 1) : null,
-        ),
-      ],
-    ),
-  );
-}
-
-class _Step extends StatelessWidget {
-  const _Step({required this.icon, required this.onTap});
-
-  final IconData icon;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    child: Padding(
-      padding: const EdgeInsets.all(9),
-      child: Icon(
-        icon,
-        size: 16,
-        color: onTap == null ? SpendWiseColors.line : SpendWiseColors.fg,
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(child: Eyebrow(label)),
+      IconButton(
+        tooltip: '$label, earlier',
+        onPressed: value > min ? () => onChanged(value - 1) : null,
+        icon: const Icon(Icons.remove_rounded, size: 20),
       ),
-    ),
+      ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 52),
+        child: Text(
+          value == 0 ? (zeroLabel ?? '0') : '$value',
+          textAlign: TextAlign.center,
+          style: SpendWiseType.rowStrong,
+        ),
+      ),
+      IconButton(
+        tooltip: '$label, later',
+        onPressed: value < max ? () => onChanged(value + 1) : null,
+        icon: const Icon(Icons.add_rounded, size: 20),
+      ),
+    ],
   );
 }

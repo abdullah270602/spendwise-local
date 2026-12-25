@@ -6,7 +6,10 @@ import 'package:intl/intl.dart';
 
 import '../../app/failure_text.dart';
 import '../../app/theme.dart';
+import '../../widgets/chooser_kit.dart';
+import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
+import '../../widgets/spendwise_components.dart';
 import '../shell/spendwise_view_model.dart';
 import '../insights/insights_layout.dart';
 import 'report_hero.dart';
@@ -89,35 +92,29 @@ class _ReportScreenState extends State<ReportScreen> {
           48 + MediaQuery.viewPaddingOf(context).bottom,
         ),
         children: [
-          Text(
-            'A PDF of what your money did, built on this device.',
-            style: SpendWiseType.body.copyWith(fontSize: 13.5),
-          ),
-          const SizedBox(height: 26),
           const Eyebrow('Period'),
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,
-            runSpacing: 8,
             children: [
               for (final option in ReportRange.values)
-                ChoiceChip(
-                  label: Text(
-                    option == ReportRange.custom && custom != null
-                        ? _customLabel(custom!)
-                        : option.title,
-                  ),
+                PickChip(
+                  label: option == ReportRange.custom && custom != null
+                      ? _customLabel(custom!)
+                      : option.title,
                   selected: range == option,
                   onSelected: (_) => _chooseRange(option),
                 ),
             ],
           ),
           const SizedBox(height: 26),
-          const Eyebrow('Template'),
+          const Eyebrow('It opens with'),
           const SizedBox(height: 10),
           for (final option in ReportTemplate.values)
-            _TemplateTile(
-              template: option,
+            ChoiceRow(
+              title: option.title,
+              detail: option.blurb,
+              leading: _TemplateThumb(template: option),
               selected: template == option,
               onTap: () => _chooseTemplate(option),
             ),
@@ -133,9 +130,9 @@ class _ReportScreenState extends State<ReportScreen> {
           ),
           const SizedBox(height: 14),
           Text(
-            'The file is written where you choose it. SpendWise never sends it '
-            'anywhere.',
-            style: SpendWiseType.body.copyWith(fontSize: 12),
+            'Made on this phone, and saved where you choose.',
+            textAlign: TextAlign.center,
+            style: SpendWiseType.meta,
           ),
         ],
       ),
@@ -227,60 +224,6 @@ class _ReportScreenState extends State<ReportScreen> {
       '${DateFormat('d MMM').format(value.end)}';
 }
 
-class _TemplateTile extends StatelessWidget {
-  const _TemplateTile({
-    required this.template,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final ReportTemplate template;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: InkWell(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          border: Border.all(
-            color: selected ? SpendWiseColors.fg : SpendWiseColors.edge,
-            width: selected ? 1.4 : 1,
-          ),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _TemplateThumb(template: template),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(template.title, style: SpendWiseType.rowStrong),
-                  const SizedBox(height: 3),
-                  Text(
-                    template.blurb,
-                    style: SpendWiseType.body.copyWith(fontSize: 12.5),
-                  ),
-                ],
-              ),
-            ),
-            if (selected)
-              Text(
-                '✓',
-                style: TextStyle(color: SpendWiseColors.keep, fontSize: 16),
-              ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
 /// A page-shaped hint of what comes out, drawn rather than screenshotted so it
 /// stays right when the palette changes.
 class _TemplateThumb extends StatelessWidget {
@@ -293,7 +236,10 @@ class _TemplateThumb extends StatelessWidget {
     width: 40,
     height: 54,
     padding: const EdgeInsets.all(5),
-    color: const Color(0xFFFAF9F6),
+    decoration: BoxDecoration(
+      color: const Color(0xFFFAF9F6),
+      borderRadius: BorderRadius.circular(5),
+    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -362,11 +308,7 @@ class _Preview extends StatelessWidget {
   final ReportData data;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.only(top: 14),
-    decoration: BoxDecoration(
-      border: Border(top: BorderSide(color: SpendWiseColors.edge)),
-    ),
+  Widget build(BuildContext context) => Panel(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -382,32 +324,30 @@ class _Preview extends StatelessWidget {
         if (data.isEmpty)
           Text(
             'No transactions fall inside these dates.',
-            style: SpendWiseType.body.copyWith(fontSize: 13),
+            style: SpendWiseType.body,
           )
         else
-          Row(
+          // A wrap, not a row: three figures side by side stop fitting the
+          // moment the text grows, and none of them may be cut short.
+          Wrap(
+            spacing: 26,
+            runSpacing: 12,
             children: [
-              Expanded(
-                child: _Stat(
-                  label: 'In',
-                  value: formatMinor(data.receivedMinor, cents: false),
-                  tone: SpendWiseColors.keep,
-                ),
+              _Stat(
+                label: 'In',
+                value: formatMinor(data.receivedMinor, cents: false),
+                tone: SpendWiseColors.keep,
               ),
-              Expanded(
-                child: _Stat(
-                  label: 'Out',
-                  value: formatMinor(data.spentMinor, cents: false),
-                  tone: SpendWiseColors.spend,
-                ),
+              _Stat(
+                label: 'Out',
+                value: formatMinor(data.spentMinor, cents: false),
+                tone: SpendWiseColors.spend,
               ),
               if (data.movedMinor > 0)
-                Expanded(
-                  child: _Stat(
-                    label: 'Moved',
-                    value: formatMinor(data.movedMinor, cents: false),
-                    tone: SpendWiseColors.mine,
-                  ),
+                _Stat(
+                  label: 'Moved',
+                  value: formatMinor(data.movedMinor, cents: false),
+                  tone: SpendWiseColors.mine,
                 ),
             ],
           ),
@@ -431,7 +371,7 @@ class _Stat extends StatelessWidget {
       const SizedBox(height: 3),
       Text(
         value,
-        style: SpendWiseType.rowStrong.copyWith(fontSize: 16, color: tone),
+        style: SpendWiseType.amount.copyWith(fontSize: 17, color: tone),
       ),
     ],
   );

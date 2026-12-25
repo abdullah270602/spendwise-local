@@ -36,7 +36,7 @@ void main() {
     await tester.pumpWidget(host(model));
 
     // Three alerts, one question -- the whole point of the redesign.
-    expect(find.text('3 alerts, 1 decision.'), findsOneWidget);
+    expect(find.text('1 question'), findsOneWidget);
 
     await tester.tap(find.text('Confirm all 3'));
     await tester.pumpAndSettle();
@@ -51,6 +51,45 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     expect(find.text('Nothing needs you.'), findsOneWidget);
+  });
+
+  testWidgets('one question at a time, and Later loses none of them', (
+    tester,
+  ) async {
+    final model = _FakeReviewViewModel([
+      transaction('tx-1'),
+      TransactionViewData(
+        id: 'tx-2',
+        title: 'To Sample Owner',
+        subtitle: 'NayaPay',
+        amount: const MoneyViewData(5000),
+        kind: TransactionKind.transfer,
+        occurredAt: DateTime.utc(2026, 8, 23),
+        category: 'Between your accounts',
+        accountName: 'NayaPay',
+        isReviewed: false,
+      ),
+    ]);
+    await tester.pumpWidget(host(model));
+
+    const move = 'Yes, that was my own move';
+    expect(find.text('2 questions'), findsOneWidget);
+    expect(find.text(move), findsOneWidget);
+    expect(find.text('Confirm it'), findsNothing);
+
+    await tester.tap(find.text('Later'));
+    await tester.pumpAndSettle();
+    expect(find.text('Confirm it'), findsOneWidget);
+    expect(find.text(move), findsNothing);
+    expect(model.confirmed, isEmpty, reason: 'putting off is not answering');
+
+    await tester.tap(find.text('Confirm it'));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(model.confirmed, {'tx-1'});
+    expect(find.text(move), findsOneWidget, reason: 'it comes back round');
+    expect(find.text('1 question'), findsOneWidget);
+    expect(find.text('Later'), findsNothing, reason: 'later than what');
   });
 
   testWidgets('swiping right in the one-by-one sheet confirms an alert', (

@@ -4,6 +4,7 @@ import '../../app/palette.dart';
 import '../../app/theme.dart';
 import '../../main.dart';
 import '../../widgets/chooser_kit.dart';
+import '../../widgets/glaze_kit.dart';
 import '../dashboard/home_preview.dart';
 import '../dashboard/home_savings.dart';
 import '../shell/spendwise_view_model.dart';
@@ -54,28 +55,22 @@ class _PaletteScreenState extends State<PaletteScreen> {
         ),
       ),
       children: [
-        ChoiceGroup(
-          label: 'Palette',
-          caption: 'Kept, moved between your own accounts, and gone.',
-          first: true,
-          children: [
-            for (final palette in SpendWisePalette.all)
-              ChoiceRow(
-                title: palette.name,
-                detail: palette.blurb,
-                selected: palette.id == SpendWiseColors.palette.id,
-                tone: SpendWiseColors.lit(palette).keep,
-                leading: _Swatch(palette: palette),
-                onTap: () => _choose(palette),
-              ),
-          ],
-        ),
+        for (final palette in SpendWisePalette.all)
+          ChoiceRow(
+            title: palette.name,
+            detail: palette.blurb,
+            selected: palette.id == SpendWiseColors.palette.id,
+            tone: SpendWiseColors.lit(palette).keep,
+            leading: _Swatch(palette: palette),
+            onTap: () => _choose(palette),
+          ),
       ],
     );
   }
 }
 
-/// The three tones in the order the app uses them.
+/// Kept, gone, and moved between your own accounts, overlapped the way discs
+/// sit on Home.
 class _Swatch extends StatelessWidget {
   const _Swatch({required this.palette});
 
@@ -87,17 +82,18 @@ class _Swatch extends StatelessWidget {
     // it. A row of pale dark-ground tones on paper is a picture of a
     // different app, and choosing by it means choosing blind.
     final drawn = SpendWiseColors.lit(palette);
+    const size = 32.0, step = 11.0;
     return SizedBox(
-      width: 34,
-      height: 22,
-      // Stretch, or a childless ColoredBox inside Expanded gets a tight width
-      // and the swatch collapses to nothing.
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      width: size / 2 + step * 2 + 4,
+      height: size,
+      child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          Expanded(flex: 5, child: ColoredBox(color: drawn.keep)),
-          Expanded(flex: 2, child: ColoredBox(color: drawn.mine)),
-          Expanded(flex: 3, child: ColoredBox(color: drawn.spend)),
+          for (final (i, tone) in [drawn.keep, drawn.spend, drawn.mine].indexed)
+            Positioned(
+              left: step * i - size / 4 + 3,
+              child: Disc(color: tone, size: size),
+            ),
         ],
       ),
     );
