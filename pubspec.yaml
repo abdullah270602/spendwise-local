@@ -39,6 +39,7 @@ flutter:
     - assets/fonts/
   shaders:
     - shaders/pool_basin.frag
+    - shaders/wallet_leather.frag
   fonts:
     - family: GlazeSans
       fonts:
