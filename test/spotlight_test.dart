@@ -44,13 +44,13 @@ void main() {
     tester,
   ) async {
     final entered = await start(tester);
-    expect(find.text('1 OF 3'), findsOneWidget);
+    expect(find.text('1 of 3'), findsOneWidget);
     expect(find.text('Stop 0'), findsOneWidget);
     expect(entered, ['Stop 0']);
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(find.text('2 OF 3'), findsOneWidget);
+    expect(find.text('2 of 3'), findsOneWidget);
     expect(entered, ['Stop 0', 'Stop 1']);
 
     await tester.tap(find.text('Next'));
@@ -82,8 +82,16 @@ void main() {
     expect(find.text('Skip'), findsOneWidget);
 
     await tester.tap(find.text('Skip'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    // Over at once, though it is still fading: the app underneath is already
+    // answering, so nothing has to wait for the scrim to finish leaving.
     expect(Spotlight.isRunning, isFalse);
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 of 3'), findsOneWidget);
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    expect(find.text('Skip'), findsNothing);
   });
 
   testWidgets('a tap anywhere advances', (tester) async {
@@ -92,7 +100,7 @@ void main() {
     await start(tester);
     await tester.tapAt(const Offset(200, 120));
     await tester.pumpAndSettle();
-    expect(find.text('2 OF 3'), findsOneWidget);
+    expect(find.text('2 of 3'), findsOneWidget);
   });
 
   testWidgets('back leaves the tour instead of the screen under it', (
@@ -138,7 +146,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('First'), findsNothing);
     expect(find.text('Second'), findsOneWidget);
-    expect(find.text('1 OF 2'), findsOneWidget);
+    expect(find.text('1 of 2'), findsOneWidget);
 
     await tester.tap(find.text('Skip'));
     await tester.pumpAndSettle();

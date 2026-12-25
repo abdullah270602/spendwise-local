@@ -434,6 +434,16 @@ class _AmountField extends StatelessWidget {
 /// keyboards that offer one. Anything else unexpected is left for the
 /// validator to refuse rather than silently repaired.
 class GroupedAmountFormatter extends TextInputFormatter {
+  /// Commas between the thousands of a plain figure, decimals left alone.
+  static String group(String plain) {
+    final parts = plain.split('.');
+    parts[0] = parts[0].replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+$)'),
+      (_) => ',',
+    );
+    return parts.join('.');
+  }
+
   @override
   TextEditingValue formatEditUpdate(
     TextEditingValue old,
@@ -456,11 +466,7 @@ class GroupedAmountFormatter extends TextInputFormatter {
     if (parts.length > 2 || parts.any((p) => p.contains(RegExp(r'\D')))) {
       return next;
     }
-    parts[0] = parts[0].replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+$)'),
-      (_) => ',',
-    );
-    final grouped = parts.join('.');
+    final grouped = group(parts.join('.'));
     // Keep the caret in front of the same digits it was in front of.
     var at = grouped.length;
     for (var left = after; left > 0; at--) {

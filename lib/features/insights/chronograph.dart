@@ -86,7 +86,7 @@ class _ChronographState extends State<Chronograph>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Checked once, the same way FlowShape and AnimatedMinor already do --
+    // Checked once, the same way AnimatedMinor does --
     // MediaQuery can change later (a user can flip the OS setting while the
     // screen is open), but an entrance that already ran is not replayed
     // retroactively, only future selection crossfades honour the new value.

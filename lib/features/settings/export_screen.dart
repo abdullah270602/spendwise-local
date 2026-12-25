@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
 import '../../app/failure_text.dart';
 import '../../app/theme.dart';
+import '../../widgets/shape_kit.dart';
 import '../../widgets/spendwise_components.dart';
 import '../shell/spendwise_view_model.dart';
 
@@ -21,165 +23,128 @@ class _ExportScreenState extends State<ExportScreen> {
   bool evidence = false, busy = false;
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Export ledger')),
+    appBar: AppBar(title: const Text('Export data')),
     body: SafeArea(
       top: false,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(
           SpendWiseTheme.gutter,
-          8,
+          10,
           SpendWiseTheme.gutter,
           48,
         ),
         children: [
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: SpendWiseColors.warning.withValues(alpha: .1),
-              border: Border.all(
-                color: SpendWiseColors.warning.withValues(alpha: .3),
-              ),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.warning_amber_rounded,
-                  color: SpendWiseColors.warning,
-                ),
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Text(
-                    'Exports are readable files and are not protected by SpendWise encryption. Store and share them carefully.',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text('Format', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          SegmentedButton<ExportFormat>(
-            segments: const [
-              ButtonSegment(
-                value: ExportFormat.csv,
-                label: Text('CSV'),
-                icon: Icon(Icons.table_view_outlined),
-              ),
-              ButtonSegment(
-                value: ExportFormat.json,
-                label: Text('JSON'),
-                icon: Icon(Icons.data_object_rounded),
-              ),
-            ],
-            selected: {format},
-            onSelectionChanged: (v) => setState(() => format = v.first),
-          ),
-          const SizedBox(height: 18),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Date range'),
-            subtitle: Text(
-              range == null
-                  ? 'All dates'
-                  : '${_date(range!.start)} – ${_date(range!.end)}',
-            ),
-            trailing: const Icon(Icons.date_range_outlined),
-            onTap: () async {
-              final result = await showDateRangePicker(
-                context: context,
-                firstDate: DateTime(2000),
-                lastDate: DateTime.now(),
-              );
-              if (result != null) setState(() => range = result);
-            },
-          ),
-          if (range != null)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => setState(() => range = null),
-                icon: const Icon(Icons.close_rounded),
-                label: const Text('Clear date range'),
-              ),
-            ),
-          const Divider(),
-          const SizedBox(height: 10),
-          Text('Accounts', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 7,
+          SettingsGroup(
+            title: 'Format',
             children: [
-              for (final a in widget.viewModel.accounts)
-                FilterChip(
-                  label: Text(a.name),
-                  selected: accountIds.contains(a.id),
-                  onSelected: (v) => setState(
-                    () => v ? accountIds.add(a.id) : accountIds.remove(a.id),
-                  ),
-                ),
+              PickRow(
+                icon: Icons.table_view_outlined,
+                title: 'CSV',
+                detail: 'Opens in any spreadsheet',
+                selected: format == ExportFormat.csv,
+                onTap: () => setState(() => format = ExportFormat.csv),
+              ),
+              PickRow(
+                icon: Icons.data_object_rounded,
+                title: 'JSON',
+                detail: 'For another program to read',
+                selected: format == ExportFormat.json,
+                onTap: () => setState(() => format = ExportFormat.json),
+              ),
             ],
           ),
-          const SizedBox(height: 18),
+          SettingsGroup(
+            title: 'What goes in',
+            children: [
+              ListTile(
+                leading: const Icon(Icons.date_range_outlined, size: 22),
+                title: const Text('Dates'),
+                subtitle: Text(
+                  range == null
+                      ? 'All of them'
+                      : '${_date(range!.start)} to ${_date(range!.end)}',
+                ),
+                trailing: range == null
+                    ? const Icon(Icons.chevron_right_rounded, size: 20)
+                    : IconButton(
+                        tooltip: 'Clear dates',
+                        onPressed: () => setState(() => range = null),
+                        icon: const Icon(Icons.close_rounded, size: 20),
+                      ),
+                onTap: _pickDates,
+              ),
+              SwitchListTile(
+                secondary: const Icon(Icons.format_quote_rounded, size: 22),
+                title: const Text('Original alerts'),
+                subtitle: const Text(
+                  'Word for word, and how each one was read',
+                ),
+                value: evidence,
+                onChanged: (v) => setState(() => evidence = v),
+              ),
+            ],
+          ),
+          _filter('Only these accounts', {
+            for (final a in widget.viewModel.accounts) a.id: a.name,
+          }, accountIds),
+          _filter('Only these kinds', {
+            for (final kind in TransactionKind.values)
+              kind: titleCase(kind.name),
+          }, kinds),
+          _filter('Only these categories', {
+            for (final t in widget.viewModel.transactions)
+              t.category: t.category,
+          }, categories),
+          PrimaryAction(label: 'Create export', busy: busy, onPressed: _export),
+          const SizedBox(height: 14),
           Text(
-            'Transaction types',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 7,
-            children: [
-              for (final value in TransactionKind.values)
-                FilterChip(
-                  label: Text(titleCase(value.name)),
-                  selected: kinds.contains(value),
-                  onSelected: (v) => setState(
-                    () => v ? kinds.add(value) : kinds.remove(value),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Text('Categories', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 7,
-            children: [
-              for (final value
-                  in widget.viewModel.transactions
-                      .map((t) => t.category)
-                      .toSet())
-                FilterChip(
-                  label: Text(value),
-                  selected: categories.contains(value),
-                  onSelected: (v) => setState(
-                    () => v ? categories.add(value) : categories.remove(value),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Include raw evidence'),
-            subtitle: const Text(
-              'Adds notification/import text and parser reasoning',
-            ),
-            value: evidence,
-            onChanged: (v) => setState(() => evidence = v),
-          ),
-          const SizedBox(height: 18),
-          FilledButton.icon(
-            onPressed: busy ? null : _export,
-            icon: const Icon(Icons.download_rounded),
-            label: Text(busy ? 'Preparing…' : 'Create export'),
+            'The file is not encrypted. Anyone who has it can read it.',
+            textAlign: TextAlign.center,
+            style: SpendWiseType.meta,
           ),
         ],
       ),
     ),
   );
+
+  /// Nothing chosen means nothing is left out, which is why these say "only".
+  Widget _filter<T>(String title, Map<T, String> options, Set<T> chosen) =>
+      options.isEmpty
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(bottom: 26),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SectionHeading(title),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final MapEntry(:key, :value) in options.entries)
+                    PickChip(
+                      label: value,
+                      selected: chosen.contains(key),
+                      onSelected: (on) => setState(
+                        () => on ? chosen.add(key) : chosen.remove(key),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+
+  Future<void> _pickDates() async {
+    final result = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now(),
+      initialDateRange: range,
+    );
+    if (result != null && mounted) setState(() => range = result);
+  }
+
   Future<void> _export() async {
     setState(() => busy = true);
     try {
@@ -213,5 +178,5 @@ class _ExportScreenState extends State<ExportScreen> {
     }
   }
 
-  static String _date(DateTime d) => '${d.day}/${d.month}/${d.year}';
+  static String _date(DateTime d) => DateFormat('d MMM y').format(d);
 }

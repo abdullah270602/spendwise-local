@@ -72,7 +72,7 @@ class _MixingDeskState extends State<MixingDesk>
     _armed = true;
     // A raw AnimationController gets none of the help Flutter gives the
     // Animated* widgets, so reduced motion has to be honoured by hand here,
-    // exactly as FlowShape and AnimatedMinor already do.
+    // exactly as AnimatedMinor does.
     if (MediaQuery.disableAnimationsOf(context)) {
       _entry.value = 1;
     } else {

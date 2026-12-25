@@ -48,10 +48,9 @@ void main() {
   });
 
   test('the mark on the splash is visible on the ground it lands on', () {
-    // The trap this is here for: the mark's kept band is the app's near-white
-    // #E9E7E2, and a splash that merely changed its background colour would
-    // have drawn white on paper — an empty window with a thin clay thread
-    // floating in it, which looks far more broken than a dark flash does.
+    // The trap this is here for: changing the ground without the mark leaves
+    // an empty window, which looks far more broken than a dark flash does. The
+    // front disc carries it; the three behind recede on purpose.
     final day = read('values/colors.xml');
     final night = read('values-night/colors.xml');
 

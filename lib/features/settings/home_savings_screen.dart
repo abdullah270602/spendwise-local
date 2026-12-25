@@ -8,7 +8,7 @@ import '../shell/spendwise_view_model.dart';
 /// Two questions about saving, not one list of seven.
 ///
 /// Whether saving comes out of the figure and whether an extra line appears
-/// beneath the shape are unrelated decisions, and folding them into a single
+/// beneath the form are unrelated decisions, and folding them into a single
 /// run of options meant every choice silently cancelled a choice you had not
 /// realised you were making. Separated, they compose: you can show only what
 /// you can spend *and* still see what you put away.
@@ -100,7 +100,7 @@ class _HomeSavingsScreenState extends State<HomeSavingsScreen> {
         ),
         ChoiceGroup(
           label: 'Underneath',
-          caption: 'An extra line below the shape. It changes no figure above.',
+          caption: 'An extra line below the form. It changes no figure above.',
           children: [
             for (final option in HomeSavingsExtra.values)
               ChoiceRow(

@@ -50,20 +50,13 @@ class _HomeCategoriesScreenState extends State<HomeCategoriesScreen> {
         tones: viewModel.tonesFor(spending.map((item) => item.category)),
       ),
       children: [
-        ChoiceGroup(
-          label: 'Under the figures',
-          caption: 'How much of where the money went Home draws.',
-          first: true,
-          children: [
-            for (final style in HomeCategories.values)
-              ChoiceRow(
-                title: style.title,
-                detail: style.detail,
-                selected: style == current,
-                onTap: () => _choose(style),
-              ),
-          ],
-        ),
+        for (final style in HomeCategories.values)
+          ChoiceRow(
+            title: style.title,
+            detail: style.detail,
+            selected: style == current,
+            onTap: () => _choose(style),
+          ),
       ],
     );
   }

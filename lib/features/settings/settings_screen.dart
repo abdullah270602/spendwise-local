@@ -13,6 +13,8 @@ import 'app_lock_screen.dart';
 import 'parser_health_screen.dart';
 import 'source_selection_screen.dart';
 import '../reports/report_screen.dart';
+import '../review/review_inbox_screen.dart';
+import '../review/review_rules.dart';
 import 'appearance_screen.dart';
 import 'erase_screen.dart';
 import 'export_screen.dart';
@@ -34,223 +36,94 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   SpendWiseViewModel get viewModel => widget.viewModel;
 
-  /// Both halves of the savings choice in one line, because the row has one
-  /// line and hiding half the answer is how a setting becomes a surprise.
+  Future<void> _open(Widget screen) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => screen),
+    );
+    if (mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Settings & privacy')),
-    body: ListView(
-      padding: const EdgeInsets.fromLTRB(
-        SpendWiseTheme.gutter,
-        8,
-        SpendWiseTheme.gutter,
-        48,
-      ),
-      children: [
-        const PrivacyBanner(),
-        const SizedBox(height: 22),
-        // First, above everything a person might come here to change: the
-        // place that explains what any of it does.
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.menu_book_outlined),
-            title: const Text('How SpendWise works'),
-            subtitle: const Text(
-              'Worked examples, step by step, and what it never does',
-            ),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => HelpScreen(viewModel: viewModel),
-              ),
-            ),
-          ),
+    // Access is granted in Android's own settings, so this screen has to
+    // notice a change it did not make.
+    body: ListenableBuilder(
+      listenable: viewModel,
+      builder: (context, _) => ListView(
+        padding: EdgeInsets.fromLTRB(
+          SpendWiseTheme.gutter,
+          10,
+          SpendWiseTheme.gutter,
+          40 + MediaQuery.viewPaddingOf(context).bottom,
         ),
-        const SizedBox(height: 22),
-        const SectionHeading('Capture'),
-        const SizedBox(height: 8),
-        Card(
-          child: Column(
+        children: [
+          // First, above everything a person might come here to change: the
+          // place that explains what any of it does.
+          SettingsGroup(
             children: [
-              ListTile(
-                leading: const Icon(Icons.notifications_outlined),
-                title: const Text('Notification access'),
-                subtitle: Text(
-                  viewModel.notificationAccessGranted
-                      ? 'Enabled'
-                      : 'Required for automatic capture',
-                ),
-                trailing: TextButton(
-                  onPressed: viewModel.requestNotificationAccess,
-                  child: Text(
-                    viewModel.notificationAccessGranted ? 'Manage' : 'Enable',
-                  ),
-                ),
-              ),
-              const Divider(height: 1, indent: 56),
-              ListTile(
-                leading: const Icon(Icons.apps_rounded),
-                title: const Text('Notification sources'),
-                subtitle: Text(
-                  '${viewModel.sources.where((s) => s.enabled).length} enabled',
-                ),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => SourceSelectionScreen(viewModel: viewModel),
-                  ),
-                ),
-              ),
-              const Divider(height: 1, indent: 56),
-              ListTile(
-                leading: const Icon(Icons.rule_rounded),
-                title: const Text('Reading accuracy'),
-                subtitle: const Text(
-                  'How much of each app SpendWise reads on its own',
-                ),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => ParserHealthScreen(viewModel: viewModel),
-                  ),
-                ),
+              SettingsRow(
+                icon: Icons.menu_book_outlined,
+                title: 'How SpendWise works',
+                onTap: () => _open(HelpScreen(viewModel: viewModel)),
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 22),
-        const SectionHeading('Security'),
-        const SizedBox(height: 8),
-        Builder(
-          builder: (context) {
-            final lock = AppLockScope.maybeOf(context);
-            return Card(
-              child: ListTile(
-                leading: const Icon(Icons.lock_outline_rounded),
-                title: const Text('App lock'),
-                subtitle: Text(
-                  lock == null
-                      ? 'Unavailable'
-                      : lock.enabled
-                      ? '${lock.biometricsEnabled ? 'PIN and fingerprint' : 'PIN'}'
-                            ', ${lock.delay.title.toLowerCase()}'
-                      : 'Off',
-                ),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: lock == null
-                    ? null
-                    : () async {
-                        await Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => AppLockScreen(lock: lock),
-                          ),
-                        );
-                        if (mounted) setState(() {});
-                      },
-              ),
-            );
-          },
-        ),
-        const SizedBox(height: 22),
-        const SectionHeading('Your identity'),
-        const SizedBox(height: 8),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.badge_outlined),
-            title: const Text('Your name(s)'),
-            subtitle: Text(
-              viewModel.uiOwnNames.isEmpty
-                  ? 'Recognizes transfers between your own accounts'
-                  : viewModel.uiOwnNames.join(', '),
-            ),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: _editOwnNames,
-          ),
-        ),
-        const SizedBox(height: 22),
-        const SectionHeading('Your data'),
-        const SizedBox(height: 8),
-        Card(
-          child: Column(
+          SettingsGroup(title: 'Reading alerts', children: _capture()),
+          SettingsGroup(
+            title: 'You',
             children: [
-              ListTile(
-                leading: const Icon(Icons.picture_as_pdf_outlined),
-                title: const Text('Spending report'),
-                subtitle: const Text('A PDF of a month, a quarter, a year'),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => ReportScreen(viewModel: viewModel),
-                  ),
-                ),
+              SettingsRow(
+                icon: Icons.badge_outlined,
+                title: 'Your name(s)',
+                detail: viewModel.uiOwnNames.isEmpty
+                    ? 'Recognises money you send yourself'
+                    : viewModel.uiOwnNames.join(', '),
+                onTap: _editOwnNames,
               ),
-              const Divider(height: 1, indent: 56),
-              ListTile(
-                leading: const Icon(Icons.download_outlined),
-                title: const Text('Export data'),
-                subtitle: const Text('CSV or JSON with precise filters'),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => ExportScreen(viewModel: viewModel),
-                  ),
-                ),
+              _lockRow(),
+              SettingsRow(
+                icon: Icons.tune_rounded,
+                title: 'Appearance',
+                detail: 'Light or dark, colour, what Home shows',
+                onTap: () => _open(AppearanceScreen(viewModel: viewModel)),
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 22),
-        const SectionHeading('Appearance'),
-        const SizedBox(height: 8),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.tune_rounded),
-            title: const Text('How the app is drawn'),
-            subtitle: const Text('Home, Insights and the colour of everything'),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => AppearanceScreen(viewModel: viewModel),
-                ),
-              );
-              if (mounted) setState(() {});
-            },
+          SettingsGroup(
+            title: 'Your data',
+            children: [
+              SettingsRow(
+                icon: Icons.picture_as_pdf_outlined,
+                title: 'Spending report',
+                detail: 'A PDF of any period',
+                onTap: () => _open(ReportScreen(viewModel: viewModel)),
+              ),
+              SettingsRow(
+                icon: Icons.download_outlined,
+                title: 'Export data',
+                detail: 'CSV or JSON',
+                onTap: () => _open(ExportScreen(viewModel: viewModel)),
+              ),
+              SwitchListTile(
+                secondary: const Icon(Icons.science_outlined, size: 22),
+                title: const Text('Demo transactions'),
+                subtitle: const Text('Labelled samples, to look around with'),
+                value: viewModel.uiDemoDataEnabled,
+                onChanged: changingDemoData ? null : _setDemoDataEnabled,
+              ),
+            ],
           ),
-        ),
-        const SizedBox(height: 22),
-        const SectionHeading('Sample data'),
-        const SizedBox(height: 8),
-        Card(
-          child: SwitchListTile(
-            secondary: const Icon(Icons.science_outlined),
-            title: const Text('Demo transactions'),
-            subtitle: const Text(
-              'Use clearly labelled sample transactions for previews',
-            ),
-            value: viewModel.uiDemoDataEnabled,
-            onChanged: changingDemoData ? null : _setDemoDataEnabled,
-          ),
-        ),
-        const SizedBox(height: 22),
-        const SectionHeading('About SpendWise'),
-        const SizedBox(height: 8),
-        Card(
-          child: Column(
+          SettingsGroup(
+            title: 'About',
             children: [
               FutureBuilder<PackageInfo>(
                 future: packageInfo,
                 builder: (context, snapshot) {
                   final info = snapshot.data;
                   return ListTile(
-                    leading: const Icon(Icons.info_outline_rounded),
+                    leading: const Icon(Icons.info_outline_rounded, size: 22),
                     title: const Text('App version'),
                     subtitle: Text(
                       info == null
@@ -260,81 +133,110 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   );
                 },
               ),
-              const Divider(height: 1, indent: 56),
-              ListTile(
-                leading: const Icon(Icons.code_rounded),
-                title: const Text('GitHub repository'),
-                subtitle: const Text(
-                  'github.com/abdullah270602/spendwise-local',
-                ),
-                trailing: const Icon(Icons.open_in_new_rounded),
+              SettingsRow(
+                icon: Icons.code_rounded,
+                title: 'GitHub repository',
+                detail: 'github.com/abdullah270602/spendwise-local',
+                trailing: Icons.open_in_new_rounded,
                 onTap: _openRepository,
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 22),
-        const SectionHeading('Privacy controls'),
-        const SizedBox(height: 8),
-        Card(
-          child: Column(
+          // By itself, and last: nothing a thumb is aiming for sits beside it.
+          SettingsGroup(
             children: [
               ListTile(
                 leading: Icon(
-                  Icons.wifi_off_rounded,
-                  color: SpendWiseColors.accent,
-                ),
-                title: Text('Network-free core'),
-                subtitle: Text(
-                  'Ledger and reconciliation never require internet',
-                ),
-              ),
-              const Divider(height: 1, indent: 56),
-              ListTile(
-                leading: Icon(
-                  Icons.delete_forever_outlined,
-                  color: SpendWiseColors.expense,
+                  Icons.delete_outline_rounded,
+                  size: 22,
+                  color: SpendWiseColors.spend,
                 ),
                 title: Text(
                   'Erase all local data',
-                  style: TextStyle(color: SpendWiseColors.expense),
+                  style: TextStyle(color: SpendWiseColors.spend),
                 ),
-                onTap: () async {
-                  final messenger = ScaffoldMessenger.of(context);
-                  final erased = await Navigator.push<bool>(
-                    context,
-                    MaterialPageRoute<bool>(
-                      builder: (_) => EraseScreen(viewModel: viewModel),
-                    ),
-                  );
-                  if (!mounted) return;
-                  setState(() {});
-                  // Four gates, a countdown, and then the screen simply
-                  // closed onto a Settings list that looked untouched --
-                  // which is how a wipe reads as a failed wipe. Smaller
-                  // actions on this screen already say what they did.
-                  if (erased ?? false) {
-                    messenger.showSnackBar(
-                      const SnackBar(
-                        content: Text('Everything on this device was erased.'),
-                      ),
-                    );
-                  }
-                },
+                onTap: _erase,
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 24),
-        Center(
-          child: Text(
-            'SpendWise · Private. Local. Yours.',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ),
-      ],
+          const PrivacyNote(),
+        ],
+      ),
     ),
   );
+
+  List<Widget> _capture() {
+    final granted = viewModel.notificationAccessGranted;
+    final waiting = reviewRulesFor(viewModel).length;
+    return [
+      SettingsRow(
+        icon: Icons.notifications_outlined,
+        title: 'Notification access',
+        detail: granted ? 'On' : 'Off, so nothing is being read',
+        // Android's own screen, not one of ours.
+        trailing: Icons.open_in_new_rounded,
+        onTap: viewModel.requestNotificationAccess,
+      ),
+      SettingsRow(
+        icon: Icons.apps_rounded,
+        title: 'Notification sources',
+        detail:
+            '${viewModel.sources.where((s) => s.enabled).length} switched on',
+        onTap: () => _open(SourceSelectionScreen(viewModel: viewModel)),
+      ),
+      SettingsRow(
+        icon: Icons.question_answer_outlined,
+        title: 'Review',
+        detail: switch (waiting) {
+          0 => 'Nothing waiting',
+          1 => '1 question waiting',
+          _ => '$waiting questions waiting',
+        },
+        onTap: () => _open(ReviewPage(viewModel: viewModel)),
+      ),
+      SettingsRow(
+        icon: Icons.rule_rounded,
+        title: 'Reading accuracy',
+        detail: 'What was read, and what was not',
+        onTap: () => _open(ParserHealthScreen(viewModel: viewModel)),
+      ),
+    ];
+  }
+
+  Widget _lockRow() {
+    final lock = AppLockScope.maybeOf(context);
+    return SettingsRow(
+      icon: Icons.lock_outline_rounded,
+      title: 'App lock',
+      detail: lock == null
+          ? 'Unavailable'
+          : lock.enabled
+          ? '${lock.biometricsEnabled ? 'PIN and fingerprint' : 'PIN'}'
+                ', ${lock.delay.title.toLowerCase()}'
+          : 'Off',
+      onTap: lock == null ? null : () => _open(AppLockScreen(lock: lock)),
+    );
+  }
+
+  Future<void> _erase() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final erased = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute<bool>(
+        builder: (_) => EraseScreen(viewModel: viewModel),
+      ),
+    );
+    if (!mounted) return;
+    setState(() {});
+    // Four gates, a countdown, and then the screen simply closed onto a
+    // Settings list that looked untouched -- which is how a wipe reads as a
+    // failed wipe. Smaller actions on this screen already say what they did.
+    if (erased ?? false) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Everything on this device was erased.')),
+      );
+    }
+  }
 
   Future<void> _openRepository() async {
     try {
@@ -383,9 +285,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'As they appear in bank or wallet SMS/notifications, e.g. '
-                '"YOUR FULL NAME". Used only to recognize transfers between '
-                'your own accounts — separate multiple names with commas.',
+                'As your bank writes it in an alert. It is used only to '
+                'recognise money moving between your own accounts. Separate '
+                'several with commas.',
                 style: Theme.of(dialogContext).textTheme.bodySmall,
               ),
               const SizedBox(height: 14),

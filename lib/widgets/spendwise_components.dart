@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../app/motion.dart';
 import '../app/theme.dart';
 import '../features/shell/spendwise_view_model.dart';
+import 'glaze_kit.dart';
 import 'shape_kit.dart';
 
 String formatMoney(MoneyViewData money, {bool signed = false}) {
@@ -25,9 +27,8 @@ String titleCase(String value) {
   return '${value[0].toUpperCase()}${value.substring(1)}';
 }
 
-/// The "Split" mark: one band of income enters, and leaves as a wide band that
-/// is still yours plus a thin clay thread that is gone. It is the Home screen
-/// compressed into a glyph, which is why it is the app icon too.
+/// The mark: four discs on their way from everything that arrived to what is
+/// still yours. It is Home's form with the days left out.
 class SpendWiseMark extends StatelessWidget {
   const SpendWiseMark({super.key, this.size = 36});
 
@@ -39,158 +40,185 @@ class SpendWiseMark extends StatelessWidget {
     image: true,
     child: SizedBox.square(
       dimension: size,
-      child: CustomPaint(painter: _SplitMarkPainter()),
+      child: CustomPaint(painter: _MarkPainter()),
     ),
   );
 }
 
-class _SplitMarkPainter extends CustomPainter with GroundAware {
-  /// Authored on the 64-unit grid used in `design/brand.html`; content spans
-  /// x 10..52 and y 8..56, so it is fitted rather than simply scaled.
-  static const _contentLeft = 10.0;
-  static const _contentTop = 8.0;
-  static const _contentWidth = 42.0;
-  static const _contentHeight = 48.0;
+class _MarkPainter extends CustomPainter with GroundAware {
+  static const _radii = [.5, .4, .33, .3];
 
   @override
   void paint(Canvas canvas, Size size) {
-    final scale =
-        size.shortestSide /
-        (_contentHeight > _contentWidth ? _contentHeight : _contentWidth);
-    final dx = (size.width - _contentWidth * scale) / 2 - _contentLeft * scale;
-    final dy = (size.height - _contentHeight * scale) / 2 - _contentTop * scale;
-
-    canvas
-      ..save()
-      ..translate(dx, dy)
-      ..scale(scale);
-
-    final kept = Path()
-      ..moveTo(24, 8)
-      ..lineTo(24, 20)
-      ..cubicTo(24, 34, 10, 40, 10, 56)
-      ..lineTo(22, 56)
-      ..cubicTo(22, 40, 36, 34, 36, 20)
-      ..lineTo(36, 8)
-      ..close();
-    final spent = Path()
-      ..moveTo(36, 8)
-      ..lineTo(36, 20)
-      ..cubicTo(36, 34, 49, 40, 49, 56)
-      ..lineTo(52, 56)
-      ..cubicTo(52, 40, 39, 34, 39, 20)
-      ..lineTo(39, 8)
-      ..close();
-
-    final paint = Paint()..style = PaintingStyle.fill;
-    canvas
-      ..drawPath(kept, paint..color = SpendWiseColors.fg)
-      ..drawPath(spent, paint..color = SpendWiseColors.spend)
-      ..restore();
+    for (var i = 0; i < _radii.length; i++) {
+      paintDisc(
+        canvas,
+        center: Offset(size.width * (.2 + .2 * i), size.height / 2),
+        radius: size.height * _radii[i],
+        tilt: .34,
+        thickness: size.width * .05,
+        color: Color.lerp(
+          SpendWiseColors.bg,
+          SpendWiseColors.keep,
+          .4 + .2 * i,
+        )!,
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(_SplitMarkPainter oldDelegate) => groundMoved(oldDelegate);
+  bool shouldRepaint(_MarkPainter old) => groundMoved(old);
 }
 
 class SectionHeading extends StatelessWidget {
-  const SectionHeading(this.title, {super.key, this.action, this.onAction});
+  const SectionHeading(this.title, {super.key});
 
   final String title;
-  final String? action;
-  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) =>
+      Semantics(header: true, child: Eyebrow(title));
+}
+
+/// One card of rows, and what they have in common said above it.
+///
+/// The settings family is built from nothing else, so the space around a
+/// group is decided here once. Rows are told apart by their own height: a
+/// rule between them would only repeat what the icons already do.
+class SettingsGroup extends StatelessWidget {
+  const SettingsGroup({super.key, this.title, required this.children});
+
+  final String? title;
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 2),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
+    padding: const EdgeInsets.only(bottom: 26),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(child: Eyebrow(title)),
-        if (action != null)
-          onAction == null
-              ? Text(
-                  action!,
-                  style: SpendWiseType.rowStrong.copyWith(fontSize: 13),
-                )
-              : TextButton(
-                  onPressed: onAction,
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: Text(action!),
-                ),
+        if (title case final title?) ...[
+          Padding(
+            padding: const EdgeInsets.only(left: 16),
+            child: SectionHeading(title),
+          ),
+          const SizedBox(height: 8),
+        ],
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(children: children),
+          ),
+        ),
       ],
     ),
   );
 }
 
-/// Left-aligned, rule-led, no circle-in-a-tint icon: the same rest state the
-/// tab screens use, kept here for the routes pushed on top of them.
-class EmptyState extends StatelessWidget {
-  const EmptyState({
+/// A row that leads somewhere. [detail] is what is set behind it now, or the
+/// one thing the title cannot say; never the title again.
+class SettingsRow extends StatelessWidget {
+  const SettingsRow({
     super.key,
     required this.icon,
     required this.title,
-    required this.message,
-    this.action,
-    this.onAction,
+    required this.onTap,
+    this.detail,
+    this.trailing = Icons.chevron_right_rounded,
   });
 
   final IconData icon;
   final String title;
-  final String message;
-  final String? action;
-  final VoidCallback? onAction;
+  final String? detail;
+  final IconData trailing;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => RestState(
-    headline: title,
-    detail: message,
-    action: action == null
-        ? null
-        : OutlinedButton(onPressed: onAction, child: Text(action!)),
+  Widget build(BuildContext context) => ListTile(
+    leading: Icon(icon, size: 22),
+    title: Text(title),
+    subtitle: detail == null ? null : Text(detail!),
+    trailing: Icon(trailing, size: 20),
+    onTap: onTap,
   );
 }
 
-/// States the one promise the whole app is built on. Quiet by default -- it is
-/// reassurance, not an advertisement.
-class PrivacyBanner extends StatelessWidget {
-  const PrivacyBanner({super.key, this.compact = false});
+/// One of several answers in a card, ticked when it is the one in force.
+class PickRow extends StatelessWidget {
+  const PickRow({
+    super.key,
+    required this.title,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+    this.detail,
+  });
 
-  final bool compact;
+  final IconData? icon;
+  final String title;
+  final String? detail;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: EdgeInsets.only(top: compact ? 10 : 13),
-    decoration: BoxDecoration(
-      border: Border(top: BorderSide(color: SpendWiseColors.edge)),
+  Widget build(BuildContext context) => Semantics(
+    selected: selected,
+    child: ListTile(
+      leading: icon == null ? null : Icon(icon, size: 22),
+      title: Text(title),
+      subtitle: detail == null ? null : Text(detail!),
+      trailing: AnimatedScale(
+        scale: selected ? 1 : 0,
+        duration: Motion.of(context, Motion.base),
+        curve: Motion.curve,
+        child: Icon(Icons.check_rounded, size: 20, color: SpendWiseColors.keep),
+      ),
+      onTap: onTap,
     ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: EdgeInsets.only(top: 2),
-          child: Icon(
-            Icons.lock_outline_rounded,
-            color: SpendWiseColors.keep,
-            size: 15,
-          ),
-        ),
-        const SizedBox(width: 9),
-        Expanded(
-          child: Text(
-            compact
-                ? 'Encrypted on this device. No account, no cloud.'
-                : 'Your ledger stays encrypted on this device. SpendWise has '
-                      'no account, cloud, analytics, or hidden uploads.',
-            style: SpendWiseType.body.copyWith(fontSize: 12.5),
-          ),
-        ),
-      ],
+  );
+}
+
+/// One answer out of a loose handful, for lists too short or too uneven to be
+/// rows.
+class PickChip extends StatelessWidget {
+  const PickChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final bool selected;
+  final ValueChanged<bool> onSelected;
+
+  @override
+  Widget build(BuildContext context) => FilterChip(
+    label: Text(
+      label,
+      style: SpendWiseType.eyebrow.copyWith(
+        color: selected ? SpendWiseColors.bg : SpendWiseColors.fg,
+      ),
+    ),
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
+    showCheckmark: false,
+    selected: selected,
+    onSelected: onSelected,
+  );
+}
+
+/// The one promise the whole app is built on, said once and quietly.
+class PrivacyNote extends StatelessWidget {
+  const PrivacyNote({super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    child: Text(
+      'Encrypted on this phone. No account, no cloud, and no permission to '
+      'use the internet.',
+      style: SpendWiseType.meta,
     ),
   );
 }

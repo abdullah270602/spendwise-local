@@ -127,14 +127,7 @@ class _LockScreenState extends State<LockScreen>
           child: Column(
             children: [
               const Spacer(flex: 3),
-              const SpendWiseMark(size: 46),
-              const SizedBox(height: 16),
-              Text('SpendWise', style: SpendWiseType.title),
-              const SizedBox(height: 6),
-              Text(
-                lockedOut ? 'Too many attempts' : 'Locked',
-                style: SpendWiseType.eyebrow,
-              ),
+              const SpendWiseMark(size: 64),
               const Spacer(flex: 2),
               ShakeBox(
                 animation: shake,
@@ -145,14 +138,16 @@ class _LockScreenState extends State<LockScreen>
                   muted: checking,
                 ),
               ),
-              const SizedBox(height: 14),
-              SizedBox(
-                height: 20,
+              const SizedBox(height: 18),
+              Container(
+                constraints: const BoxConstraints(minHeight: 22),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: SpendWiseTheme.gutter,
+                ),
                 child: Text(
                   _statusLine(waiting),
                   textAlign: TextAlign.center,
                   style: SpendWiseType.body.copyWith(
-                    fontSize: 12.5,
                     color: wrong || lockedOut
                         ? SpendWiseColors.spend
                         : SpendWiseColors.dim,
@@ -188,7 +183,9 @@ class _LockScreenState extends State<LockScreen>
   }
 
   String _statusLine(Duration waiting) {
-    if (waiting > Duration.zero) return 'Try again in ${_spell(waiting)}';
+    if (waiting > Duration.zero) {
+      return 'Too many tries. Again in ${_spell(waiting)}.';
+    }
     if (wrong) {
       final left = AppLockController.freeAttempts - lock.failures;
       if (left <= 0) return 'Wrong PIN';
@@ -197,9 +194,7 @@ class _LockScreenState extends State<LockScreen>
           : 'Wrong PIN. $left tries before a wait.';
     }
     if (checking) return 'Checking';
-    return lock.biometricsEnabled
-        ? 'Enter your PIN, or use your fingerprint'
-        : '';
+    return 'Enter your PIN';
   }
 
   static String _spell(Duration value) {

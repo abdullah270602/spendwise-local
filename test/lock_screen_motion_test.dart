@@ -69,8 +69,13 @@ void main() {
 
   /// Drains the pause the screen holds before clearing the entry, so the test
   /// does not end with a live timer.
-  Future<void> settle(WidgetTester tester) =>
-      tester.pumpAndSettle(const Duration(milliseconds: 100));
+  ///
+  /// Pumped past rather than settled: with motion off nothing is asking for
+  /// frames, so settling would return while the pause is still running.
+  Future<void> settle(WidgetTester tester) async {
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+  }
 
   double dotsX(WidgetTester tester) =>
       tester.getTopLeft(find.byType(PinDots)).dx;

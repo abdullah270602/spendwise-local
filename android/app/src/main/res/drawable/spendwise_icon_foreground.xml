@@ -1,22 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The approved "Split" mark: one band in, a wide kept mass and a thin clay
-     thread out. Authored on a 64-unit grid and scaled into the adaptive-icon
-     safe zone. -->
+<!-- Written by tool/icon.py. Literal colours: an icon must not change with the system theme. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group
-        android:scaleX="1.28"
-        android:scaleY="1.28"
-        android:translateX="14.3200"
-        android:translateY="13.0400">
-        <path
-            android:fillColor="#E9E7E2"
-            android:pathData="M24,8 L24,20 C24,34 10,40 10,56 L22,56 C22,40 36,34 36,20 L36,8 Z" />
-        <path
-            android:fillColor="#C97A5A"
-            android:pathData="M36,8 L36,20 C36,34 49,40 49,56 L52,56 C52,40 39,34 39,20 L39,8 Z" />
-    </group>
+    <path
+        android:fillColor="#3F5F65"
+        android:strokeColor="#0B1113"
+        android:strokeWidth="1.6"
+        android:pathData="M28.71,54.00 a9.86,29.00 0 1,1 19.72,0 a9.86,29.00 0 1,1 -19.72,0 Z" />
+    <path
+        android:fillColor="#58858E"
+        android:strokeColor="#0B1113"
+        android:strokeWidth="1.6"
+        android:pathData="M42.28,54.00 a7.89,23.20 0 1,1 15.78,0 a7.89,23.20 0 1,1 -15.78,0 Z" />
+    <path
+        android:fillColor="#72ACB7"
+        android:strokeColor="#0B1113"
+        android:strokeWidth="1.6"
+        android:pathData="M55.26,54.00 a6.51,19.14 0 1,1 13.02,0 a6.51,19.14 0 1,1 -13.02,0 Z" />
+    <path
+        android:fillColor="#8CD3E0"
+        android:strokeColor="#0B1113"
+        android:strokeWidth="1.6"
+        android:pathData="M67.46,54.00 a5.92,17.40 0 1,1 11.83,0 a5.92,17.40 0 1,1 -11.83,0 Z" />
 </vector>

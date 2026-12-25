@@ -69,7 +69,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('ABOUT SPENDWISE'), 400);
+    await tester.scrollUntilVisible(find.text('GitHub repository'), 400);
     await tester.pumpAndSettle();
     expect(find.text('v0.9.4 (19)'), findsOneWidget);
     expect(find.text('GitHub repository'), findsOneWidget);

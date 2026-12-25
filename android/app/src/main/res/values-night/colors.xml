@@ -4,7 +4,9 @@
          Only the splash: everything else in values/colors.xml is drawn
          somewhere the system theme has no say over — the launcher icon and
          the home-screen widget both sit on the user's wallpaper. -->
-    <color name="spendwise_splash">#0F1113</color>
-    <color name="spendwise_splash_kept">#E9E7E2</color>
-    <color name="spendwise_splash_spent">#C97A5A</color>
+    <color name="spendwise_splash">#0B1113</color>
+    <color name="spendwise_splash_first">#3F5F65</color>
+    <color name="spendwise_splash_second">#58858E</color>
+    <color name="spendwise_splash_third">#72ACB7</color>
+    <color name="spendwise_splash_kept">#8CD3E0</color>
 </resources>

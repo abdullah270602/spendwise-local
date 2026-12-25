@@ -1,10 +1,15 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
 import '../../app/failure_text.dart';
+import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../widgets/category_picker.dart';
+import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../capture/capture_state.dart';
 import '../settings/source_selection_screen.dart';
@@ -24,7 +29,7 @@ class ReviewPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(),
+    appBar: AppBar(title: const Text('Review')),
     body: ListenableBuilder(
       listenable: viewModel,
       builder: (context, _) => ReviewInboxScreen(viewModel: viewModel),
@@ -35,6 +40,10 @@ class ReviewPage extends StatelessWidget {
 /// Review asks questions, not permissions. Fourteen uncertain alerts are not
 /// fourteen decisions — they are usually two, and answering one settles the
 /// whole group. One-by-one is still there for anyone who wants it.
+///
+/// It asks them one at a time. A list of questions is an inbox, and an inbox
+/// is a chore; one question with its evidence and its answers is a thing you
+/// can simply answer.
 class ReviewInboxScreen extends StatefulWidget {
   const ReviewInboxScreen({super.key, required this.viewModel});
 
@@ -45,158 +54,125 @@ class ReviewInboxScreen extends StatefulWidget {
 }
 
 class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
-  String? applying;
-
-  /// Which answer is running, so its own button carries the spinner.
+  /// The question being answered, held on screen until the ledger is done
+  /// with it, and which of its answers is running.
+  ReviewRule? applying;
   ReviewAction? applyingAction;
 
-  /// The rule that was just answered, held for a moment after the ledger has
-  /// stopped returning it.
-  ///
-  /// Without this the card simply vanished and the list jumped up a slot,
-  /// which reads as lag however fast the work was, and the only confirmation
-  /// was a toast at the bottom edge -- easy to miss entirely on a screen the
-  /// user has scrolled. The answer is now stated where the question was.
-  ReviewRule? settled;
-  String? settledId;
+  /// Questions put off, oldest first. They go to the back of the queue rather
+  /// than away: with one question on screen, the one you cannot answer yet
+  /// must not stand in front of the rest.
+  final _later = <String>[];
 
-  /// What the answer settled, and how much it was asked to settle. Two numbers
-  /// because they are allowed to differ, and the difference is the user's to
-  /// see: an answer that reached only half the pile has to say half.
-  int settledCount = 0;
-  int settledOf = 0;
+  /// The last answer, until it has had time to be read and taken back.
+  _Receipt? receipt;
+  Timer? _receiptTimer;
 
-  /// What filing that answer taught the app, if anything. Read once, next to
-  /// the receipt for the answer that taught it.
-  CategoryLesson? settledLesson;
+  @override
+  void dispose() {
+    _receiptTimer?.cancel();
+    super.dispose();
+  }
 
-  /// What "drop" hid, so it can be put back. Null for answers that are not
-  /// destructive: filing and attaching are undone by editing the entry they
-  /// created, which the ledger already offers.
-  Map<String, String>? undoStatuses;
+  List<ReviewRule> get _queue {
+    final rules = reviewRulesFor(widget.viewModel);
+    return [
+      for (final rule in rules)
+        if (!_later.contains(rule.id)) rule,
+      for (final id in _later) ...rules.where((rule) => rule.id == id),
+    ];
+  }
+
+  void _putOff(ReviewRule rule) => setState(() {
+    _later
+      ..remove(rule.id)
+      ..add(rule.id);
+  });
 
   @override
   Widget build(BuildContext context) {
-    final rules = buildReviewRules(
-      transactions: widget.viewModel.transactions,
-      reviews: widget.viewModel.reviews,
-      accounts: widget.viewModel.accounts,
-      unroutedAlerts: widget.viewModel.uiUnroutedAlerts,
-      debts: widget.viewModel.uiDebts,
-    );
-    final alerts = rules.fold<int>(0, (sum, rule) => sum + rule.count);
-
-    // The answered rule is gone from the ledger's own list, so it is spliced
-    // back at its old position for as long as its answer is on screen. Its
-    // place in the order is part of the answer: it says which question was
-    // just settled.
-    final answered = settled;
-    final shown = answered == null || rules.any((r) => r.id == answered.id)
-        ? rules
-        : [...rules, answered];
-    // The rest state waits until the answer has been read. An answer that
-    // clears the last question used to be replaced instantly by "Nothing
-    // needs you", which is the one moment the user most needs to be told what
-    // just happened -- and if the answer settled less than it was asked to,
-    // an empty screen is the app claiming otherwise.
-    final resting = shown.isEmpty;
-    final gap = captureGap(widget.viewModel);
-
+    final queue = _queue;
+    final rule = applying ?? queue.firstOrNull;
+    final said = receipt;
     return SafeArea(
-      bottom: false,
-      child: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                SpendWiseTheme.gutter,
-                18,
-                SpendWiseTheme.gutter,
-                0,
-              ),
-              child: rules.isEmpty
-                  ? null
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '$alerts ${alerts == 1 ? 'alert' : 'alerts'}, '
-                          '${rules.length} ${rules.length == 1 ? 'decision' : 'decisions'}.',
-                          style: SpendWiseType.statement,
-                        ),
-                      ],
-                    ),
-            ),
-          ),
-          if (resting)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              // "Every alert SpendWise captured was clear enough to file on
-              // its own" is a report on work that never happened when nothing
-              // is being read -- and it is the state a new install is in, so
-              // it was the first thing most people saw here. An empty inbox
-              // means the app is working only when capture is running.
-              child: gap == null
-                  ? const RestState(
-                      headline: 'Nothing needs you.',
-                      detail:
-                          'Every alert SpendWise captured was clear enough to '
-                          'file on its own. Anything it cannot read will show '
-                          'up here as a question, not a pile.',
-                    )
-                  : RestState(
-                      headline: 'Nothing has been captured.',
-                      detail: gap.detail,
-                      action: gap.action,
-                    ),
-            )
-          else ...[
-            SliverPadding(
+      top: false,
+      child: Column(
+        children: [
+          if (rule != null)
+            Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: SpendWiseTheme.gutter,
               ),
-              sliver: SliverList.builder(
-                itemCount: shown.length,
-                itemBuilder: (context, index) {
-                  final rule = shown[index];
-                  if (rule.id == settledId) {
-                    return _SettledBlock(
-                      count: settledCount,
-                      of: settledOf,
-                      lesson: settledLesson,
-                      onUndo: undoStatuses == null ? null : _undo,
-                      onDone: _clearSettled,
-                    );
-                  }
-                  return _RuleBlock(
-                    rule: rule,
-                    busyAction: applying == rule.id ? applyingAction : null,
-                    locked: applying != null,
-                    onApply: (action) => _apply(rule, action),
-                    onAlternative: () => _alternative(rule),
-                  );
-                },
-              ),
-            ),
-            if (rules.isNotEmpty)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    SpendWiseTheme.gutter,
-                    22,
-                    SpendWiseTheme.gutter,
-                    96 + MediaQuery.viewPaddingOf(context).bottom,
-                  ),
-                  // A hairline, and nothing said. It used to restate the
-                  // header -- "Answering all 3 clears the inbox" -- under a
-                  // line that already reads "9 alerts, 3 decisions". Marking
-                  // the end of the list is the only job left.
-                  child: Container(height: 1, color: SpendWiseColors.line),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: kMinInteractiveDimension,
+                ),
+                child: AnimatedSwitcher(
+                  duration: Motion.of(context, Motion.base),
+                  child: said == null
+                      ? _Remaining(
+                          count: math.max(queue.length, 1),
+                          onLater: queue.length > 1 && applying == null
+                              ? () => _putOff(rule)
+                              : null,
+                        )
+                      : _ReceiptLine(receipt: said, onUndo: _undo),
                 ),
               ),
-          ],
+            ),
+          Expanded(
+            child: _CardStage(
+              child: rule != null
+                  ? _Question(
+                      key: ValueKey(rule.id),
+                      rule: rule,
+                      busyAction: applyingAction,
+                      onApply: (action) => _apply(rule, action),
+                      onAlternative: () => _alternative(rule),
+                    )
+                  // The rest state waits until the answer has been read. An
+                  // answer that clears the last question is the one most worth
+                  // reading, and if it settled less than it was asked to, an
+                  // empty screen would be the app claiming otherwise.
+                  : said != null
+                  ? _LastReceipt(
+                      key: const ValueKey('receipt'),
+                      receipt: said,
+                      onUndo: _undo,
+                    )
+                  : KeyedSubtree(
+                      key: const ValueKey('rest'),
+                      child: SingleChildScrollView(child: _rest(context)),
+                    ),
+            ),
+          ),
         ],
       ),
+    );
+  }
+
+  /// An empty inbox means the app is working only when capture is running, so
+  /// a silent one says why instead of congratulating anybody.
+  Widget _rest(BuildContext context) {
+    final gap = captureGap(widget.viewModel);
+    if (gap != null) {
+      return RestState(
+        headline: 'Nothing has been captured.',
+        detail: gap.detail,
+        action: gap.action,
+      );
+    }
+    return RestState(
+      headline: 'Nothing needs you.',
+      detail:
+          'Every alert was clear enough to file on its own. Anything '
+          'SpendWise cannot read turns up here as a question.',
+      action: Navigator.canPop(context)
+          ? OutlinedButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Go back'),
+            )
+          : null,
     );
   }
 
@@ -240,20 +216,20 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
     final before = _read(decision);
 
     setState(() {
-      applying = rule.id;
+      applying = rule;
       applyingAction = action;
     });
     try {
       await widget.viewModel.uiApplyReviewDecision(decision);
       if (!mounted) return;
-      setState(() {
-        settled = rule;
-        settledId = rule.id;
-        settledCount = _settledBetween(decision, before, _read(decision));
-        settledOf = before.waiting;
-        settledLesson = widget.viewModel.uiTakeCategoryLesson();
-        undoStatuses = undo != null && undo.isNotEmpty ? undo : null;
-      });
+      _show(
+        _Receipt(
+          count: _settledBetween(decision, before, _read(decision)),
+          of: before.waiting,
+          lesson: widget.viewModel.uiTakeCategoryLesson(),
+          undo: undo != null && undo.isNotEmpty ? undo : null,
+        ),
+      );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -325,19 +301,29 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
     _ => (before.waiting - after.waiting).clamp(0, before.waiting),
   };
 
-  void _clearSettled() {
-    if (!mounted) return;
-    setState(() {
-      settled = null;
-      settledId = null;
-      undoStatuses = null;
-    });
+  /// Holds long enough to be read and to be taken back. Shorter when there is
+  /// nothing to take back and nothing new to learn from it.
+  void _show(_Receipt next) {
+    HapticFeedback.lightImpact();
+    _receiptTimer?.cancel();
+    _receiptTimer = Timer(
+      next.undo == null && next.lesson == null
+          ? const Duration(milliseconds: 1400)
+          : const Duration(seconds: 4),
+      _clearReceipt,
+    );
+    setState(() => receipt = next);
+  }
+
+  void _clearReceipt() {
+    _receiptTimer?.cancel();
+    if (mounted) setState(() => receipt = null);
   }
 
   Future<void> _undo() async {
-    final statuses = undoStatuses;
+    final statuses = receipt?.undo;
     if (statuses == null) return;
-    _clearSettled();
+    _clearReceipt();
     try {
       await widget.viewModel.uiRestoreAlerts(statuses);
     } catch (error) {
@@ -395,7 +381,7 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
                     Text(
                       'Swipe right to confirm, left to delete. Tap to open '
                       'the alert it came from.',
-                      style: SpendWiseType.body.copyWith(fontSize: 13),
+                      style: SpendWiseType.body,
                     ),
                   ],
                 ),
@@ -526,7 +512,7 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
                           const SizedBox(height: 6),
                           Text(
                             'Exactly what arrived, and what SpendWise made of it.',
-                            style: SpendWiseType.body.copyWith(fontSize: 13),
+                            style: SpendWiseType.body,
                           ),
                         ],
                       ),
@@ -580,7 +566,12 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
     useSafeArea: true,
     builder: (sheetContext) => SafeArea(
       top: false,
-      minimum: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      minimum: const EdgeInsets.fromLTRB(
+        SpendWiseTheme.gutter,
+        0,
+        SpendWiseTheme.gutter,
+        20,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -594,17 +585,20 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
           const SizedBox(height: 6),
           Text(
             'SpendWise read the amount but not the direction.',
-            style: SpendWiseType.body.copyWith(fontSize: 12.5),
+            style: SpendWiseType.body,
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 22),
           PrimaryAction(
             label: 'Money out',
             onPressed: () => Navigator.pop(sheetContext, true),
           ),
           const SizedBox(height: 10),
-          OutlinedButton(
-            onPressed: () => Navigator.pop(sheetContext, false),
-            child: const Text('Money in'),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: () => Navigator.pop(sheetContext, false),
+              child: const Text('Money in'),
+            ),
           ),
         ],
       ),
@@ -649,13 +643,15 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
             ),
             for (final account in accounts)
               ListTile(
-                title: Text(account.name, style: SpendWiseType.row),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: SpendWiseTheme.gutter,
+                ),
+                title: Text(account.name),
                 subtitle: Text(
                   [
                     if (account.institution.isNotEmpty) account.institution,
                     if (account.suffix.isNotEmpty) '••${account.suffix}',
                   ].join(' · '),
-                  style: SpendWiseType.metaTight,
                 ),
                 onTap: () => Navigator.pop(sheetContext, account.id),
               ),
@@ -687,12 +683,12 @@ class _Swipeable extends StatelessWidget {
   Widget build(BuildContext context) => Dismissible(
     key: ValueKey('review-$id'),
     background: _SwipeHint(
-      label: 'CONFIRM',
+      label: 'Confirm',
       tone: SpendWiseColors.keep,
       alignment: Alignment.centerLeft,
     ),
     secondaryBackground: _SwipeHint(
-      label: 'DELETE',
+      label: 'Delete',
       tone: SpendWiseColors.spend,
       alignment: Alignment.centerRight,
     ),
@@ -720,18 +716,15 @@ class _SwipeHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    color: tone,
+    decoration: BoxDecoration(
+      color: tone,
+      borderRadius: SpendWiseRadius.control,
+    ),
     alignment: alignment,
-    padding: const EdgeInsets.symmetric(horizontal: 16),
+    padding: const EdgeInsets.symmetric(horizontal: 18),
     child: Text(
       label,
-      style: TextStyle(
-        fontFamily: SpendWiseType.sans,
-        fontSize: 11,
-        letterSpacing: 1.6,
-        fontWeight: FontWeight.w700,
-        color: SpendWiseColors.bg,
-      ),
+      style: SpendWiseType.rowStrong.copyWith(color: SpendWiseColors.bg),
     ),
   );
 }
@@ -743,367 +736,376 @@ class _AlertCard extends StatelessWidget {
   final AlertViewData alert;
 
   @override
-  Widget build(BuildContext context) {
-    final stamp = alert.observedAt;
-    final when =
-        '${stamp.day.toString().padLeft(2, '0')} '
-        '${_months[stamp.month - 1]} '
-        '${stamp.hour.toString().padLeft(2, '0')}:'
-        '${stamp.minute.toString().padLeft(2, '0')}';
-    return Container(
-      margin: const EdgeInsets.only(top: 14),
-      padding: const EdgeInsets.only(top: 12),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: SpendWiseColors.line)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '$when · ${alert.sourceLabel}'.toUpperCase(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: SpendWiseType.metaTight,
-                ),
-              ),
-              Text(
-                _statusLabel(alert),
-                style: SpendWiseType.metaTight.copyWith(
-                  color: _statusColor(alert),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 7),
-          if (alert.title.isNotEmpty) ...[
-            Text(alert.title, style: SpendWiseType.rowStrong),
-            const SizedBox(height: 3),
-          ],
-          Text(
-            alert.body,
-            style: SpendWiseType.meta.copyWith(
-              fontSize: 11.5,
-              color: SpendWiseColors.fg,
-              height: 1.5,
-            ),
-          ),
-          if (alert.reason case final reason? when reason.isNotEmpty) ...[
-            const SizedBox(height: 7),
-            Text(reason, style: SpendWiseType.body.copyWith(fontSize: 12)),
-          ],
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 24),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${DateFormat('d MMM, HH:mm').format(alert.observedAt)} · '
+          '${alert.sourceLabel} · ${_status(alert)}',
+          style: SpendWiseType.metaTight,
+        ),
+        const SizedBox(height: 6),
+        if (alert.title.isNotEmpty) ...[
+          Text(alert.title, style: SpendWiseType.rowStrong),
+          const SizedBox(height: 2),
         ],
-      ),
-    );
+        Text(
+          alert.body,
+          style: SpendWiseType.body.copyWith(color: SpendWiseColors.fg),
+        ),
+        if (alert.reason case final reason? when reason.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(reason, style: SpendWiseType.meta),
+        ],
+      ],
+    ),
+  );
+
+  static String _status(AlertViewData alert) {
+    if (alert.reachedLedger) return alert.accountName ?? 'filed';
+    if (alert.ignored) return 'ignored';
+    return alert.accountName == null ? 'no account' : 'unread';
   }
-
-  static const _months = [
-    'JAN',
-    'FEB',
-    'MAR',
-    'APR',
-    'MAY',
-    'JUN',
-    'JUL',
-    'AUG',
-    'SEP',
-    'OCT',
-    'NOV',
-    'DEC',
-  ];
-
-  static String _statusLabel(AlertViewData alert) {
-    if (alert.reachedLedger) return alert.accountName ?? 'FILED';
-    if (alert.ignored) return 'IGNORED';
-    return alert.accountName == null ? 'NO ACCOUNT' : 'UNREAD';
-  }
-
-  static Color _statusColor(AlertViewData alert) => alert.reachedLedger
-      ? SpendWiseColors.keep
-      : alert.ignored
-      ? SpendWiseColors.dim
-      : SpendWiseColors.spend;
 }
 
-class _RuleBlock extends StatelessWidget {
-  const _RuleBlock({
+/// A word at the end of a line, ending where the line does.
+final _flush = TextButton.styleFrom(
+  padding: const EdgeInsets.only(left: 16),
+  minimumSize: const Size(48, 48),
+);
+
+/// How many questions are left, and the way past this one.
+class _Remaining extends StatelessWidget {
+  const _Remaining({required this.count, required this.onLater});
+
+  final int count;
+  final VoidCallback? onLater;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Text(
+          count == 1 ? '1 question' : '$count questions',
+          style: SpendWiseType.eyebrow,
+        ),
+      ),
+      if (onLater != null)
+        TextButton(
+          onPressed: onLater,
+          style: _flush.copyWith(
+            foregroundColor: WidgetStatePropertyAll(SpendWiseColors.dim),
+          ),
+          child: const Text('Later'),
+        ),
+    ],
+  );
+}
+
+/// The alerts a question covers, one disc each, not glazed yet: nothing has a
+/// colour until somebody has said what it was.
+class _UnglazedPainter extends CustomPainter with GroundAware {
+  _UnglazedPainter(this.count);
+
+  final int count;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final radius = math.min(size.height / 2, 104.0);
+    const tilt = .42;
+    final edge = radius * tilt + 4;
+    // A long pile closes up rather than running off the card.
+    final step = count < 2
+        ? 0.0
+        : math.min(radius * .5, (size.width - edge * 2) / (count - 1));
+    for (var i = 0; i < count; i++) {
+      paintDisc(
+        canvas,
+        center: Offset(edge + step * i, size.height / 2),
+        radius: radius,
+        tilt: tilt,
+        thickness: 4,
+        color: Color.lerp(SpendWiseColors.bg, SpendWiseColors.fg, .3)!,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_UnglazedPainter old) =>
+      groundMoved(old) || old.count != count;
+}
+
+/// Shows one card at a time. The answered one leaves to the left, the way a
+/// dealt card does, and the next comes up from where it was waiting.
+class _CardStage extends StatelessWidget {
+  const _CardStage({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: Motion.of(context, Motion.slow),
+    layoutBuilder: (current, previous) =>
+        Stack(fit: StackFit.expand, children: [?current, ...previous]),
+    transitionBuilder: (card, animation) {
+      final arriving = card.key == child.key;
+      final travel = CurvedAnimation(
+        parent: animation,
+        curve: const Interval(.25, 1, curve: Motion.curve),
+        reverseCurve: Curves.easeOutCubic,
+      );
+      return IgnorePointer(
+        ignoring: !arriving,
+        child: FadeTransition(
+          // One is gone before the other is legible: two questions overlaid
+          // is a smear.
+          opacity: CurvedAnimation(
+            parent: animation,
+            curve: Interval(arriving ? .35 : .6, 1),
+          ),
+          child: arriving
+              ? ScaleTransition(
+                  scale: Tween(begin: .95, end: 1.0).animate(travel),
+                  child: card,
+                )
+              : SlideTransition(
+                  position: Tween(
+                    begin: const Offset(-1, 0),
+                    end: Offset.zero,
+                  ).animate(travel),
+                  child: card,
+                ),
+        ),
+      );
+    },
+    child: child,
+  );
+}
+
+/// One question: what it is about, what it was read from, and the answers.
+class _Question extends StatelessWidget {
+  const _Question({
+    super.key,
     required this.rule,
     required this.busyAction,
-    required this.locked,
     required this.onApply,
     required this.onAlternative,
   });
 
   final ReviewRule rule;
 
-  /// The answer the user actually tapped, while it is running.
-  ///
-  /// Keyed to the action rather than the rule because a rule now offers
-  /// three: tapping "Drop it" used to spin the *primary* button, which the
-  /// user had not touched, while the button they did touch just went grey.
+  /// The answer that was tapped, while it runs, so the spinner is on the
+  /// button that was touched and the others only wait.
   final ReviewAction? busyAction;
-  final bool locked;
-
-  /// Takes the answer the user tapped, since a rule can offer several.
   final void Function(ReviewAction action) onApply;
   final VoidCallback onAlternative;
 
   @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(top: 20),
-    padding: const EdgeInsets.only(top: 17),
-    decoration: BoxDecoration(
-      border: Border(top: BorderSide(color: SpendWiseColors.edge)),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        SpendWiseTheme.gutter,
+        10,
+        SpendWiseTheme.gutter,
+        12,
+      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: math.max(0, constraints.maxHeight - 22),
+        ),
+        // The card takes whatever the answers leave, so the answers are
+        // always under the thumb and never at a different height.
+        child: IntrinsicHeight(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: _card(context)),
+              const SizedBox(height: 18),
+              ..._answers(context),
+            ],
+          ),
+        ),
+      ),
     ),
+  );
+
+  Widget _card(BuildContext context) => Panel(
+    padding: const EdgeInsets.all(24),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Text(
-              '${rule.count}',
-              style: SpendWiseType.figure.copyWith(
-                fontSize: 38,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -1.6,
-              ),
+        Expanded(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 84),
+            child: CustomPaint(
+              size: Size.infinite,
+              painter: _UnglazedPainter(math.min(rule.count, 24)),
             ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Text(
-                rule.unit,
-                style: SpendWiseType.body.copyWith(fontSize: 13),
-              ),
-            ),
-          ],
+          ),
         ),
-        const SizedBox(height: 9),
-        Text(rule.claim, style: SpendWiseType.lead),
+        const SizedBox(height: 22),
+        Text('${rule.count} ${rule.unit}', style: SpendWiseType.eyebrow),
+        const SizedBox(height: 8),
+        Text(
+          rule.claim,
+          style: SpendWiseType.statement,
+          // Already the largest thing here. Doubled, it pushes the answers it
+          // is asking for off the screen.
+          textScaler: MediaQuery.textScalerOf(context)
+              .clamp(maxScaleFactor: 1.4),
+        ),
         if (rule.evidence case final evidence?) ...[
-          const SizedBox(height: 11),
-          Container(
-            padding: const EdgeInsets.only(left: 11),
-            decoration: BoxDecoration(
-              border: Border(
-                left: BorderSide(color: SpendWiseColors.edge, width: 2),
-              ),
-            ),
-            child: _Evidence(text: evidence, highlights: rule.highlights),
-          ),
-        ],
-        const SizedBox(height: 13),
-        PrimaryAction(
-          label: rule.primary.label,
-          busy: busyAction == rule.primary,
-          onPressed: locked && busyAction != rule.primary
-              ? null
-              : () => onApply(rule.primary),
-        ),
-        // The follow-up answers share one row at equal width. Stacked, the
-        // wider button read as the more important one purely because its
-        // label was longer, which is not a judgement the layout should be
-        // making. Beyond two they stack, since three across a phone leaves
-        // room for a word each.
-        if (rule.actions.length > 1) ...[
-          const SizedBox(height: 9),
-          if (rule.actions.length == 3)
-            Row(
-              children: [
-                Expanded(
-                  child: _SecondaryAction(
-                    action: rule.actions[1],
-                    busy: busyAction == rule.actions[1],
-                    enabled: !locked,
-                    onPressed: onApply,
-                  ),
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: _SecondaryAction(
-                    action: rule.actions[2],
-                    busy: busyAction == rule.actions[2],
-                    enabled: !locked,
-                    onPressed: onApply,
-                  ),
-                ),
-              ],
-            )
-          else
-            for (final action in rule.actions.skip(1)) ...[
-              _SecondaryAction(
-                action: action,
-                busy: busyAction == action,
-                enabled: !locked,
-                onPressed: onApply,
-              ),
-              if (action != rule.actions.last) const SizedBox(height: 9),
-            ],
-        ],
-        if (rule.alternative case final alternative?) ...[
-          const SizedBox(height: 9),
-          InkWell(
-            onTap: locked ? null : onAlternative,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      alternative,
-                      style: SpendWiseType.body.copyWith(
-                        fontSize: 12.5,
-                        decoration: TextDecoration.underline,
-                        decorationColor: SpendWiseColors.edge,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+          const SizedBox(height: 16),
+          _Evidence(text: evidence, highlights: rule.highlights),
         ],
       ],
     ),
   );
+
+  List<Widget> _answers(BuildContext context) {
+    final busy = busyAction;
+    final others = [
+      for (final action in rule.actions.skip(1))
+        _SecondaryAction(
+          action: action,
+          busy: busy == action,
+          enabled: busy == null,
+          onPressed: onApply,
+        ),
+    ];
+    // Two follow-ups share a row at equal width: stacked, the longer label
+    // reads as the more important one. Past a large text size a half is too
+    // narrow for either, and they stack after all.
+    final paired =
+        others.length == 2 && MediaQuery.textScalerOf(context).scale(10) < 14;
+    return [
+      PrimaryAction(
+        label: rule.primary.label,
+        busy: busy == rule.primary,
+        onPressed: busy == null ? () => onApply(rule.primary) : null,
+      ),
+      if (paired) ...[
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(child: others.first),
+            const SizedBox(width: 10),
+            Expanded(child: others.last),
+          ],
+        ),
+      ] else
+        for (final other in others) ...[const SizedBox(height: 10), other],
+      if (rule.alternative case final alternative?) ...[
+        const SizedBox(height: 4),
+        TextButton(
+          onPressed: busy == null ? onAlternative : null,
+          style: TextButton.styleFrom(
+            foregroundColor: SpendWiseColors.dim,
+            minimumSize: const Size(48, 48),
+          ),
+          child: Text(alternative, textAlign: TextAlign.center),
+        ),
+      ],
+    ];
+  }
 }
 
-/// Quotes the alert verbatim and marks the phrases the decision turned on, so
-/// the user can see why SpendWise thinks what it thinks rather than trust it.
-/// A follow-up answer.
-///
-/// Full-width by design: the row above decides how much space it gets, so two
-/// of these side by side are the same size whatever their labels say.
-/// The answer, stated where the question was.
-///
-/// Holds long enough to be read and to be taken back, then collapses out of
-/// the list. The undo lives here rather than in a toast at the bottom edge:
-/// dropping alerts is the one answer with no other way back, and a
-/// confirmation the user has to go looking for is not a confirmation.
-class _SettledBlock extends StatefulWidget {
-  const _SettledBlock({
+/// What an answer did, counted from the ledger rather than assumed.
+class _Receipt {
+  const _Receipt({
     required this.count,
     required this.of,
-    required this.lesson,
-    required this.onUndo,
-    required this.onDone,
+    this.lesson,
+    this.undo,
   });
 
-  /// What the answer taught, when it taught anything. Reported here because
-  /// a correction that changes what the app will do next is the only kind
-  /// worth making, and until now it changed it silently.
-  final CategoryLesson? lesson;
-
-  /// What the ledger settled, counted rather than assumed.
   final int count;
 
-  /// What the question covered. Equal to [count] most of the time; when it is
-  /// not, the shortfall is stated instead of rounded up, and the question
-  /// comes back underneath for whatever is left of it.
+  /// What the question covered. Usually [count]; when it is not, the
+  /// shortfall is stated instead of rounded up.
   final int of;
-  final Future<void> Function()? onUndo;
-  final VoidCallback onDone;
 
-  @override
-  State<_SettledBlock> createState() => _SettledBlockState();
-}
+  /// What the answer taught, when it taught anything. A correction that
+  /// changes what the app will do next should not do it silently.
+  final CategoryLesson? lesson;
 
-class _SettledBlockState extends State<_SettledBlock> {
-  static const _hold = Duration(seconds: 4);
-  static const _collapse = Duration(milliseconds: 260);
+  /// What "drop" hid, so it can be put back. Null for answers that are not
+  /// destructive: filing and attaching are undone by editing the entry they
+  /// created, which the ledger already offers.
+  final Map<String, String>? undo;
 
-  Timer? _timer;
-  bool _leaving = false;
-
-  @override
-  void initState() {
-    super.initState();
-    // A shorter hold when there is nothing to take back: the line is then
-    // only a receipt, and a receipt does not need four seconds.
-    _timer = Timer(
-      widget.onUndo == null ? const Duration(milliseconds: 1200) : _hold,
-      _leave,
-    );
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  void _leave() {
-    if (!mounted) return;
-    setState(() => _leaving = true);
-    Future<void>.delayed(_collapse, () {
-      if (mounted) widget.onDone();
-    });
-  }
-
-  /// The whole point of the line. An answer that reached nothing says so, and
-  /// one that reached part of the pile names the part, because the alternative
-  /// is a receipt for work the ledger never did.
-  String get _receipt {
-    if (widget.count == 0) return 'Nothing settled.';
-    if (widget.count < widget.of) {
-      return '${widget.count} of ${widget.of} alerts settled.';
-    }
-    final settled = widget.count == 1
-        ? '1 alert settled.'
-        : '${widget.count} alerts settled.';
-    final lesson = widget.lesson;
+  String get text {
+    if (count == 0) return 'Nothing settled.';
+    if (count < of) return '$count of $of alerts settled.';
+    final settled = count == 1 ? '1 alert settled.' : '$count alerts settled.';
+    final lesson = this.lesson;
     return lesson == null || lesson.merchant == null
         ? settled
         : '$settled ${categoryLessonSentence(lesson)}';
   }
+}
+
+/// The receipt while another question is already up: it borrows the line
+/// that counts the questions, so it never stands in front of the next one.
+class _ReceiptLine extends StatelessWidget {
+  const _ReceiptLine({required this.receipt, required this.onUndo});
+
+  final _Receipt receipt;
+  final VoidCallback onUndo;
 
   @override
-  Widget build(BuildContext context) {
-    final reduce = MediaQuery.disableAnimationsOf(context);
-    final undo = widget.onUndo;
-    return AnimatedSize(
-      duration: reduce ? Duration.zero : _collapse,
-      curve: Curves.easeIn,
-      alignment: Alignment.topCenter,
-      child: _leaving
-          ? const SizedBox(width: double.infinity)
-          : Padding(
-              padding: const EdgeInsets.only(top: 26, bottom: 4),
-              child: Row(
-                children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    margin: const EdgeInsets.only(right: 11),
-                    color: SpendWiseColors.keep,
-                  ),
-                  Expanded(
-                    child: Text(
-                      _receipt,
-                      style: SpendWiseType.body.copyWith(fontSize: 13.5),
-                    ),
-                  ),
-                  if (undo != null)
-                    TextButton(
-                      onPressed: () {
-                        _timer?.cancel();
-                        undo();
-                      },
-                      style: TextButton.styleFrom(
-                        foregroundColor: SpendWiseColors.fg,
-                        minimumSize: const Size(0, 36),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                      ),
-                      child: const Text('Undo'),
-                    ),
-                ],
-              ),
-            ),
-    );
-  }
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Semantics(
+          liveRegion: true,
+          child: Text(
+            receipt.text,
+            style: SpendWiseType.eyebrow.copyWith(color: SpendWiseColors.fg),
+          ),
+        ),
+      ),
+      if (receipt.undo != null)
+        TextButton(onPressed: onUndo, style: _flush, child: const Text('Undo')),
+    ],
+  );
+}
+
+/// The receipt for the last question, with the whole screen to say it in.
+class _LastReceipt extends StatelessWidget {
+  const _LastReceipt({super.key, required this.receipt, required this.onUndo});
+
+  final _Receipt receipt;
+  final VoidCallback onUndo;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: const EdgeInsets.symmetric(
+      horizontal: SpendWiseTheme.gutter,
+      vertical: 44,
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Drawn to the gutter: a disc is half as wide as the box it sits in.
+        Transform.translate(
+          offset: const Offset(-12, 0),
+          child: Disc(color: SpendWiseColors.keep, size: 56),
+        ),
+        const SizedBox(height: 26),
+        Semantics(
+          liveRegion: true,
+          child: Text(receipt.text, style: SpendWiseType.statement),
+        ),
+        if (receipt.undo != null) ...[
+          const SizedBox(height: 20),
+          OutlinedButton(onPressed: onUndo, child: const Text('Undo')),
+        ],
+      ],
+    ),
+  );
 }
 
 class _SecondaryAction extends StatelessWidget {
@@ -1115,41 +1117,33 @@ class _SecondaryAction extends StatelessWidget {
   });
 
   final ReviewAction action;
-
-  /// Shown on the button that was tapped. The primary carries its spinner on
-  /// a filled ground, so it draws in the background tone; this one is an
-  /// outline, so it draws in the foreground.
   final bool busy;
   final bool enabled;
   final void Function(ReviewAction action) onPressed;
 
   @override
-  Widget build(BuildContext context) => OutlinedButton(
-    onPressed: enabled && !busy ? () => onPressed(action) : null,
-    style: OutlinedButton.styleFrom(
-      minimumSize: const Size.fromHeight(46),
-      foregroundColor: action.destructive ? SpendWiseColors.spend : null,
-    ),
-    child: busy
-        ? SizedBox(
-            width: 14,
-            height: 14,
-            child: CircularProgressIndicator(
-              strokeWidth: 1.8,
-              color: action.destructive
-                  ? SpendWiseColors.spend
-                  : SpendWiseColors.fg,
-            ),
-          )
-        : Text(
-            action.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-          ),
-  );
+  Widget build(BuildContext context) {
+    final tone = action.destructive
+        ? SpendWiseColors.spend
+        : SpendWiseColors.fg;
+    return OutlinedButton(
+      onPressed: enabled ? () => onPressed(action) : null,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size.fromHeight(52),
+        foregroundColor: tone,
+      ),
+      child: busy
+          ? SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(strokeWidth: 2, color: tone),
+            )
+          : Text(action.label, textAlign: TextAlign.center),
+    );
+  }
 }
 
+/// Quotes the alert verbatim and marks the phrases the decision turned on, so
+/// the user can see why SpendWise thinks what it thinks rather than trust it.
 class _Evidence extends StatelessWidget {
   const _Evidence({required this.text, required this.highlights});
 
@@ -1158,7 +1152,7 @@ class _Evidence extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final base = SpendWiseType.meta.copyWith(fontSize: 11.5, height: 1.55);
+    final base = SpendWiseType.body;
     if (highlights.isEmpty) {
       return Text(text, style: base);
     }
@@ -1175,7 +1169,10 @@ class _Evidence extends StatelessWidget {
       spans.add(
         TextSpan(
           text: match.group(0),
-          style: TextStyle(color: SpendWiseColors.spend),
+          style: TextStyle(
+            color: SpendWiseColors.fg,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       );
       cursor = match.end;

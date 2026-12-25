@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
 import '../../security/app_lock.dart';
+import '../../widgets/spendwise_components.dart';
 import '../security/pin_setup_screen.dart';
 
 /// Everything about the lock, in one place.
@@ -34,112 +35,80 @@ class _AppLockScreenState extends State<AppLockScreen> {
       builder: (context, _) => ListView(
         padding: EdgeInsets.fromLTRB(
           SpendWiseTheme.gutter,
-          8,
+          10,
           SpendWiseTheme.gutter,
           48 + MediaQuery.viewPaddingOf(context).bottom,
         ),
         children: [
           // No explanation of what an app lock is. Everybody knows.
-          Card(
-            child: SwitchListTile(
-              secondary: const Icon(Icons.lock_outline_rounded),
-              title: const Text('Require a PIN'),
-              subtitle: Text(lock.enabled ? '${lock.pinLength} digits' : 'Off'),
-              value: lock.enabled,
-              onChanged: busy ? null : _toggle,
-            ),
+          SettingsGroup(
+            children: [
+              SwitchListTile(
+                secondary: const Icon(Icons.lock_outline_rounded, size: 22),
+                title: const Text('Require a PIN'),
+                subtitle: lock.enabled
+                    ? Text('${lock.pinLength} digits')
+                    : null,
+                value: lock.enabled,
+                onChanged: busy ? null : _toggle,
+              ),
+            ],
           ),
           if (lock.enabled) ...[
-            const SizedBox(height: 22),
-            _Heading('Unlocking'),
-            const SizedBox(height: 8),
-            Card(
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.pin_outlined),
-                    title: const Text('Change PIN'),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: busy ? null : _changePin,
+            SettingsGroup(
+              title: 'Unlocking',
+              children: [
+                SettingsRow(
+                  icon: Icons.pin_outlined,
+                  title: 'Change PIN',
+                  onTap: busy ? null : _changePin,
+                ),
+                SwitchListTile(
+                  secondary: const Icon(Icons.fingerprint_rounded, size: 22),
+                  title: const Text('Fingerprint or face'),
+                  subtitle: lock.biometricsAvailable
+                      ? null
+                      : const Text('None enrolled on this phone'),
+                  value: lock.biometricsEnabled,
+                  onChanged: lock.biometricsAvailable
+                      ? lock.setBiometricsEnabled
+                      : null,
+                ),
+              ],
+            ),
+            SettingsGroup(
+              title: 'When to ask',
+              children: [
+                for (final option in LockDelay.values)
+                  PickRow(
+                    title: option.title,
+                    selected: option == lock.delay,
+                    onTap: () => lock.setDelay(option),
                   ),
-                  const Divider(height: 1, indent: 56),
-                  SwitchListTile(
-                    secondary: const Icon(Icons.fingerprint_rounded),
-                    title: const Text('Fingerprint or face'),
-                    subtitle: lock.biometricsAvailable
-                        ? null
-                        : const Text('None enrolled on this phone'),
-                    value: lock.biometricsEnabled,
-                    onChanged: lock.biometricsAvailable
-                        ? lock.setBiometricsEnabled
-                        : null,
+              ],
+            ),
+            SettingsGroup(
+              title: 'Privacy',
+              children: [
+                SwitchListTile(
+                  secondary: const Icon(
+                    Icons.visibility_off_outlined,
+                    size: 22,
                   ),
-                ],
-              ),
+                  title: const Text('Hide in the app switcher'),
+                  subtitle: const Text('Also blocks screenshots'),
+                  value: lock.hideInSwitcher,
+                  onChanged: lock.setHideInSwitcher,
+                ),
+              ],
             ),
-            const SizedBox(height: 22),
-            _Heading('When to ask'),
-            const SizedBox(height: 8),
-            Card(
-              child: Column(
-                children: [
-                  for (final option in LockDelay.values) ...[
-                    if (option != LockDelay.values.first)
-                      const Divider(height: 1, indent: 16),
-                    InkWell(
-                      onTap: () => lock.setDelay(option),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(option.title, style: SpendWiseType.row),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    option.blurb,
-                                    style: SpendWiseType.body.copyWith(
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (option == lock.delay)
-                              Text(
-                                '✓',
-                                style: TextStyle(
-                                  color: SpendWiseColors.keep,
-                                  fontSize: 16,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 22),
-            _Heading('Privacy'),
-            const SizedBox(height: 8),
-            Card(
-              child: SwitchListTile(
-                secondary: const Icon(Icons.visibility_off_outlined),
-                title: const Text('Hide in the app switcher'),
-                subtitle: const Text('Also blocks screenshots'),
-                value: lock.hideInSwitcher,
-                onChanged: (value) => lock.setHideInSwitcher(value),
-              ),
-            ),
-            const SizedBox(height: 18),
             // The one fact that is not obvious and cannot be undone.
-            Text(
-              'A forgotten PIN cannot be recovered.',
-              style: SpendWiseType.body.copyWith(fontSize: 12.5),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                'A forgotten PIN cannot be recovered.',
+                style: SpendWiseType.meta,
+              ),
             ),
           ],
         ],
@@ -213,14 +182,4 @@ class _AppLockScreenState extends State<AppLockScreen> {
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('PIN changed')));
   }
-}
-
-class _Heading extends StatelessWidget {
-  const _Heading(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) =>
-      Text(text, style: SpendWiseType.eyebrow);
 }

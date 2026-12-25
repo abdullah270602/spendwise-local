@@ -7,6 +7,7 @@ import '../../core/money.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
+import 'manual_transaction_sheet.dart' show GroupedAmountFormatter;
 
 /// Raises a sheet that asks one question.
 Future<T?> showEntrySheet<T>(BuildContext context, WidgetBuilder builder) =>
@@ -339,7 +340,9 @@ class _AmountSheetState extends State<_AmountSheet> {
     final all = money.minorUnits.abs().toString().padLeft(digits + 1, '0');
     final whole = all.substring(0, all.length - digits);
     final rest = all.substring(all.length - digits);
-    return int.parse('0$rest') == 0 ? whole : '$whole.$rest';
+    return GroupedAmountFormatter.group(
+      int.parse('0$rest') == 0 ? whole : '$whole.$rest',
+    );
   }
 
   @override
@@ -384,6 +387,7 @@ class _AmountSheetState extends State<_AmountSheet> {
           controller: _amount,
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [GroupedAmountFormatter()],
           style: SpendWiseType.figure.copyWith(fontSize: 30),
           onChanged: (_) {
             if (_wrong != null) setState(() => _wrong = null);
