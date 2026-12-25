@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/features/dashboard/dashboard_screen.dart';
 import 'package:spendwise/features/dashboard/home_savings.dart';
-import 'package:spendwise/features/dashboard/month_form.dart';
+import 'package:spendwise/features/dashboard/coins/home_coins.dart';
 import 'package:spendwise/features/reports/report_hero.dart';
 import 'package:spendwise/features/reports/spending_report.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
@@ -23,7 +23,7 @@ import 'package:spendwise/features/shell/spendwise_view_model.dart';
 /// 1st vanished from the comparison, turning a fall in spending into what
 /// read as a rise from nothing.
 void main() {
-  group('the legend and the shape set aside the same amount', () {
+  group('the figure and the coins set aside the same amount', () {
     Future<void> pumpHome(WidgetTester tester, _SavedMore model) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 3.0;
@@ -61,17 +61,18 @@ void main() {
       );
     });
 
-    testWidgets('and the shape agrees with the words beside it', (
-      tester,
-    ) async {
+    testWidgets('and the coins agree with the words beside it', (tester) async {
       await pumpHome(tester, _SavedMore());
 
-      // The ribbon has always clamped. The test is that the caption now
-      // reaches the same place, so the picture and its own label cannot
-      // describe two different months.
-      final form = tester.widget<MonthForm>(find.byType(MonthForm));
-      expect(form.setsSavingAside, isTrue);
-      expect(form.trail.last.kept, 500000);
+      // One clamp serves the figure and the coins, so the picture and its own
+      // label cannot describe two different months.
+      final view = tester.widget<HomeCoins>(find.byType(HomeCoins)).view;
+      final now = view.on(null);
+      expect(now.kept, 500000);
+      // Everything kept was put away, and no more than that.
+      expect(view.savingOf(now), 500000);
+      expect(view.leftOf(now), 0);
+      expect(find.text('0'), findsOneWidget);
       expect(find.text('Available'), findsOneWidget);
     });
   });
@@ -112,9 +113,10 @@ void main() {
 
         // The part is never bigger than the whole, whichever way saving is
         // drawn: what is left and what went cannot exceed what came in.
-        final legend = tester.widget<MonthLegend>(find.byType(MonthLegend));
-        expect(legend.kept, isNonNegative);
-        expect(legend.kept + legend.spent, lessThanOrEqualTo(legend.received));
+        final view = tester.widget<HomeCoins>(find.byType(HomeCoins)).view;
+        final now = view.on(null);
+        expect(view.leftOf(now), isNonNegative);
+        expect(view.leftOf(now) + view.asideOf(now) + now.spent, now.received);
       });
     }
 
@@ -143,7 +145,9 @@ void main() {
         );
         await tester.pumpAndSettle();
         denominators[style.id] = tester
-            .widget<MonthLegend>(find.byType(MonthLegend))
+            .widget<HomeCoins>(find.byType(HomeCoins))
+            .view
+            .figures
             .received;
       }
 

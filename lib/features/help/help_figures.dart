@@ -6,77 +6,67 @@ import '../../app/theme.dart';
 import '../../widgets/entry_mark.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
-import '../dashboard/month_form.dart';
+import '../dashboard/coins/home_coins.dart';
+import '../dashboard/home_savings.dart';
 import '../dashboard/month_trail.dart';
+import '../dashboard/month_view.dart';
 import '../shell/spendwise_view_model.dart';
 
-/// Home's own form, on an invented month, with the drag switched on.
+/// Home's own coins, on an invented month, with the drag switched on.
 ///
-/// Dragging along it has no visible handle on Home, which makes it worth
-/// teaching, and doing it once teaches it better than a sentence would.
-class MonthDemo extends StatefulWidget {
+/// Dragging across them is worth teaching, and doing it once teaches it
+/// better than a sentence would.
+class MonthDemo extends StatelessWidget {
   const MonthDemo({super.key});
 
-  @override
-  State<MonthDemo> createState() => _MonthDemoState();
-}
-
-class _MonthDemoState extends State<MonthDemo> {
-  static final _trail = _month();
-  int? day;
-
   /// Paid on the 3rd, with rent on the 5th. Whole units, in minor.
-  static List<DayClose> _month() {
+  static final _view = () {
     const spent = [
       1200, 800, 2600, 1900, 38000, 0, 2450, 5200, 900, 1400, //
       3100, 6800, 0, 1250, 2700, 900, 4300, 1100, 7400, 600,
     ];
-    var kept = 0;
-    return [
+    var received = 0, gone = 0;
+    final trail = [
       for (final (i, out) in spent.indexed)
         () {
-          final received = switch (i) {
+          final came = switch (i) {
             0 => 9000,
             2 => 140000,
             _ => 0,
           };
-          kept += received - out;
+          received += came;
+          gone += out;
           return DayClose(
             day: DateTime(2026, 9, i + 1),
-            kept: kept * 100,
+            kept: (received - gone) * 100,
             saved: 0,
-            received: received * 100,
+            received: came * 100,
             spent: out * 100,
           );
         }(),
     ];
-  }
+    return MonthView(
+      figures: HomeFigures(
+        received: received * 100,
+        spent: gone * 100,
+        kept: (received - gone) * 100,
+        saved: 0,
+        held: 0,
+        from: trail.first.day,
+        to: DateTime(2026, 9, 21),
+      ),
+      trail: trail,
+      days: 30,
+      style: HomeSavingsStyle.off,
+      height: 180,
+    );
+  }();
 
   @override
-  Widget build(BuildContext context) {
-    final at = day == null ? null : _trail[day!.clamp(0, _trail.length - 1)];
-    return Panel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Eyebrow(
-            at == null ? 'Still yours' : 'Still yours, ${at.day.day} September',
-          ),
-          Text(
-            formatMinor((at ?? _trail.last).kept, cents: false),
-            style: SpendWiseType.figure,
-          ),
-          const SizedBox(height: 14),
-          MonthForm(
-            trail: _trail,
-            days: 30,
-            height: 130,
-            onDay: (value) => setState(() => day = value),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Panel(
+    padding: const EdgeInsets.fromLTRB(18, 18, 18, 4),
+    child: HomeCoins(view: _view, gutter: 0, figure: SpendWiseType.figure),
+  );
 }
 
 /// The swipe gestures, as a thing you do rather than a thing you read.

@@ -20,27 +20,30 @@ enum HomeSavingsStyle {
     detail: 'Saving changes nothing about the figure.',
   ),
 
-  /// Saving is taken out of the headline and out of the picture: two
-  /// branches, available against gone. Choosing not to see savings should
-  /// mean not seeing them.
+  /// Saving is taken out of the figure and off the stack of what is left. Its
+  /// coins stand to one side without an amount, so the picture still adds up.
   available(
     id: 'available',
     title: 'Only what I can spend',
-    detail: 'Saving comes out of the figure and is not itemised.',
+    detail:
+        'Saving comes out of the figure. Its coins stand to one side, without '
+        'an amount.',
   ),
 
-  /// Received splits three ways at once.
+  /// What came in stands in three places, each with its amount.
   siblings(
     id: 'siblings',
     title: 'Saving counted on its own',
     detail: 'Out of the figure, and named beside what came in and what left.',
   ),
 
-  /// Kept keeps its meaning; the saved part is bracketed inside it.
+  /// Kept keeps its meaning; the saved coins are marked inside it.
   divided(
     id: 'divided',
     title: 'Marked inside what is still yours',
-    detail: 'The figure keeps it. The form shows it as the rim of each disc.',
+    detail:
+        'The figure keeps it. Its coins are a colour of their own in what is '
+        'left.',
   );
 
   const HomeSavingsStyle({
@@ -84,7 +87,7 @@ enum HomeSavingsStyle {
 /// A line beneath the shape, reporting something the figure does not.
 ///
 /// These are additions, not alternatives. Neither changes the headline or the
-/// ribbon, which is exactly why they were the wrong thing to have been
+/// coins, which is exactly why they were the wrong thing to have been
 /// choosing *between* alongside the five that do.
 enum HomeSavingsExtra {
   none(id: 'none', title: 'Nothing', detail: 'No extra line.'),

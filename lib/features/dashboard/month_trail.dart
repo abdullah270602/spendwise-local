@@ -26,7 +26,7 @@ class DayClose {
 /// The period Home covers, evening by evening.
 ///
 /// Each evening is the same sum [homeFigures] makes, stopped earlier, so the
-/// last one is Home's own figure by construction and the form can never
+/// last one is Home's own figure by construction and the picture can never
 /// disagree with the number above it.
 List<DayClose> monthTrail(SpendWiseViewModel viewModel, HomeFigures figures) {
   final held = {
@@ -76,6 +76,18 @@ List<DayClose> monthTrail(SpendWiseViewModel viewModel, HomeFigures figures) {
   return trail;
 }
 
+/// What kinds of loan money went out on: lent, or a borrowing handed back.
+Set<DebtKind> loansIn(SpendWiseViewModel viewModel, HomeFigures figures) {
+  final kinds = {for (final debt in viewModel.uiDebts) debt.id: debt.kind};
+  return {
+    for (final item in viewModel.transactions)
+      if (item.kind == TransactionKind.expense &&
+          !item.occurredAt.toLocal().isBefore(figures.from) &&
+          item.occurredAt.toLocal().isBefore(figures.to))
+        ?kinds[item.debtId],
+  };
+}
+
 /// How many days the period will have when it is over.
 ///
 /// Only a calendar month and a payday cycle have an end to look forward to; a
@@ -99,4 +111,24 @@ int daysInPeriod(HomePeriod period, HomeFigures figures) {
   };
   final whole = end.difference(from).inHours / 24;
   return whole > elapsed ? whole.round() : elapsed.round();
+}
+
+/// "Tue 9 Dec".
+String dayName(DateTime day) {
+  const week = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const year = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  return '${week[day.weekday - 1]} ${day.day} ${year[day.month - 1]}';
 }

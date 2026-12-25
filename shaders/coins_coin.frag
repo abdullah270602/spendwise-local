@@ -22,6 +22,7 @@ uniform vec4 uLook;    // alpha, 1 on paper, dimming by its surroundings, device
 uniform vec3 uTop;     // glaze on the upper face
 uniform vec3 uUnder;   // on the lower
 uniform vec3 uSide;    // round the edge
+uniform vec4 uBeside;  // the stack next to it: its glaze, and from which side
 
 out vec4 fragColor;
 
@@ -43,22 +44,32 @@ vec3 lit(vec3 base, vec3 n, float occlusion, float gloss) {
   return (body + shine * (sheen + graze * 0.16)) * occlusion;
 }
 
-// The mark SpendWise goes by, four discs in a row: how deeply it is struck at
-// a point of the face.
-float device(vec2 at, float px) {
-  float deep = 0.0, bare = 1.0;
+// The mark SpendWise goes by, four discs in a row, each lying on the last and
+// struck up out of the field. Gives the way its edges fall, where it stands
+// proud, and the shade gathered at its foot.
+vec4 device(vec2 at, float px) {
+  vec2 fall = vec2(0.0);
+  float bare = 1.0, proud = 0.0, foot = 0.0;
+  float bevel = max(0.022, px * 1.1);
   for (int i = 0; i < 4; i++) {
     // From the front one back.
     float k = 3.0 - float(i);
-    float tall = i == 3 ? 0.42 : i == 2 ? 0.336 : i == 1 ? 0.277 : 0.252;
-    vec2 r = vec2(tall * 0.34, tall);
-    vec2 d = (at - vec2(-0.262 + 0.168 * k, 0.0)) / r;
+    float tall = i == 3 ? 0.46 : i == 2 ? 0.368 : i == 1 ? 0.303 : 0.276;
+    vec2 r = vec2(tall * 0.36, tall);
+    vec2 d = (at - vec2(-0.285 + 0.184 * k, 0.0)) / r;
     float len = max(length(d), 0.0001);
-    float away = (len - 1.0) * len / max(length(d / r), 0.0001);
-    deep += bare * clamp(0.5 - away / px, 0.0, 1.0) * (0.70 + 0.10 * k);
-    bare *= clamp(0.5 + (away - 0.016) / px, 0.0, 1.0);
+    vec2 up = d / r;
+    float steep = max(length(up), 0.0001);
+    float away = (len - 1.0) * len / steep;
+    float on = clamp(0.5 - away / px, 0.0, 1.0);
+    // A rounded shoulder, and a face that is very slightly domed.
+    float shoulder = smoothstep(-2.0 * bevel, 0.0, away);
+    fall += bare * on * (up / steep) * (shoulder * 1.05 + 0.10 * len);
+    foot = max(foot, bare * (1.0 - on) * exp(-max(away, 0.0) / (bevel * 1.3)));
+    proud += bare * on;
+    bare *= 1.0 - on;
   }
-  return deep;
+  return vec4(fall, proud, foot);
 }
 
 void main() {
@@ -130,6 +141,9 @@ void main() {
     vec2 bs = dome * smoothstep(0.004, 0.026, bl) * bead / max(bl, 0.0001) * 0.9;
     vec2 radial = at / max(length(at), 0.0001);
     vec2 lean2 = radial * bs.y + vec2(-radial.y, radial.x) * bs.x;
+    // Foreshortened, a pixel covers more of the face.
+    vec4 mark = rho < 0.56 ? device(at, px * 1.5) * uLook.w : vec4(0.0);
+    lean2 += mark.xy;
     // Back out of the device's own directions.
     vec2 un = vec2(cs * lean2.x - sn * lean2.y, sn * lean2.x + cs * lean2.y);
     vec3 n = normalize(face + out_ * slope + uRight * un.x * side + ahead * un.y);
@@ -138,12 +152,8 @@ void main() {
     float joint = bump((rho - 0.66) / 0.014);
     n = normalize(n - out_ * joint * 0.7);
     float proud = max(heart, dome);
-    base = mix(base, vec3(1.0), mix(0.14, 0.08, uLook.y) * heart * uLook.w);
-    if (uLook.w > 0.0 && rho < 0.5) {
-      // Foreshortened, a pixel covers more of the face.
-      base *= 1.0 - 0.62 * uLook.w * device(at, px * 1.6);
-    }
-    float shade = 1.0 + 0.06 * heart - 0.20 * joint - 0.17 * field * (1.0 - proud) -
+    base = mix(base, base * base * 1.15, 0.34 * heart * (1.0 - mark.z));
+    float shade = 1.0 + 0.10 * mark.z - 0.42 * mark.w - 0.20 * joint - 0.17 * field * (1.0 - proud) -
         0.16 * bump((rho - 0.83) / 0.03);
 
     // What hangs over it.
@@ -184,7 +194,11 @@ void main() {
     // The seam between this coin and its neighbours.
     float seam = 1.0 - 0.55 * smoothstep(0.62, 1.0, -s) -
         0.42 * smoothstep(0.72, 1.0, s) * uAbove.w * exp(-uAbove.z * 14.0);
-    colour = mix(lit(uSide, n, groove * seam, 0.7), colour, cap);
+    vec3 edge_ = lit(uSide, n, groove * seam, 0.7);
+    // The next stack over, in the glaze.
+    float facing = max(n.x * sign(uBeside.w), 0.0);
+    edge_ += uBeside.rgb * abs(uBeside.w) * facing * facing * 0.30 * groove * seam;
+    colour = mix(edge_, colour, cap);
   }
 
   float alpha = cover * uLook.x;

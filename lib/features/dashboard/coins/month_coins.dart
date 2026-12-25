@@ -1,16 +1,15 @@
 import 'dart:math' as math;
 
-import '../../dashboard/home_savings.dart';
+import '../home_savings.dart';
 import '../month_view.dart';
 
 /// Where a coin can be. [air] is not in the picture.
-enum Place { air, left, saved, gone }
+enum Place { air, left, aside, gone }
 
 /// One coin changing place, once, on one day.
 class CoinMove {
   CoinMove({
     required this.coin,
-    required this.day,
     required this.from,
     required this.to,
     required this.fromSlot,
@@ -18,7 +17,7 @@ class CoinMove {
     required this.before,
   });
 
-  final int coin, day;
+  final int coin;
   final Place from, to;
   final int fromSlot, toSlot;
 
@@ -32,27 +31,27 @@ class CoinMove {
 
   /// Seconds since it last touched down.
   double rested = 9;
-
-  bool sameAs(CoinMove other) =>
-      coin == other.coin &&
-      day == other.day &&
-      from == other.from &&
-      to == other.to &&
-      fromSlot == other.fromSlot &&
-      toSlot == other.toSlot;
 }
 
-/// What stands where on one evening, in whole coins.
-///
-/// Left and gone do not always make [came]: money lent out is neither.
+/// What stands where on one evening, in whole coins. Together they are
+/// [came], unless more has gone than there was: then [hole] is by how much.
 typedef Evening = ({
   int came,
   int left,
-  int saved,
+  int aside,
   int gone,
   int marked,
   double hole,
 });
+
+const Evening nothing = (
+  came: 0,
+  left: 0,
+  aside: 0,
+  gone: 0,
+  marked: 0,
+  hole: 0,
+);
 
 /// The month in coins: so many for everything that came in, and every move
 /// one of them makes, in order.
@@ -60,35 +59,29 @@ class MonthCoins {
   /// Every day of the period.
   MonthCoins(MonthView view) : this._(_count(view));
 
-  /// Only how it stands now: what came in, then what was spent of it. Money
-  /// that is neither left nor gone is not counted in to be taken out again.
-  MonthCoins.told(MonthCoins whole)
-    : this._([
-        if (whole.evenings.isNotEmpty)
-          () {
-            final now = whole.evenings.last;
-            return (
-              came: now.hole > 0 ? now.came : now.left + now.saved + now.gone,
-              left: now.left,
-              saved: now.saved,
-              gone: now.gone,
-              marked: now.marked,
-              hole: now.hole,
-            );
-          }(),
-      ]);
+  /// Only the way from how it stood to how it stands.
+  MonthCoins.told(Evening from, Evening to)
+    : this._([_whole(from), _whole(to)]);
+
+  static Evening _whole(Evening e) => (
+    came: math.max(e.hole > 0 ? e.came : 0, e.left + e.aside + e.gone),
+    left: e.left,
+    aside: e.aside,
+    gone: e.gone,
+    marked: e.marked,
+    hole: e.hole,
+  );
 
   MonthCoins._(this.evenings) {
     final piles = {for (final place in Place.values) place: <int>[]};
     final last = <int, CoinMove>{};
     var coins = 0, arrived = 0;
-    for (final (day, evening) in evenings.indexed) {
+    for (final evening in evenings) {
       void move(Place from, Place to) {
         final fromSlot = piles[from]!.length - 1;
         final coin = from == Place.air ? coins++ : piles[from]!.removeLast();
         final next = CoinMove(
           coin: coin,
-          day: day,
           from: from,
           to: to,
           fromSlot: from == Place.air ? 0 : fromSlot,
@@ -102,7 +95,7 @@ class MonthCoins {
       }
 
       final left = piles[Place.left]!;
-      final want = {Place.saved: evening.saved, Place.gone: evening.gone};
+      final want = {Place.aside: evening.aside, Place.gone: evening.gone};
       // What came in lands on the left first, even if it leaves the same day.
       while (arrived < evening.came) {
         move(Place.air, Place.left);
@@ -138,74 +131,42 @@ class MonthCoins {
   /// How many moves have been made by the end of each day.
   final ends = <int>[];
 
-  /// Takes over from [told], coin for coin, wherever each has got to.
-  void takeOver(MonthCoins told) {
-    final from = {
-      for (final move in told.moves)
-        if (move.after == null) (move.to, move.toSlot): move,
-    };
-    for (final move in moves) {
-      move.at = 1;
-    }
-    for (final move in moves) {
-      if (move.after != null || move.to == Place.air) continue;
-      final was = from[(move.to, move.toSlot)];
-      if (was == null) continue;
-      move
-        ..at = was.at
-        ..speed = was.speed
-        ..rested = was.rested;
-      move.before?.at = was.before?.at ?? 1;
-    }
-  }
-
-  static int _most(MonthView view) {
-    var received = 0, spent = 0, most = math.max(1, view.figures.received);
-    for (final day in view.trail) {
-      received += day.received;
-      spent += day.spent;
-      most = math.max(most, math.max(received, spent));
-    }
-    return most;
-  }
-
-  static int _coins(int minor, int most) =>
-      minor <= 0 ? 0 : math.max(1, (minor * count / most).round());
-
   static List<Evening> _count(MonthView view) {
-    final most = _most(view);
-    var received = 0, spent = 0;
+    var most = math.max(1, view.figures.received);
+    for (final at in view.evenings) {
+      most = math.max(most, math.max(at.received, at.spent));
+    }
+    // Rounding may not empty a place that has something in it.
+    int coins(int minor) =>
+        minor <= 0 ? 0 : math.max(1, (minor * count / most).round());
     return [
-      for (final day in view.trail)
+      for (final at in view.evenings)
         () {
-          received += day.received;
-          spent += day.spent;
-          final saved = day.saved.clamp(0, math.max(0, day.kept)).toInt();
-          final aside = view.style.setsSavingAside ? saved : 0;
-          final kept = day.kept - aside;
-          final came = _coins(received, most);
-          final away = _coins(aside, most);
-          var gone = _coins(spent, most);
-          // Rounding may not empty a place that has something in it, nor
-          // make more coins than came in.
-          var left = _coins(kept, most);
+          final kept = view.leftOf(at);
+          final came = coins(at.received);
+          var aside = coins(view.asideOf(at)), gone = coins(at.spent);
+          var left = 0;
           if (kept >= 0) {
-            gone = math.min(
-              gone,
-              math.max(gone > 0 ? 1 : 0, came - away - left),
-            );
-            left = math.min(
-              left,
-              math.max(left > 0 ? 1 : 0, came - away - gone),
-            );
+            // What is left is whatever the others leave of what came in, so
+            // the places always add up to it.
+            left = came - aside - gone;
+            while (left < (kept > 0 ? 1 : 0) && (aside > 1 || gone > 1)) {
+              aside > gone ? aside-- : gone--;
+              left++;
+            }
+            if (kept == 0 && left > 0) {
+              aside > gone ? aside += left : gone += left;
+              left = 0;
+            }
+            left = math.max(left, kept > 0 ? 1 : 0);
           }
           return (
             came: came,
             left: left,
-            saved: view.style.namesTheSaving ? away : 0,
+            aside: aside,
             gone: gone,
             marked: view.style == HomeSavingsStyle.divided
-                ? math.min(left, _coins(saved, most))
+                ? math.min(left, coins(math.min(at.saved, at.kept)))
                 : 0,
             hole: view.hasShare ? math.max(0, -kept) * count / most : 0.0,
           );

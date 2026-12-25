@@ -24,8 +24,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    // The month alone: the shape below it says what happened to it.
-    expect(find.text('4,000'), findsOneWidget);
+    // Said once each: what came in, what is left of it, what has gone.
+    expect(find.text('4,000 came in'), findsOneWidget);
     // 4,000 arrived, 1,500 left, so 2,500 is still yours.
     expect(find.text('Still yours'), findsOneWidget);
     expect(find.text('2,500'), findsOneWidget);
@@ -179,6 +179,8 @@ void main() {
         ),
       ),
     );
+    // The answer is only up for a few seconds, so the coins land first.
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Missing something? Scan the tray'));
     await tester.pumpAndSettle();

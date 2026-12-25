@@ -2,9 +2,9 @@
 
 One material runs through the app: a **glazed ceramic disc**. A day, an entry,
 a category and an account are each a disc, always drawn by `paintDisc` in
-`lib/widgets/glaze_kit.dart`. Home sees them edge-on, Accounts from above, a
-row slightly turned. If a new screen needs a picture, it is made of discs or
-it does not have one.
+`lib/widgets/glaze_kit.dart`. Home is stacks of coins in the same glaze
+(`lib/features/dashboard/coins/`), a row slightly turned. If a new screen needs
+a picture, it is made of discs or it does not have one.
 
 ## Rules
 

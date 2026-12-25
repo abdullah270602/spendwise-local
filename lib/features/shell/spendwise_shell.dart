@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../app/motion.dart';
 import '../../app/theme.dart';
-import '../../main.dart';
 import '../../widgets/glaze_kit.dart';
 import '../accounts/wallet/accounts_wallet.dart';
 import '../dashboard/dashboard_screen.dart';
@@ -102,8 +101,8 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
         SpotlightStop(
           title: 'Home',
           body:
-              'What is still yours, and the month it came from. One disc a '
-              'day. Drag along them to go back.',
+              'What is still yours, and what has gone, in coins. Drag across '
+              'them to go back through the days.',
           rect: () => _tabRect(0) ?? Rect.zero,
           onEnter: () => _selectPage(0),
         ),
@@ -227,8 +226,6 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
 
   void _selectPage(int value) {
     if (value == index) return;
-    // Told before Home is rebuilt, so the form knows it has been seen.
-    if (value == 0) homeReturnRevision.value++;
     setState(() => index = value);
   }
 

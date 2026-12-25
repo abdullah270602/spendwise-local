@@ -52,14 +52,14 @@ void main() {
     if (z > -far) {
       float in_ = length(vec2(x, z));
       float ao = 1.0 - 0.40 * exp(-(1.0 - min(in_, 1.0)) * 9.0 / (1.0 + 3.0 * drop));
-      vec3 floor_ = mix(uPage * mix(1.0, 0.90, uPaper) + mix(0.006, 0.0, uPaper),
+      vec3 floor_ = mix(uPage * mix(1.0, 0.95, uPaper) + mix(0.006, 0.0, uPaper),
           uTone, uHole * min(0.10 + drop * 0.6, 0.40));
       c = floor_ * ao / (1.0 + uHole * drop * 0.9);
     } else {
       float deep = (g.y + far) / uUp.y * uUp.x / max(drop, 0.0001);
       float face = 0.60 + 0.40 * (-x * -0.5 + far * 0.6);
-      c = mix(uPage * mix(0.6, 0.8, uPaper), uTone, uHole * 0.8) * face *
-          mix(1.0, mix(0.10, 0.30, uPaper), clamp(deep, 0.0, 1.0));
+      c = mix(uPage * mix(0.6, 0.90, uPaper), uTone, uHole * 0.8) * face *
+          mix(1.0, mix(0.10, mix(0.85, 0.30, uHole), uPaper), clamp(deep, 0.0, 1.0));
     }
     c *= 1.0 - 0.8 * dark;
     colour = mix(colour, vec4(sqrt(clamp(c, 0.0, 1.0)), 1.0), inside);
@@ -67,7 +67,7 @@ void main() {
   // The lip catches the light at the front and loses it at the back.
   float lip = bump((edge - px) / (px * 1.1));
   float front = clamp(g.y / max(rho, 0.001) * 0.7 + 0.3 - g.x * 0.25, 0.0, 1.0);
-  float gleam = lip * front * mix(0.20, 0.85, uPaper) * (1.0 - dark);
+  float gleam = lip * front * mix(0.20, 0.70, uPaper) * (1.0 - dark);
   colour = colour * (1.0 - gleam) + vec4(gleam);
   fragColor = colour;
 }

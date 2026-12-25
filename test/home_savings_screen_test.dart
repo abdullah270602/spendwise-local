@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/theme.dart';
+import 'package:spendwise/features/dashboard/coins/home_coins.dart';
+import 'package:spendwise/features/dashboard/coins/month_coins.dart';
 import 'package:spendwise/features/dashboard/dashboard_screen.dart';
 import 'package:spendwise/features/dashboard/home_savings.dart';
-import 'package:spendwise/features/dashboard/month_form.dart';
 import 'package:spendwise/features/settings/home_savings_screen.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
 import 'package:spendwise/widgets/chooser_kit.dart';
@@ -39,8 +40,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  MonthForm form(WidgetTester tester) =>
-      tester.widget<MonthForm>(find.byType(MonthForm));
+  /// How the coins stand now. 180,000 came in, so one is 9,000: 35,000 gone is
+  /// four of them, and 40,000 put away is four.
+  Evening coins(WidgetTester tester) =>
+      MonthCoins(tester.widget<HomeCoins>(find.byType(HomeCoins)).view)
+          .evenings
+          .last;
 
   group('on Home', () {
     testWidgets('off draws nothing about savings', (tester) async {
@@ -54,8 +59,8 @@ void main() {
       );
       expect(find.textContaining('put away'), findsNothing);
       expect(find.text('Savings'), findsNothing);
-      expect(form(tester).showsSaving, isFalse);
-      expect(form(tester).setsSavingAside, isFalse);
+      expect(coins(tester).marked, 0);
+      expect(coins(tester).aside, 0);
     });
 
     testWidgets('a balance is a band and never enters the shape', (
@@ -71,8 +76,8 @@ void main() {
       );
       expect(find.text('Savings'), findsOneWidget);
       expect(
-        form(tester).showsSaving,
-        isFalse,
+        coins(tester).marked + coins(tester).aside,
+        0,
         reason: 'a balance must never enter a picture of flow',
       );
     });
@@ -89,16 +94,16 @@ void main() {
         ),
       );
       expect(find.textContaining('put away this period'), findsOneWidget);
-      expect(form(tester).showsSaving, isFalse);
-      expect(form(tester).setsSavingAside, isFalse);
+      expect(coins(tester).marked, 0);
+      expect(coins(tester).aside, 0);
     });
 
-    testWidgets('each treatment reaches the form', (tester) async {
-      // Named on its own, saving leaves the discs as it leaves the figure.
-      // Kept inside, it is the rim of each disc and takes nothing off them.
-      for (final (id, aside, rim) in const [
-        ('siblings', true, false),
-        ('divided', false, true),
+    testWidgets('each treatment reaches the coins', (tester) async {
+      // Named on its own, saving leaves the stack as it leaves the figure.
+      // Kept inside, its coins are marked and stay where they are.
+      for (final (id, left, aside, marked) in const [
+        ('siblings', 12, 4, 0),
+        ('divided', 16, 0, 4),
       ]) {
         await pump(
           tester,
@@ -108,14 +113,14 @@ void main() {
             onOpenAccounts: () {},
           ),
         );
-        expect(form(tester).setsSavingAside, aside, reason: id);
-        expect(form(tester).showsSaving, rim, reason: id);
-        expect(form(tester).trail.last.saved, 4000000, reason: id);
+        expect(coins(tester).left, left, reason: id);
+        expect(coins(tester).aside, aside, reason: id);
+        expect(coins(tester).marked, marked, reason: id);
       }
     });
 
     test('a style that has gone still means what was chosen', () {
-      // "seam" drew the saved part inside what was kept. So does the rim.
+      // "seam" drew the saved part inside what was kept. So does the mark.
       expect(HomeSavingsStyle.fromId('seam'), HomeSavingsStyle.divided);
     });
 
@@ -149,8 +154,11 @@ void main() {
       expect(find.text('Available'), findsOneWidget);
       expect(find.text('Saved'), findsNothing);
       expect(find.textContaining('put away'), findsNothing);
-      expect(form(tester).showsSaving, isFalse);
-      expect(form(tester).setsSavingAside, isTrue);
+      // Its coins still stand to one side, or the picture would not add up.
+      expect(coins(tester).marked, 0);
+      expect(coins(tester).aside, 4);
+      expect(find.text('Set aside'), findsOneWidget);
+      expect(find.text('40,000'), findsNothing);
       expect(
         find.text(formatMinor(18000000 - 3500000 - 4000000, cents: false)),
         findsOneWidget,
@@ -158,7 +166,7 @@ void main() {
     });
 
     testWidgets('"nothing underneath" means nothing', (tester) async {
-      // Even where the form draws the saved part. If you want the figure as
+      // Even where the coins show the saved part. If you want the figure as
       // well, you ask for it -- otherwise the group label is a lie.
       await pump(
         tester,
@@ -239,7 +247,7 @@ void main() {
       tester,
     ) async {
       await pump(tester, HomeSavingsScreen(viewModel: _Fake(style: 'off')));
-      expect(find.byType(MonthForm), findsOneWidget);
+      expect(find.byType(HomeCoins), findsOneWidget);
       expect(find.byType(ChooserScreen), findsOneWidget);
     });
 
@@ -253,7 +261,7 @@ void main() {
         find.text(HomeSavingsExtra.moved.title),
         120,
       );
-      expect(find.byType(MonthForm), findsOneWidget);
+      expect(find.byType(HomeCoins), findsOneWidget);
     });
 
     testWidgets('the preview follows the selection', (tester) async {
@@ -271,7 +279,7 @@ void main() {
     testWidgets('the figure travels to its new value rather than snapping', (
       tester,
     ) async {
-      // The form and the figure are one statement. A picture that redraws
+      // The coins and the figure are one statement. A picture that redraws
       // beside a number that jumps reads as two unrelated things happening.
       final viewModel = _Fake(style: 'off');
       await pump(tester, HomeSavingsScreen(viewModel: viewModel));
@@ -301,21 +309,21 @@ void main() {
       expect(find.text(after), findsOneWidget);
     });
 
-    testWidgets('and the form changes with it', (tester) async {
+    testWidgets('and the coins change with it', (tester) async {
       final viewModel = _Fake(style: 'off');
       await pump(tester, HomeSavingsScreen(viewModel: viewModel));
-      expect(form(tester).showsSaving, isFalse);
+      expect(coins(tester).marked, 0);
 
       await choose(tester, HomeSavingsStyle.divided.title);
 
-      expect(form(tester).showsSaving, isTrue);
+      expect(coins(tester).marked, 4);
     });
 
     testWidgets('and it shows the real figures, not an abstraction', (
       tester,
     ) async {
       await pump(tester, HomeSavingsScreen(viewModel: _Fake(style: 'off')));
-      expect(find.textContaining('180,000'), findsWidgets);
+      expect(find.text('180,000 came in'), findsWidgets);
     });
   });
 }

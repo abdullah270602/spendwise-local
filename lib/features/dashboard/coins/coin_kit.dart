@@ -39,6 +39,7 @@ class CoinStage {
     required this.radius,
     required this.thickness,
     required double elevation,
+    required this.reeds,
     required this.pixel,
     double lamp = 0,
   }) : sin = math.sin(elevation),
@@ -54,6 +55,9 @@ class CoinStage {
 
   /// Logical pixels.
   final double radius, thickness;
+
+  /// The radius the milling is cut for, whatever size it is drawn.
+  final double reeds;
   final double pixel;
   final double sin, cos;
 
@@ -89,8 +93,14 @@ class Coin {
   Color under = const Color(0xFF000000);
   Color side = const Color(0xFF000000);
 
+  /// The stack standing beside it, seen in the glaze of its edge: from the
+  /// right above 0, from the left below, and not at all at 0.
+  Color beside = const Color(0xFF000000);
+  double besideFrom = 0;
+
   void lie() {
-    ax = az = aboveX = aboveNear = aboveGap = aboveSolid = spin = device = 0;
+    ax = az = aboveX = aboveNear = aboveGap = aboveSolid = spin = device =
+        besideFrom = 0;
     ay = alpha = thick = dim = 1;
     covered = false;
   }
@@ -135,7 +145,7 @@ class CoinPainter {
     set(centre.dy);
     set(r);
     set(half / r);
-    set((r * .95).roundToDouble().clamp(44, 96));
+    set((stage.reeds * .95).roundToDouble().clamp(44, 96));
     set(stage.pixel);
     final ay = coin.ay * stage.cos - coin.az * stage.sin;
     final az = coin.ay * stage.sin + coin.az * stage.cos;
@@ -167,6 +177,8 @@ class CoinPainter {
     _tint(_coin, coin.top);
     _tint(_coin, coin.under);
     _tint(_coin, coin.side);
+    _tint(_coin, coin.beside);
+    set(coin.besideFrom);
     final wide =
         r * math.sqrt(math.max(0, 1 - coin.ax * coin.ax)) +
         half * coin.ax.abs() +
