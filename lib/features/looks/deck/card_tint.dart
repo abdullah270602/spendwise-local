@@ -1,0 +1,92 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+
+import '../../../app/ground.dart';
+import '../../../app/theme.dart';
+import '../../shell/spendwise_view_model.dart';
+
+/// Tints already worked out, by app and the size of its icon: an app that
+/// changes its icon changes that too.
+final _known = <(String, int), Color?>{};
+
+(String, int) _key(SourceViewData app) =>
+    (app.packageName, app.iconPng?.length ?? 0);
+
+/// The colour an app's icon is mostly made of, if it has been read already.
+Color? knownTint(SourceViewData app) => _known[_key(app)];
+
+/// Reads it, once per icon for as long as the app runs.
+Future<Color?> readTint(SourceViewData app) async {
+  final key = _key(app);
+  if (_known.containsKey(key)) return _known[key];
+  try {
+    final codec = await ui.instantiateImageCodec(
+      app.iconPng!,
+      targetWidth: 24,
+      targetHeight: 24,
+    );
+    final image = (await codec.getNextFrame()).image;
+    final pixels = await image.toByteData();
+    image.dispose();
+    codec.dispose();
+    return _known[key] = dominant(pixels!.buffer.asUint8List());
+  } on Object {
+    // An icon that cannot be read tints nothing; the account's tone stands in.
+    return _known[key] = null;
+  }
+}
+
+/// The strongest hue in [rgba], as its own average. Paper white and black
+/// lettering say nothing about whose icon it is, so they carry no weight
+/// unless there is nothing else.
+@visibleForTesting
+Color? dominant(Uint8List rgba) {
+  const bins = 12;
+  final weight = List.filled(bins, 0.0);
+  final sum = List.generate(bins, (_) => [0.0, 0.0, 0.0]);
+  var seen = 0, grey = 0.0;
+  for (var i = 0; i + 3 < rgba.length; i += 4) {
+    if (rgba[i + 3] < 128) continue;
+    seen++;
+    final hsv = HSVColor.fromColor(
+      Color.fromARGB(255, rgba[i], rgba[i + 1], rgba[i + 2]),
+    );
+    grey += hsv.value;
+    final w = hsv.saturation * hsv.value;
+    if (w < .12) continue;
+    final bin = (hsv.hue / 360 * bins).floor() % bins;
+    weight[bin] += w;
+    for (var c = 0; c < 3; c++) {
+      sum[bin][c] += rgba[i + c] / 255 * w;
+    }
+  }
+  if (seen == 0) return null;
+  final most = weight.reduce(math.max);
+  if (most < seen * .015) {
+    final v = grey / seen;
+    return Color.from(alpha: 1, red: v, green: v, blue: v);
+  }
+  final [r, g, b] = sum[weight.indexOf(most)];
+  return Color.from(alpha: 1, red: r / most, green: g / most, blue: b / most);
+}
+
+/// [tint] as a card is made of it: the hue kept, the strength taken down, and
+/// every card brought to one lightness so that no bank shouts over another
+/// and ink reads the same on all of them.
+Color cardColor(Color tint) {
+  final light = SpendWiseColors.ground.isLight;
+  final hsl = HSLColor.fromColor(tint);
+  final muted = hsl.withSaturation(math.min(hsl.saturation, light ? .5 : .48));
+  final target = light ? .72 : .06;
+  var low = 0.0, high = 1.0;
+  for (var i = 0; i < 12; i++) {
+    final mid = (low + high) / 2;
+    relativeLuminance(muted.withLightness(mid).toColor()) < target
+        ? low = mid
+        : high = mid;
+  }
+  return muted.withLightness(low).toColor();
+}
