@@ -154,9 +154,9 @@ it did not. Six colour pairings, each made for both.
 <br>
 <img src="assets/screenshots/entry.png" width="30%" alt="One entry, every fact on it changed where it stands">
 &nbsp;
-<img src="assets/screenshots/loan.png" width="30%" alt="A loan, and what is still out">
+<img src="assets/screenshots/subscriptions.png" width="30%" alt="What renews, and on which day">
 &nbsp;
-<img src="assets/screenshots/insights.png" width="30%" alt="Insights">
+<img src="assets/screenshots/review.png" width="30%" alt="One bank alert, and the question about it">
 </div>
 
 <br>

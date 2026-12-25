@@ -174,7 +174,9 @@ List<ReviewRule> buildReviewRules({
         claim: 'Money "credited to" someone else, from your account.',
         evidence: _trim(sample.body),
         highlights: const ['credited to', 'from your account'],
-        alternative: 'They really were money in',
+        alternative: misread.length == 1
+            ? 'It really was money in'
+            : 'They really were money in',
         actions: [
           ReviewAction(
             label: misread.length == 1
@@ -351,7 +353,9 @@ List<ReviewRule> buildReviewRules({
             : 'What were these for?',
         claim: 'Read correctly, but not filed under anything yet.',
         evidence: _sampleTitles(uncategorised),
-        alternative: 'They belong in different categories',
+        alternative: uncategorised.length == 1
+            ? 'Open it first'
+            : 'They belong in different categories',
         actions: [
           ReviewAction(
             label: uncategorised.length == 1

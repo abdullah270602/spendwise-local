@@ -420,7 +420,7 @@ final class SpendWiseController extends ChangeNotifier
                   final item = entry.$2;
                   return EvidenceViewData(
                     id: item.id,
-                    sourceLabel: item.sourceName,
+                    sourceLabel: _appLabel(item.sourceKind, item.sourceName),
                     packageName: item.sourceKind,
                     observedAt: item.observedAt.toLocal(),
                     state: item.parserId.isEmpty
