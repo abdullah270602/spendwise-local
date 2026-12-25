@@ -86,9 +86,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('HELD FOR SOMEONE'), findsOneWidget);
+    expect(find.text('Held for someone'), findsOneWidget);
     expect(
-      find.text('BORROWED'),
+      find.text('Borrowed'),
       findsNothing,
       reason: 'holding is not a species of borrowing on this screen either',
     );
@@ -101,7 +101,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('BORROWED'), findsOneWidget);
+    expect(find.text('Borrowed'), findsOneWidget);
   });
 
   testWidgets(
@@ -166,11 +166,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final amount = tester.widget<Text>(
-      find.byWidgetPredicate(
-        (widget) => widget is Text && (widget.data ?? '').contains('16,800'),
-      ),
-    );
+    final amount = tester.widget<Text>(find.text('16,800 PKR'));
     expect(amount.style?.color, SpendWiseColors.mine);
     expect(amount.style?.color, isNot(SpendWiseColors.warning));
   });
@@ -237,13 +233,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
-    // Opening the evidence is the widest this screen gets. It used to be a
-    // per-item tile with its own chevron; it is one hairline row at the foot
-    // of the page now, and every alert behind it is drawn open.
-    //
-    // Scrolled to rather than found outright: a plain ListView still only
-    // mounts the sliver children near the viewport, so the row below the
-    // fold does not exist in the tree until something scrolls it into range.
     await tester.dragUntilVisible(
       find.text('Where this came from'),
       find.byType(Scrollable),
@@ -253,7 +242,7 @@ void main() {
     await tester.tap(find.text('Where this came from'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text('Meezan Bank notification'), findsOneWidget);
+    expect(find.textContaining('Meezan Bank notification'), findsOneWidget);
     // Title and body of the raw evidence share one Text node, so this
     // opened the row rather than merely finding it still collapsed.
     expect(find.textContaining('Debit alert'), findsOneWidget);

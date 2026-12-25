@@ -152,12 +152,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Is this Sana paying you back?'), findsNothing);
-    // Reaching the prompt scrolled the list, and a ListView keeps only what
-    // is near the viewport, so the eyebrow at the top of the page has to be
-    // brought back before it can be found.
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, 600));
-    await tester.pumpAndSettle();
-    expect(find.text('LENT OUT'), findsOneWidget);
+    expect(find.text('Lent out'), findsOneWidget);
   });
 
   testWidgets('an unrecognised credit can still reach a loan by hand', (
@@ -171,12 +166,15 @@ void main() {
     await pumpEntry(tester, model, odd);
 
     expect(find.text('Is this Sana paying you back?'), findsNothing);
-    // Below the fold on a phone, like the three stories above it.
-    await tester.ensureVisible(
-      find.text('This is money coming back on a loan'),
-    );
+    // Closing a loan and opening one are answers to the same question, so
+    // they are offered under it together.
+    await tester.ensureVisible(find.text('Whose money was this?'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('This is money coming back on a loan'));
+    await tester.tap(find.text('Whose money was this?'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('It is money coming back on a loan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('It is money coming back on a loan'));
     await tester.pumpAndSettle();
 
     expect(find.text('Money coming back'), findsOneWidget);
@@ -197,8 +195,6 @@ void main() {
     final model = _Fake(debts: [loan()], transactions: [spend]);
     await pumpEntry(tester, model, spend);
 
-    expect(find.textContaining('money coming back on a loan'), findsNothing);
-    expect(find.textContaining('money going back on a loan'), findsNothing);
     // The three stories used to be three permanent full-width buttons on
     // every ordinary entry. They are one folded question now, so the answers
     // exist only once it is opened -- and money that went out is offered two
@@ -209,6 +205,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('I lent it out'), findsOneWidget);
     expect(find.text('I borrowed it'), findsNothing);
+    expect(find.textContaining('money coming back on a loan'), findsNothing);
+    expect(find.textContaining('money going back on a loan'), findsNothing);
   });
 
   testWidgets('an entry already on a loan is never asked about again', (
@@ -222,7 +220,7 @@ void main() {
     // Named as it is now written: the question is a disclosure row in
     // sentence case, not an uppercase section heading.
     expect(find.text('Whose money was this?'), findsNothing);
-    expect(find.text('LENT OUT'), findsOneWidget);
+    expect(find.text('Lent out'), findsOneWidget);
   });
 
   testWidgets('the loan itself offers the entry that looks like it', (
@@ -256,7 +254,7 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    expect(find.text('THIS ENTRY COULD BE IT'), findsOneWidget);
+    expect(find.text('This entry could be it'), findsOneWidget);
     expect(find.text('From Sana'), findsOneWidget);
 
     await tester.tap(find.text('From Sana'));
@@ -296,7 +294,8 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    expect(find.text('RECORD MONEY COMING BACK IN CASH'), findsOneWidget);
+    await tester.tap(find.text('Record cash coming back'));
+    await tester.pumpAndSettle();
     expect(
       find.textContaining('open that entry and record it against this loan'),
       findsOneWidget,
@@ -347,7 +346,7 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    expect(find.text('WAS THIS THE MONEY?'), findsOneWidget);
+    expect(find.text('Was this the money?'), findsOneWidget);
     expect(
       find.textContaining('still counted as income'),
       findsOneWidget,
@@ -416,7 +415,7 @@ void main() {
       findsOneWidget,
       reason: 'calling it settled was the whole misunderstanding',
     );
-    expect(find.text('THIS ENTRY COULD BE IT'), findsOneWidget);
+    expect(find.text('This entry could be it'), findsOneWidget);
 
     await tester.tap(find.text('From Sana'));
     await tester.pumpAndSettle();
@@ -460,10 +459,18 @@ void main() {
 
     expect(find.text('Write it off'), findsOneWidget);
     expect(find.text('Call it settled'), findsNothing);
+    await tester.ensureVisible(find.text('Write it off'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Write it off'));
+    await tester.pumpAndSettle();
     expect(
       find.textContaining('without recording any money coming back'),
       findsOneWidget,
     );
+    expect(model.closed, isEmpty, reason: 'saying so is not yet doing it');
+    await tester.tap(find.text('Write off 50,000'));
+    await tester.pumpAndSettle();
+    expect(model.closed, ['loan']);
   });
 }
 
@@ -476,6 +483,13 @@ class _Fake extends ChangeNotifier implements SpendWiseAdvancedViewModel {
 
   final List<DebtViewData> _debts;
   final List<Settled> settled = [];
+  final List<String> closed = [];
+
+  @override
+  Future<void> closeDebt(String id) async => closed.add(id);
+
+  @override
+  List<CategoryViewData> get categories => const [];
 
   @override
   List<TransactionViewData> transactions;

@@ -120,14 +120,13 @@ void main() {
     addTearDown(controller.dispose);
     await pump(tester, controller, id);
 
-    expect(find.text('BALANCE AROUND THIS'), findsOneWidget);
-    expect(find.text('100,000'), findsWidgets, reason: 'before');
-    // Used to read a bare '15,000' with a drawn '−' in its own Text between
-    // the cells. Worked downward there is nothing between the cells to draw
-    // a sign on, so the sign rides on the figure and the rule above the
-    // total is what says the three of them are a sum.
-    expect(find.text('− 15,000'), findsWidgets, reason: 'what moved');
-    expect(find.text('85,000'), findsWidgets, reason: 'after');
+    expect(find.text('Balance'), findsOneWidget);
+    expect(find.text('100,000'), findsOneWidget, reason: 'before');
+    // What moved is the screen's own figure, so it is not printed again
+    // between the two balances it explains.
+    expect(find.text('−15,000 PKR'), findsOneWidget, reason: 'what moved');
+    expect(find.textContaining('15,000'), findsOneWidget);
+    expect(find.text('85,000'), findsOneWidget, reason: 'after');
   });
 
   testWidgets('a transfer shows both accounts, not just the one it left', (
@@ -174,12 +173,9 @@ void main() {
     // An alert that matched nothing has no balance to have moved. Printing a
     // zero would be the app asserting something it cannot know.
     //
-    // This used to assert that the whole section disappeared. It now stays,
-    // under the same heading and in the same place, saying plainly that
-    // there is nothing to show — because a section that silently fails to
-    // render and a section that has nothing to say look identical, and only
-    // one of them is a bug. The figures are still absent, which is the part
-    // that was ever load-bearing.
+    // The account row stays and says there is none, because nothing to show
+    // and something that failed to draw look identical. The figures are
+    // absent, which is the part that is load-bearing.
     final ledger = LocalLedger.openInMemoryForTests();
     addTearDown(ledger.close);
     ledger.addAccount(
@@ -197,15 +193,14 @@ void main() {
     addTearDown(controller.dispose);
     await pump(tester, controller, orphan);
 
-    expect(find.text('BALANCE AROUND THIS'), findsOneWidget);
     expect(find.text('No account'), findsOneWidget);
     expect(
-      find.text('BEFORE'),
+      find.text('Balance'),
       findsNothing,
       reason: 'no account means no figures, not invented ones',
     );
     expect(find.text('9,000'), findsNothing);
     // The month is still right; only the reconciliation check is missing.
-    expect(find.textContaining("STILL COUNTED IN"), findsOneWidget);
+    expect(find.textContaining('still counts in the month'), findsOneWidget);
   });
 }

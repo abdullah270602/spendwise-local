@@ -69,7 +69,7 @@ void main() {
     );
     expect(find.textContaining('Below 80%'), findsNothing);
     expect(
-      find.text('Counted in the month already.'),
+      find.textContaining('Counted in the month already.'),
       findsOneWidget,
       reason:
           'the one thing in that paragraph a reader could not have '
@@ -93,6 +93,9 @@ class _Fake extends ChangeNotifier implements SpendWiseAdvancedViewModel {
       balance: MoneyViewData(120000),
     ),
   ];
+
+  @override
+  List<CategoryViewData> get categories => const [];
 
   @override
   List<DebtViewData> get debts => const [];

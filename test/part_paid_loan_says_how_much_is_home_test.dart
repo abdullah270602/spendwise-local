@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/theme.dart';
+import 'package:spendwise/features/debts/loan_share.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
 import 'package:spendwise/features/transactions/transaction_details_screen.dart';
 
@@ -15,12 +16,10 @@ import 'package:spendwise/features/transactions/transaction_details_screen.dart'
 /// finished read identically, and the owner had no way to tell them apart
 /// without opening the loan itself.
 ///
-/// The block that fixes it must never be mistakable for an account: it
-/// carries a 2px tone rule down its left edge that the balance trail never
-/// has. And the proportion it draws is bound by two refusals — a share too
-/// small to fill a pixel draws nothing rather than a sliver reading "money
-/// came back", and a share under 100% never fills the last pixel, so "nearly
-/// settled" cannot be mistaken for "settled".
+/// The proportion it draws is bound by two refusals — a share too small to
+/// see draws nothing rather than a sliver reading "money came back", and a
+/// share under 100% never closes the gap, so "nearly settled" cannot be
+/// mistaken for "settled".
 ///
 /// Every name and figure below is invented.
 void main() {
@@ -110,22 +109,26 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// The figure printed beside [label].
-  ///
-  /// Every row on this screen is an eyebrow and then its figure, in that
-  /// order, so the text immediately after the label in the tree is the number
-  /// it belongs to.
-  int figureBeside(WidgetTester tester, String label) {
+  /// The three figures the loan prints: what is out, what is back, and what
+  /// it started as.
+  (int, int, int) figures(WidgetTester tester) {
     final printed = tester
         .widgetList<Text>(find.byType(Text))
         .map((text) => text.data ?? '')
         .toList();
-    final at = printed.indexOf(label);
-    expect(at, isNot(-1), reason: 'no row on screen is labelled $label');
-    final figure = printed[at + 1].replaceAll(RegExp('[^0-9]'), '');
-    expect(figure, isNotEmpty, reason: '$label was followed by no figure');
-    return int.parse(figure);
+    int read(String text) => int.parse(text.replaceAll(RegExp('[^0-9]'), ''));
+    final back = printed
+        .singleWhere((text) => text.endsWith(' back'))
+        .split(' of ');
+    return (
+      read(printed[printed.indexOf('still out') - 1]),
+      read(back.first),
+      read(back.last),
+    );
   }
+
+  final home = find.byKey(const ValueKey('loan-share-home'));
+  final out = find.byKey(const ValueKey('loan-share-out'));
 
   group('a loan that is half home says so', () {
     testWidgets('it states the principal, what came back and what is out', (
@@ -139,13 +142,7 @@ void main() {
       final model = _Fake(debts: [loan()], transactions: [lending(), back]);
       await pump(tester, model, back);
 
-      expect(find.text('PRINCIPAL'), findsOneWidget);
-      expect(find.text('BACK'), findsOneWidget);
-      expect(find.text('STILL OUT'), findsOneWidget);
-
-      final principal = figureBeside(tester, 'PRINCIPAL');
-      final returned = figureBeside(tester, 'BACK');
-      final out = figureBeside(tester, 'STILL OUT');
+      final (out, returned, principal) = figures(tester);
       expect(principal, 10000);
       expect(returned, 5000);
       expect(out, 5000);
@@ -168,22 +165,18 @@ void main() {
       await pump(tester, model, back);
 
       expect(
-        find.textContaining('THIS ENTRY'),
+        find.textContaining('this entry'),
         findsOneWidget,
         reason:
             'the history row says "this entry" rather than repeating the date '
             'and amount already at the top of the screen',
       );
-      expect(find.textContaining('5,000 OF 10,000 BACK'), findsOneWidget);
+      expect(find.text('5,000 of 10,000 back'), findsOneWidget);
     });
 
-    testWidgets('a loan block is never mistakable for an account block', (
+    testWidgets('and shows the half that is home in its own tone', (
       tester,
     ) async {
-      // The balance trail is bordered on all four sides in the same hairline.
-      // A loan carries a 2px rule in its own tone down its left edge and
-      // nothing else does, because a loan is not an account and reading one
-      // as the other is the mistake this block could cause.
       final back = repayment(
         id: 'tx-back',
         minor: 500000,
@@ -192,19 +185,9 @@ void main() {
       final model = _Fake(debts: [loan()], transactions: [lending(), back]);
       await pump(tester, model, back);
 
-      final rules = tester
-          .widgetList<Container>(find.byType(Container))
-          .map((box) => box.decoration)
-          .whereType<BoxDecoration>()
-          .map((decoration) => decoration.border)
-          .whereType<Border>()
-          .where((border) => border.left.width == 2)
-          .toList();
-      expect(
-        rules.map((border) => border.left.color),
-        contains(SpendWiseColors.keep),
-        reason: 'a loan that was lent out carries the keep tone on its edge',
-      );
+      expect(tester.getSize(home).width, closeTo(tester.getSize(out).width, 1));
+      final fill = tester.widget<DecoratedBox>(home).decoration;
+      expect((fill as BoxDecoration).color, SpendWiseColors.keep);
     });
   });
 
@@ -223,15 +206,15 @@ void main() {
     );
     await pump(tester, model, second);
 
-    expect(find.text('SETTLED 12 SEP'), findsOneWidget);
+    expect(find.text('Settled 12 Sep'), findsOneWidget);
     expect(
-      find.textContaining('ALL 10,000 BACK'),
+      find.text('10,000 of 10,000 back'),
       findsOneWidget,
       reason: 'a finished loan is history, and one line carries the outcome',
     );
-    expect(find.textContaining('2 PAYMENTS'), findsOneWidget);
+    expect(find.text('2 payments'), findsOneWidget);
     expect(
-      find.text('STILL OUT'),
+      find.text('still out'),
       findsNothing,
       reason:
           'three figures where one is 0 and another equals the principal is '
@@ -241,50 +224,45 @@ void main() {
     // The two payments are one tap away, if the owner ever has to prove it.
     await tester.tap(find.text('How it came back'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('24 AUG'), findsOneWidget);
-    expect(find.textContaining('12 SEP  ·  THIS ENTRY'), findsOneWidget);
+    expect(find.textContaining('24 Aug'), findsOneWidget);
+    expect(find.textContaining('12 Sep, this entry'), findsOneWidget);
     expect(find.text('5,000'), findsNWidgets(2));
   });
 
   group('the proportion rule refuses two lies', () {
-    test('a share too small to fill a pixel draws nothing', () {
-      // Inside the 22px gutter the rule is about 316dp on a 360dp phone, so
-      // one pixel is roughly a third of a per cent. A sliver on a loan where
-      // nothing has come back reads as "something arrived", which is worse
-      // than an empty rule.
-      expect(LoanShareRule.fillWidth(width: 316, fraction: 0), 0);
-      expect(LoanShareRule.fillWidth(width: 316, fraction: 0.001), 0);
+    test('a share too small to see draws nothing', () {
+      // A sliver on a loan where nothing has come back reads as "something
+      // arrived", which is worse than an empty bar.
+      expect(LoanShare.drawn(settled: 0, principal: 100000), 0);
+      expect(LoanShare.drawn(settled: 100, principal: 100000), 0);
       expect(
-        LoanShareRule.fillWidth(width: 316, fraction: 0.01),
+        LoanShare.drawn(settled: 1000, principal: 100000),
         greaterThan(0),
-        reason: 'one per cent of 316 is over a pixel, and it did happen',
+        reason: 'one per cent can be seen, and it did happen',
       );
     });
 
-    test('and a share under 100% never fills the last pixel', () {
+    test('and a share under 100% never closes the gap', () {
       expect(
-        LoanShareRule.fillWidth(width: 316, fraction: 0.999),
-        lessThan(316),
+        LoanShare.drawn(settled: 99900, principal: 100000),
+        lessThan(1),
         reason: '"nearly settled" must never be drawn as "settled"',
       );
-      expect(LoanShareRule.fillWidth(width: 316, fraction: 1), 316);
+      expect(LoanShare.drawn(settled: 100000, principal: 100000), 1);
       expect(
-        LoanShareRule.fillWidth(width: 316, fraction: 1.4),
-        316,
+        LoanShare.drawn(settled: 140000, principal: 100000),
+        1,
         reason: 'nothing is ever drawn past full, whatever the figures say',
       );
     });
 
-    testWidgets('a loan with nothing back draws an empty rule', (tester) async {
+    testWidgets('a loan with nothing back draws an empty bar', (tester) async {
       final model = _Fake(debts: [loan(settled: 0)], transactions: [lending()]);
       await pump(tester, model, lending());
 
-      expect(find.text('NOTHING BACK YET'), findsOneWidget);
-      expect(
-        tester.getSize(find.byKey(const Key('loan-share-fill'))).width,
-        0,
-        reason: 'nothing came back, so nothing is drawn',
-      );
+      expect(find.text('Nothing back yet, of 10,000'), findsOneWidget);
+      expect(home, findsNothing, reason: 'nothing came back');
+      expect(out, findsOneWidget);
     });
 
     testWidgets('and one nearly home stops short of the end', (tester) async {
@@ -299,16 +277,10 @@ void main() {
       );
       await pump(tester, model, back);
 
-      final track = tester
-          .getSize(find.byKey(const Key('loan-share-track')))
-          .width;
-      final fill = tester
-          .getSize(find.byKey(const Key('loan-share-fill')))
-          .width;
-      expect(fill, greaterThan(0));
+      expect(home, findsOneWidget);
       expect(
-        fill,
-        lessThan(track),
+        tester.getSize(out).width,
+        greaterThan(0),
         reason: 'a thousandth still out is still out',
       );
     });
@@ -325,6 +297,9 @@ class _Fake extends ChangeNotifier implements SpendWiseAdvancedViewModel {
 
   @override
   final List<TransactionViewData> transactions;
+
+  @override
+  List<CategoryViewData> get categories => const [];
 
   @override
   List<AccountViewData> get accounts => const [
