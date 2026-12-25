@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
+import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 
 /// One thing SpendWise read out of one alert.
@@ -141,134 +142,65 @@ class AlertExample {
   );
 }
 
-/// Draws the example. Static by default; the onboarding animates it in.
+/// The alert as it arrived, and the line it became.
 class AlertDemo extends StatelessWidget {
-  const AlertDemo({
-    super.key,
-    required this.example,
-    this.showResult = true,
-    this.compact = false,
-  });
+  const AlertDemo({super.key, required this.example, this.compact = false});
 
   final AlertExample example;
-  final bool showResult;
 
-  /// Drops the aside about what was ignored. True in onboarding, where the
-  /// budget is a couple of dozen words for the whole screen.
+  /// The message and the line, and nothing in between. For onboarding, where
+  /// the colours have to say on their own which words became what.
   final bool compact;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      _AlertCard(example: example, compact: compact),
-      if (showResult) ...[
-        const SizedBox(height: 14),
-        const _Arrow(),
-        const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
-          // A coloured spine down the outcome, so the two boxes are not
-          // twins: one is the message that arrived, the other is what the
-          // ledger now holds, and the colour already says which way it went.
-          decoration: BoxDecoration(
-            border: Border(
-              left: BorderSide(color: example.tone, width: 2),
-              top: BorderSide(color: SpendWiseColors.edge),
-              right: BorderSide(color: SpendWiseColors.edge),
-              bottom: BorderSide(color: SpendWiseColors.edge),
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Padding(
-                padding: EdgeInsets.only(top: 10, bottom: 4),
-                child: Eyebrow('In your ledger'),
-              ),
-              RegisterRow(
-                name: example.name,
-                meta: example.meta,
-                amount: example.amount,
-                amountColor: example.tone,
-                ownTransfer: example.tone == SpendWiseColors.mine,
-              ),
-              const SizedBox(height: 10),
-            ],
-          ),
-        ),
-      ],
-    ],
-  );
-}
-
-class _AlertCard extends StatelessWidget {
-  const _AlertCard({required this.example, this.compact = false});
-
-  final AlertExample example;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-    decoration: BoxDecoration(border: Border.all(color: SpendWiseColors.edge)),
+  Widget build(BuildContext context) => Panel(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Container(width: 5, height: 5, color: SpendWiseColors.dim),
-            const SizedBox(width: 7),
-            Text(
-              example.sourceLabel.toUpperCase(),
-              style: SpendWiseType.metaTight,
-            ),
-          ],
-        ),
-        const SizedBox(height: 9),
+        Text(example.sourceLabel, style: SpendWiseType.eyebrow),
+        const SizedBox(height: 6),
         Text.rich(
           TextSpan(children: _spans(example)),
-          style: SpendWiseType.meta.copyWith(
-            fontSize: 12,
-            height: 1.6,
-            color: SpendWiseColors.dim,
-          ),
+          style: SpendWiseType.body,
         ),
-        const SizedBox(height: 13),
-        for (final mark in example.marks)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 5),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  margin: const EdgeInsets.only(top: 5),
-                  width: 14,
-                  height: 2,
-                  color: mark.tone,
+        if (!compact) ...[
+          const SizedBox(height: 14),
+          for (final mark in example.marks)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: mark.text,
+                      style: TextStyle(
+                        color: mark.tone,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    TextSpan(text: '  ${mark.reads}'),
+                  ],
                 ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Text(
-                    mark.reads,
-                    style: SpendWiseType.body.copyWith(fontSize: 12),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        if (example.ignored case final note? when !compact) ...[
-          const SizedBox(height: 7),
-          Container(
-            padding: const EdgeInsets.only(left: 11),
-            decoration: BoxDecoration(
-              border: Border(
-                left: BorderSide(color: SpendWiseColors.edge, width: 2),
+                style: SpendWiseType.meta,
               ),
             ),
-            child: Text(note, style: SpendWiseType.body.copyWith(fontSize: 12)),
-          ),
+          if (example.ignored case final note?) ...[
+            const SizedBox(height: 8),
+            Text(note, style: SpendWiseType.meta),
+          ],
         ],
+        const SizedBox(height: 20),
+        const Eyebrow('In your ledger'),
+        const SizedBox(height: 2),
+        RegisterRow(
+          name: example.name,
+          meta: example.meta,
+          amount: example.amount,
+          amountColor: example.tone,
+          ownTransfer: example.tone == SpendWiseColors.mine,
+          disc: example.tone,
+          share: .6,
+        ),
       ],
     ),
   );
@@ -298,13 +230,7 @@ class _AlertCard extends StatelessWidget {
       spans.add(
         TextSpan(
           text: body.substring(hit.start, hit.end),
-          style: TextStyle(
-            color: hit.mark.tone,
-            fontWeight: FontWeight.w500,
-            decoration: TextDecoration.underline,
-            decorationColor: hit.mark.tone,
-            decorationThickness: 1.4,
-          ),
+          style: TextStyle(color: hit.mark.tone, fontWeight: FontWeight.w600),
         ),
       );
       cursor = hit.end;
@@ -314,45 +240,4 @@ class _AlertCard extends StatelessWidget {
     }
     return spans;
   }
-}
-
-class _Arrow extends StatelessWidget {
-  const _Arrow();
-
-  @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.center,
-    children: [
-      SizedBox(
-        width: 18,
-        height: 26,
-        child: CustomPaint(painter: _ArrowPainter()),
-      ),
-      const SizedBox(width: 10),
-      const Eyebrow('Becomes'),
-    ],
-  );
-}
-
-class _ArrowPainter extends CustomPainter with GroundAware {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final x = size.width / 2;
-    final paint = Paint()
-      ..color = SpendWiseColors.dim
-      ..strokeWidth = 1
-      ..style = PaintingStyle.stroke;
-    canvas
-      ..drawLine(Offset(x, 0), Offset(x, size.height - 5), paint)
-      ..drawPath(
-        Path()
-          ..moveTo(x - 4, size.height - 6)
-          ..lineTo(x, size.height)
-          ..lineTo(x + 4, size.height - 6),
-        paint,
-      );
-  }
-
-  @override
-  bool shouldRepaint(_ArrowPainter old) => groundMoved(old);
 }

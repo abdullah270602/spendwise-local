@@ -1,10 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../app/failure_text.dart';
+import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../core/money.dart';
 import '../../widgets/shape_kit.dart';
-import '../../widgets/spendwise_components.dart';
 import '../settings/source_selection_screen.dart';
 import '../shell/spendwise_view_model.dart';
 import 'alert_demo.dart';
@@ -25,10 +27,9 @@ import 'onboarding_figures.dart';
 /// to watch, and somewhere for entries to land. Your name, a PIN, more
 /// accounts and everything else are reachable later and are not on the path.
 ///
-/// Cutting the words is not the same as leaving the screen empty, so every
-/// card carries a figure that does the explaining the prose used to: the
-/// transformation itself, the shape of what the permission buys, the actual
-/// icons of the apps being watched, and where a digit sends an alert.
+/// Cutting the words is not the same as leaving the screen empty. One set of
+/// discs stands above all five cards and rearranges into what each is about,
+/// so moving between them is one thing changing rather than five posters.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key, required this.viewModel, this.onDone});
 
@@ -52,6 +53,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// without spending words saying so.
   final names = TextEditingController();
   int page = 0;
+
+  /// Where the pager is between cards, which is what the discs follow.
+  double get _at =>
+      controller.hasClients && controller.position.hasContentDimensions
+      ? controller.page ?? 0
+      : page.toDouble();
+
   bool finishing = false;
 
   static const _cards = 5;
@@ -89,10 +97,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   void _go(int next) {
     if (next < 0 || next >= _cards) return;
+    FocusScope.of(context).unfocus();
+    if (Motion.reduced(context)) return controller.jumpToPage(next);
     controller.animateToPage(
       next,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOutCubic,
+      // Longer than a screen takes to arrive, because this one is seven
+      // things changing places and each has to be followed.
+      duration: Motion.slow * 1.5,
+      curve: Curves.easeInOutCubic,
     );
   }
 
@@ -124,108 +136,159 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
     return Scaffold(
       body: SafeArea(
-        child: Column(
-          children: [
-            _Progress(page: page, count: _cards),
-            Expanded(
-              child: PageView(
-                controller: controller,
-                onPageChanged: (value) {
-                  // Leaving the card is what commits it, in either direction:
-                  // someone who types a name and swipes back has still
-                  // answered the question.
-                  if (page == _nameCard && value != _nameCard) _saveNames();
-                  setState(() => page = value);
-                },
-                children: [
-                  for (var index = 0; index < pages.length; index++)
-                    // Short cards sit in the middle of the screen rather than
-                    // clinging to the top over a screenful of nothing; tall
-                    // ones scroll as usual.
-                    LayoutBuilder(
-                      builder: (context, constraints) => SingleChildScrollView(
+        child: LayoutBuilder(
+          builder: (context, space) => Column(
+            children: [
+              AnimatedBuilder(
+                animation: controller,
+                builder: (context, _) =>
+                    DiscStage(page: _at, height: _stageHeight(space.maxHeight)),
+              ),
+              Expanded(
+                child: PageView(
+                  controller: controller,
+                  onPageChanged: (value) {
+                    // Leaving the card is what commits it, in either
+                    // direction: someone who types a name and swipes back has
+                    // still answered the question.
+                    if (page == _nameCard && value != _nameCard) _saveNames();
+                    setState(() => page = value);
+                  },
+                  children: [
+                    for (var index = 0; index < pages.length; index++)
+                      SingleChildScrollView(
                         padding: const EdgeInsets.fromLTRB(
                           SpendWiseTheme.gutter,
-                          6,
+                          24,
                           SpendWiseTheme.gutter,
                           16,
                         ),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: constraints.maxHeight - 22,
+                        // The words clear out of the way sooner than they
+                        // slide, so it is the discs that carry the change.
+                        child: AnimatedBuilder(
+                          animation: controller,
+                          builder: (context, card) => Opacity(
+                            opacity: (1 - (_at - index).abs() * 1.8).clamp(
+                              0.0,
+                              1.0,
+                            ),
+                            child: card,
                           ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              // Keyed so re-entering a card replays its
-                              // stagger instead of snapping into place.
-                              KeyedSubtree(
-                                key: ValueKey('$index-${page == index}'),
-                                child: pages[index],
-                              ),
-                            ],
-                          ),
+                          child: pages[index],
                         ),
                       ),
-                    ),
-                ],
-              ),
-            ),
-            if (page < _cards - 1)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  SpendWiseTheme.gutter,
-                  8,
-                  SpendWiseTheme.gutter,
-                  14,
-                ),
-                child: PrimaryAction(
-                  label: switch (page) {
-                    0 => 'Set it up',
-                    1 =>
-                      viewModel.notificationAccessGranted
-                          ? 'Next'
-                          : 'Skip for now',
-                    _nameCard =>
-                      names.text.trim().isEmpty ? 'Skip for now' : 'Next',
-                    _ => 'Next',
-                  },
-                  onPressed: () => _go(page + 1),
+                  ],
                 ),
               ),
-          ],
+              _Foot(
+                page: page,
+                count: _cards,
+                // The last card finishes from inside itself, because its
+                // button has a form to save first.
+                action: page == _cards - 1
+                    ? null
+                    : _forward(
+                        skips:
+                            page == 1 && !viewModel.notificationAccessGranted ||
+                            page == _nameCard && names.text.trim().isEmpty,
+                      ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+
+  /// The discs give way to the work: a card with a form in it needs the room
+  /// more than it needs the picture, and with the keyboard up there is none
+  /// to give.
+  double _stageHeight(double available) {
+    if (MediaQuery.viewInsetsOf(context).bottom > 0) return 0;
+    // Larger words need the room the same way.
+    final words = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
+    final full = (available * .27).clamp(72.0, 230.0) / words;
+    final spare = available - 640 * words;
+    // Under this the pile is a speck, and a speck looks like a mistake.
+    final last = spare < 48 ? 0.0 : math.min(spare, 110.0);
+    final toLast = (_at - (_cards - 2)).clamp(0.0, 1.0);
+    final height = full + (last - full) * toLast;
+    return height + math.min(12, height);
+  }
+
+  /// Skipping is allowed and says so, but it is not what the card is for, so
+  /// it does not get the filled button.
+  Widget _forward({required bool skips}) {
+    const key = ValueKey('onboarding-next');
+    void go() => _go(page + 1);
+    return skips
+        ? SizedBox(
+            width: double.infinity,
+            child: TextButton(
+              key: key,
+              onPressed: go,
+              style: TextButton.styleFrom(
+                foregroundColor: SpendWiseColors.dim,
+                minimumSize: const Size(48, 56),
+              ),
+              child: const Text('Skip for now'),
+            ),
+          )
+        : PrimaryAction(
+            key: key,
+            label: page == 0 ? 'Set it up' : 'Next',
+            onPressed: go,
+          );
+  }
 }
 
-class _Progress extends StatelessWidget {
-  const _Progress({required this.page, required this.count});
+/// How far through, and the way on.
+class _Foot extends StatelessWidget {
+  const _Foot({required this.page, required this.count, required this.action});
 
   final int page;
   final int count;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(
       SpendWiseTheme.gutter,
-      16,
+      8,
       SpendWiseTheme.gutter,
-      18,
+      14,
     ),
-    child: Row(
+    child: Column(
       children: [
-        for (var index = 0; index < count; index++)
-          Expanded(
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 260),
-              margin: EdgeInsets.only(right: index == count - 1 ? 0 : 5),
-              height: 2,
-              color: index <= page ? SpendWiseColors.fg : SpendWiseColors.line,
-            ),
+        Semantics(
+          label: 'Step ${page + 1} of $count',
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var index = 0; index < count; index++)
+                AnimatedContainer(
+                  duration: Motion.of(context, Motion.base),
+                  curve: Motion.curve,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: index == page ? 18 : 6,
+                  height: 6,
+                  decoration: ShapeDecoration(
+                    color: index == page
+                        ? SpendWiseColors.fg
+                        : SpendWiseColors.edge,
+                    shape: const StadiumBorder(),
+                  ),
+                ),
+            ],
           ),
+        ),
+        AnimatedSize(
+          duration: Motion.of(context, Motion.base),
+          curve: Motion.curve,
+          child: action == null
+              ? const SizedBox(width: double.infinity)
+              : Padding(padding: const EdgeInsets.only(top: 14), child: action),
+        ),
       ],
     ),
   );
@@ -242,15 +305,12 @@ class _Say extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(
-        headline,
-        style: SpendWiseType.statement.copyWith(fontSize: 29, height: 1.15),
-      ),
+      Text(headline, style: SpendWiseType.statement),
       if (detail case final text?) ...[
         const SizedBox(height: 10),
-        Text(text, style: SpendWiseType.body.copyWith(fontSize: 14)),
+        Text(text, style: SpendWiseType.body),
       ],
-      const SizedBox(height: 26),
+      const SizedBox(height: 22),
     ],
   );
 }
@@ -262,16 +322,9 @@ class _ShowIt extends StatelessWidget {
   const _ShowIt();
 
   @override
-  Widget build(BuildContext context) => Stagger(
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Row(
-        children: [
-          const SpendWiseMark(size: 24),
-          const SizedBox(width: 10),
-          Text('SpendWise', style: SpendWiseType.metaTight),
-        ],
-      ),
-      const SizedBox(height: 20),
       const _Say('Your bank already tells you everything.'),
       AlertDemo(example: AlertExample.purchase, compact: true),
     ],
@@ -295,7 +348,8 @@ class _Access extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final granted = viewModel.notificationAccessGranted;
-    return Stagger(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _Say(
           granted
@@ -306,11 +360,14 @@ class _Access extends StatelessWidget {
               : 'It will say SpendWise can read every notification. It reads '
                     'only the apps you pick next.',
         ),
-        ClosedCircuit(granted: granted),
-        const SizedBox(height: 26),
+        const _Line(
+          'Nothing leaves the phone',
+          icon: Icons.lock_outline_rounded,
+        ),
         if (granted)
-          const _Done('Notification access on')
+          const _Line('Notification access on', icon: Icons.check_rounded)
         else ...[
+          const SizedBox(height: 12),
           PrimaryAction(
             label: 'Open the setting',
             onPressed: viewModel.requestNotificationAccess,
@@ -319,7 +376,7 @@ class _Access extends StatelessWidget {
           Text(
             'Toggle greyed out? App info, then the menu, then Allow '
             'restricted settings.',
-            style: SpendWiseType.body.copyWith(fontSize: 12),
+            style: SpendWiseType.meta,
           ),
         ],
       ],
@@ -327,19 +384,32 @@ class _Access extends StatelessWidget {
   }
 }
 
-class _Done extends StatelessWidget {
-  const _Done(this.text);
+/// A fact with a mark in front of it, for the two places a tick is the news.
+class _Line extends StatelessWidget {
+  const _Line(this.text, {required this.icon, this.detail});
 
   final String text;
+  final String? detail;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 4),
+    padding: const EdgeInsets.only(bottom: 12),
     child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('✓', style: TextStyle(color: SpendWiseColors.keep, fontSize: 14)),
-        const SizedBox(width: 10),
-        Expanded(child: Text(text, style: SpendWiseType.row)),
+        Icon(icon, size: 20, color: SpendWiseColors.keep),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(text, style: SpendWiseType.row),
+              if (detail case final detail?)
+                Text(detail, style: SpendWiseType.meta),
+            ],
+          ),
+        ),
       ],
     ),
   );
@@ -356,14 +426,17 @@ class _Sources extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final chosen = viewModel.sources.where((item) => item.enabled).toList();
-    return Stagger(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const _Say(
           'Which apps talk about money?',
           detail: 'Everything else on your phone stays invisible.',
         ),
-        SourceGrid(sources: chosen),
-        const SizedBox(height: 26),
+        if (chosen.isNotEmpty) ...[
+          SourceGrid(sources: chosen),
+          const SizedBox(height: 24),
+        ],
         OutlinedButton(
           onPressed: () => Navigator.push(
             context,
@@ -404,7 +477,8 @@ class _Name extends StatelessWidget {
   final VoidCallback onChanged;
 
   @override
-  Widget build(BuildContext context) => Stagger(
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       const _Say(
         'What name is on your alerts?',
@@ -421,6 +495,7 @@ class _Name extends StatelessWidget {
           // convention -- but showing a convention is not stating it, and
           // anyone with a second name variant has to be told, not hinted at.
           helperText: 'Several? Use commas.',
+          helperMaxLines: 2,
           hintText: 'AMINA R KHAN, A KHAN',
         ),
       ),
@@ -573,7 +648,8 @@ class _LandingState extends State<_Landing> {
 
     return Form(
       key: formKey,
-      child: Stagger(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _Say(
             accounts.isEmpty
@@ -587,8 +663,17 @@ class _LandingState extends State<_Landing> {
             RoutingFigure(suffix: suffix.text.trim()),
             const SizedBox(height: 22),
           ],
-          for (final account in accounts) _AccountLine(account: account),
-          if (accounts.isNotEmpty) const SizedBox(height: 16),
+          for (final account in accounts)
+            _Line(
+              account.suffix.isEmpty
+                  ? account.name
+                  : '${account.name} · ${account.suffix}',
+              icon: Icons.check_rounded,
+              detail: account.sources.isEmpty
+                  ? 'No app attached yet'
+                  : account.sources.map((item) => item.label).join(', '),
+            ),
+          if (accounts.isNotEmpty) const SizedBox(height: 8),
           if (open) ...[
             TextFormField(
               controller: name,
@@ -660,9 +745,9 @@ class _LandingState extends State<_Landing> {
             // The half of setup that decides whether an alert ever finds its
             // way home. Leaving it for later is how an account ends up
             // watching nothing at all.
-            Text(
+            const Text(
               'Which app tells you about it?',
-              style: SpendWiseType.row.copyWith(fontSize: 14),
+              style: SpendWiseType.rowStrong,
             ),
             const SizedBox(height: 10),
             SourceChips(
@@ -712,10 +797,7 @@ class _LandingState extends State<_Landing> {
                 count > 0
                     ? '$count already waiting in your notifications.'
                     : 'Nothing waiting yet. The next alert lands on its own.',
-                style: SpendWiseType.body.copyWith(
-                  fontSize: 13,
-                  color: count > 0 ? SpendWiseColors.keep : null,
-                ),
+                style: SpendWiseType.body,
               ),
             ),
           PrimaryAction(
@@ -724,60 +806,6 @@ class _LandingState extends State<_Landing> {
             onPressed: _scanThenFinish,
           ),
           SizedBox(height: keyboard > 0 ? keyboard + 12 : 0),
-        ],
-      ),
-    );
-  }
-}
-
-/// One account already added, with the apps that speak for it.
-class _AccountLine extends StatelessWidget {
-  const _AccountLine({required this.account});
-
-  final AccountViewData account;
-
-  @override
-  Widget build(BuildContext context) {
-    final watching = account.sources.map((item) => item.label).toList();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Text(
-              '✓',
-              style: TextStyle(color: SpendWiseColors.keep, fontSize: 14),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  account.suffix.isEmpty
-                      ? account.name
-                      : '${account.name} · ${account.suffix}',
-                  style: SpendWiseType.row,
-                ),
-                if (watching.isNotEmpty)
-                  Text(
-                    watching.join(', '),
-                    style: SpendWiseType.body.copyWith(fontSize: 11.5),
-                  )
-                else
-                  Text(
-                    'No app attached yet',
-                    style: SpendWiseType.body.copyWith(
-                      fontSize: 11.5,
-                      color: SpendWiseColors.spend,
-                    ),
-                  ),
-              ],
-            ),
-          ),
         ],
       ),
     );

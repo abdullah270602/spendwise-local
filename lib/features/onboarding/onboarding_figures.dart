@@ -1,248 +1,168 @@
-import 'dart:typed_data';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../app/motion.dart';
 import '../../app/theme.dart';
-import '../../widgets/spendwise_components.dart';
+import '../../widgets/glaze_kit.dart';
 import '../shell/spendwise_view_model.dart';
 
-/// Brings a card's parts in one after another.
+/// Seven discs that stand for whatever the card in front of them is about,
+/// and rearrange as the cards change.
 ///
-/// Motion here is doing a job rather than decorating: an onboarding card that
-/// simply exists reads as a static poster, and one whose pieces arrive in
-/// order reads as an explanation. The stagger is short enough that anyone
-/// tapping straight through never waits for it.
-class Stagger extends StatelessWidget {
-  const Stagger({
-    super.key,
-    required this.children,
-    this.step = const Duration(milliseconds: 90),
-    this.crossAxisAlignment = CrossAxisAlignment.start,
-  });
+/// [page] is the pager's own position, so they move with the finger rather
+/// than after it: half a swipe is half a rearrangement, and swiping back
+/// undoes it.
+///
+///  0. A month, the way Home will draw it.
+///  1. Alerts on their way in, and one pile they all end in.
+///  2. Three apps out of everything on the phone.
+///  3. Two accounts of yours, and the money that only went between them.
+///  4. Laid flat: the plate it all lands on.
+class DiscStage extends StatelessWidget {
+  const DiscStage({super.key, required this.page, required this.height});
 
-  final List<Widget> children;
-  final Duration step;
-  final CrossAxisAlignment crossAxisAlignment;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: crossAxisAlignment,
-    children: [
-      for (var index = 0; index < children.length; index++)
-        _Enter(delay: step * index, child: children[index]),
-    ],
-  );
-}
-
-class _Enter extends StatefulWidget {
-  const _Enter({required this.delay, required this.child});
-
-  final Duration delay;
-  final Widget child;
+  final double page;
+  final double height;
 
   @override
-  State<_Enter> createState() => _EnterState();
-}
-
-class _EnterState extends State<_Enter> with SingleTickerProviderStateMixin {
-  static const _travel = Duration(milliseconds: 380);
-
-  /// The wait is part of the curve rather than a Timer that fires later. A
-  /// pending timer outlives a widget test and fails it, and more importantly
-  /// it can fire into a disposed card when someone pages through quickly.
-  late final AnimationController controller = AnimationController(
-    vsync: this,
-    duration: widget.delay + _travel,
-  );
-
-  late final Animation<double> entrance = CurvedAnimation(
-    parent: controller,
-    curve: Interval(
-      widget.delay.inMilliseconds /
-          (widget.delay + _travel).inMilliseconds.clamp(1, 1 << 30),
-      1,
-      curve: Curves.easeOut,
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Motion.of(context, Motion.hero),
+      builder: (context, unfold, _) => CustomPaint(
+        size: Size(double.infinity, height),
+        painter: _StagePainter(page: page, unfold: unfold),
+      ),
     ),
   );
-
-  @override
-  void initState() {
-    super.initState();
-    // Someone who turned animations off is usually telling you they make
-    // them ill, so land on the finished frame straight away.
-    if (WidgetsBinding
-        .instance
-        .platformDispatcher
-        .accessibilityFeatures
-        .disableAnimations) {
-      controller.value = 1;
-    } else {
-      controller.forward();
-    }
-  }
-
-  @override
-  void dispose() {
-    controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: entrance,
-    builder: (context, child) => Opacity(
-      opacity: entrance.value,
-      child: Transform.translate(
-        offset: Offset(0, 14 * (1 - entrance.value)),
-        child: child,
-      ),
-    ),
-    child: widget.child,
-  );
 }
 
-/// What notification access actually buys, drawn.
-///
-/// The claim on this card is that alerts come in and nothing goes out. That
-/// is a shape before it is a sentence, and the shape is checkable at a glance
-/// in a way three bullet points are not.
-class ClosedCircuit extends StatelessWidget {
-  const ClosedCircuit({super.key, this.granted = false});
+/// Where one disc stands. Places are shares of the stage and sizes are shares
+/// of its height, so one arrangement serves every phone.
+typedef _Stand = ({
+  double x,
+  double y,
+  double r,
+  double tilt,
+  double turn,
+  Color color,
+});
 
-  final bool granted;
+class _StagePainter extends CustomPainter with GroundAware {
+  _StagePainter({required this.page, required this.unfold});
 
-  static const _sources = ['Bank', 'Wallet', 'Messages'];
+  final double page;
+  final double unfold;
 
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Row(
-        children: [
-          for (final label in _sources) ...[
-            if (label != _sources.first) const SizedBox(width: 8),
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 9),
-                decoration: BoxDecoration(
-                  border: Border.all(color: SpendWiseColors.edge),
-                ),
-                child: Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: SpendWiseType.metaTight.copyWith(
-                    color: granted ? SpendWiseColors.fg : SpendWiseColors.dim,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-      SizedBox(
-        height: 46,
-        child: CustomPaint(
-          size: Size.infinite,
-          painter: _FunnelPainter(lit: granted),
-        ),
-      ),
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          border: Border.all(
-            color: granted ? SpendWiseColors.fg : SpendWiseColors.edge,
-            width: granted ? 1.4 : 1,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SpendWiseMark(size: 20),
-            const SizedBox(width: 10),
-            Text(
-              'SpendWise',
-              style: SpendWiseType.rowStrong.copyWith(fontSize: 14),
-            ),
-          ],
-        ),
-      ),
-      SizedBox(
-        height: 34,
-        child: CustomPaint(size: Size.infinite, painter: _BlockedPainter()),
-      ),
-      Text(
-        'Nothing leaves the phone',
-        style: SpendWiseType.metaTight.copyWith(color: SpendWiseColors.keep),
-      ),
-    ],
-  );
-}
+  static const _count = 7;
 
-/// Three lines converging into one, with an arrow at the bottom.
-class _FunnelPainter extends CustomPainter with GroundAware {
-  _FunnelPainter({required this.lit});
+  /// Each disc sets off a little after the one before it, so a change of card
+  /// reads as seven things moving and not as one picture dissolving.
+  static const _lag = .4;
 
-  final bool lit;
+  static Color _glaze(Color tone, double amount) =>
+      Color.lerp(SpendWiseColors.bg, tone, amount)!;
+
+  static _Stand _stand(int card, int i) {
+    final keep = SpendWiseColors.keep;
+    final mine = SpendWiseColors.mine;
+    final clay = _glaze(SpendWiseColors.fg, .2);
+    return switch (card) {
+      0 => (
+        x: .1 + .105 * i,
+        y: .5,
+        r: const [.48, .36, .31, .29, .27, .25, .24][i],
+        tilt: .3,
+        turn: 0,
+        color: _glaze(keep, .35 + .65 * i / 6),
+      ),
+      1 when i < 3 => (
+        x: .07 + .15 * i,
+        y: .5,
+        r: .13 + .03 * i,
+        tilt: .3,
+        turn: 0,
+        color: clay,
+      ),
+      1 => (
+        x: .62 + .055 * (i - 3),
+        y: .5,
+        r: .42,
+        tilt: .3,
+        turn: 0,
+        color: _glaze(keep, .4 + .2 * (i - 3)),
+      ),
+      2 => (
+        x: .08 + .135 * i,
+        y: .5,
+        r: i.isOdd ? .36 : .1,
+        tilt: .3,
+        turn: 0,
+        color: i.isOdd ? SpendWiseColors.category(i ~/ 2) : clay,
+      ),
+      3 when i == 0 || i == 6 => (
+        x: i == 0 ? .13 : .85,
+        y: .5,
+        r: .44,
+        tilt: .36,
+        turn: 0,
+        color: mine,
+      ),
+      3 => (
+        x: .29 + .1 * (i - 1),
+        y: .5,
+        r: .1,
+        tilt: .3,
+        turn: 0,
+        color: _glaze(mine, .55),
+      ),
+      _ => (
+        x: .5,
+        y: .82 - .1 * i,
+        r: .98 - .04 * i,
+        tilt: .2,
+        turn: -math.pi / 2,
+        color: _glaze(keep, .35 + .65 * i / 6),
+      ),
+    };
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..color = lit ? SpendWiseColors.dim : SpendWiseColors.edge;
-
-    final third = size.width / 3;
-    final joinY = size.height * .55;
-    final centre = size.width / 2;
-
-    for (var index = 0; index < 3; index++) {
-      final x = third * index + third / 2;
-      canvas
-        ..drawLine(Offset(x, 0), Offset(x, joinY), paint)
-        ..drawLine(Offset(x, joinY), Offset(centre, joinY), paint);
-    }
-    canvas.drawLine(
-      Offset(centre, joinY),
-      Offset(centre, size.height - 6),
-      paint,
-    );
-    // Arrowhead.
-    final head = Path()
-      ..moveTo(centre - 4, size.height - 7)
-      ..lineTo(centre, size.height)
-      ..lineTo(centre + 4, size.height - 7);
-    canvas.drawPath(head, paint);
-  }
-
-  @override
-  bool shouldRepaint(_FunnelPainter old) => groundMoved(old) || old.lit != lit;
-}
-
-/// A line that runs into a wall.
-class _BlockedPainter extends CustomPainter with GroundAware {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final centre = size.width / 2;
-    final wallY = size.height - 12;
-    canvas
-      ..drawLine(
-        Offset(centre, 0),
-        Offset(centre, wallY),
-        Paint()
-          ..strokeWidth = 1
-          ..color = SpendWiseColors.edge,
-      )
-      ..drawLine(
-        Offset(centre - 34, wallY),
-        Offset(centre + 34, wallY),
-        Paint()
-          ..strokeWidth = 2.5
-          ..strokeCap = StrokeCap.square
-          ..color = SpendWiseColors.keep,
+    if (size.height < 8) return;
+    final at = page.clamp(0.0, 4.0);
+    final from = at.floor();
+    final to = math.min(from + 1, 4);
+    for (var i = 0; i < _count; i++) {
+      final late = _lag * i / (_count - 1);
+      final t = Curves.easeInOutCubic.transform(
+        (((at - from) - late) / (1 - _lag)).clamp(0.0, 1.0),
       );
+      final up = Motion.curve.transform(
+        ((unfold - late) / (1 - _lag)).clamp(0.0, 1.0),
+      );
+      final a = _stand(from, i), b = _stand(to, i);
+      double mix(double x, double y) => x + (y - x) * t;
+      canvas
+        ..save()
+        ..translate(size.width * mix(a.x, b.x), size.height * mix(a.y, b.y))
+        ..rotate(mix(a.turn, b.turn));
+      paintDisc(
+        canvas,
+        center: Offset.zero,
+        radius: size.height * mix(a.r, b.r) * up,
+        tilt: mix(a.tilt, b.tilt),
+        thickness: 3.5,
+        color: Color.lerp(a.color, b.color, t)!,
+      );
+      canvas.restore();
+    }
   }
 
   @override
-  bool shouldRepaint(_BlockedPainter old) => groundMoved(old);
+  bool shouldRepaint(_StagePainter old) =>
+      groundMoved(old) || old.unfold != unfold || old.page != page;
 }
 
 /// The apps being watched, as their own icons.
@@ -256,71 +176,49 @@ class SourceGrid extends StatelessWidget {
   final List<SourceViewData> sources;
 
   @override
-  Widget build(BuildContext context) {
-    if (sources.isEmpty) {
-      return Row(
-        children: [
-          for (var index = 0; index < 4; index++) ...[
-            if (index > 0) const SizedBox(width: 10),
-            Expanded(
-              child: AspectRatio(
-                aspectRatio: 1,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: Border.all(color: SpendWiseColors.line),
-                  ),
+  Widget build(BuildContext context) => Wrap(
+    spacing: 18,
+    runSpacing: 14,
+    children: [
+      for (final source in sources.take(8))
+        SizedBox(
+          width: 64,
+          child: Column(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: SpendWiseColors.surfaceRaised,
+                  borderRadius: SpendWiseRadius.control,
                 ),
+                child: _AppIcon(source: source),
               ),
-            ),
-          ],
-        ],
-      );
-    }
-
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: [
-        for (final source in sources.take(8))
-          _SourceTile(label: source.label, icon: source.iconPng),
-      ],
-    );
-  }
+              const SizedBox(height: 6),
+              Text(
+                source.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: SpendWiseType.metaTight,
+              ),
+            ],
+          ),
+        ),
+    ],
+  );
 }
 
-class _SourceTile extends StatelessWidget {
-  const _SourceTile({required this.label, required this.icon});
+class _AppIcon extends StatelessWidget {
+  const _AppIcon({required this.source});
 
-  final String label;
-  final Uint8List? icon;
+  final SourceViewData source;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 72,
-    child: Column(
-      children: [
-        Container(
-          width: 46,
-          height: 46,
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            border: Border.all(color: SpendWiseColors.edge),
-          ),
-          child: icon == null
-              ? Icon(Icons.apps_rounded, size: 18, color: SpendWiseColors.dim)
-              : Image.memory(icon!, filterQuality: FilterQuality.medium),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: SpendWiseType.body.copyWith(fontSize: 10.5),
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) => switch (source.iconPng) {
+    final icon? => Image.memory(icon, filterQuality: FilterQuality.medium),
+    null => Icon(Icons.apps_rounded, size: 18, color: SpendWiseColors.dim),
+  };
 }
 
 /// How an alert finds its way to the right account.
@@ -333,45 +231,24 @@ class RoutingFigure extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final digits = suffix.isEmpty ? '4821' : suffix;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 13, 14, 14),
-      decoration: BoxDecoration(
-        border: Border.all(color: SpendWiseColors.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text.rich(
-            TextSpan(
-              style: SpendWiseType.meta.copyWith(fontSize: 11.5),
-              children: [
-                const TextSpan(text: 'Rs 2,450.00 debited from A/C '),
-                TextSpan(
-                  text: '****$digits',
-                  style: TextStyle(
-                    color: SpendWiseColors.mine,
-                    fontWeight: FontWeight.w500,
-                    decoration: TextDecoration.underline,
-                    decorationColor: SpendWiseColors.mine,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 9),
-          Row(
+    return Panel(
+      child: SizedBox(
+        width: double.infinity,
+        child: Text.rich(
+          TextSpan(
+            style: SpendWiseType.body,
             children: [
-              Container(width: 14, height: 2, color: SpendWiseColors.mine),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  'lands in the account ending $digits',
-                  style: SpendWiseType.body.copyWith(fontSize: 12),
+              const TextSpan(text: 'Rs 2,450.00 debited from A/C '),
+              TextSpan(
+                text: '****$digits',
+                style: TextStyle(
+                  color: SpendWiseColors.mine,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -403,7 +280,7 @@ class SourceChips extends StatelessWidget {
     if (sources.isEmpty) {
       return Text(
         'No apps chosen yet. Go back a step to pick some.',
-        style: SpendWiseType.body.copyWith(fontSize: 12.5),
+        style: SpendWiseType.body,
       );
     }
     final anyShared = sources.any((item) => isShared(item.packageName));
@@ -425,24 +302,10 @@ class SourceChips extends StatelessWidget {
         ),
         if (anyShared) ...[
           const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                margin: const EdgeInsets.only(top: 7),
-                width: 12,
-                height: 2,
-                color: SpendWiseColors.dim,
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  'Greyed apps carry every bank, so their alerts route by '
-                  'what they say.',
-                  style: SpendWiseType.body.copyWith(fontSize: 11.5),
-                ),
-              ),
-            ],
+          Text(
+            'Greyed apps carry every bank, so their alerts route by what they '
+            'say.',
+            style: SpendWiseType.meta,
           ),
         ],
       ],
@@ -465,42 +328,35 @@ class _Chip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final icon = source.iconPng;
-    return Opacity(
-      opacity: shared ? .45 : 1,
-      child: InkWell(
-        onTap: shared ? null : onTap,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(9, 7, 12, 7),
-          decoration: BoxDecoration(
-            border: Border.all(
-              color: on ? SpendWiseColors.fg : SpendWiseColors.edge,
-              width: on ? 1.4 : 1,
+    final ink = on ? SpendWiseColors.bg : SpendWiseColors.fg;
+    return Semantics(
+      selected: on,
+      child: Opacity(
+        opacity: shared ? .45 : 1,
+        child: Pressable(
+          onTap: shared ? null : onTap,
+          borderRadius: BorderRadius.circular(24),
+          child: AnimatedContainer(
+            duration: Motion.of(context, Motion.quick),
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.fromLTRB(12, 6, 16, 6),
+            decoration: ShapeDecoration(
+              color: on ? SpendWiseColors.fg : SpendWiseColors.surfaceRaised,
+              shape: const StadiumBorder(),
             ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 18,
-                height: 18,
-                child: icon == null
-                    ? Icon(
-                        Icons.apps_rounded,
-                        size: 14,
-                        color: SpendWiseColors.dim,
-                      )
-                    : Image.memory(icon, filterQuality: FilterQuality.medium),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                source.label,
-                style: SpendWiseType.body.copyWith(
-                  fontSize: 12.5,
-                  color: on ? SpendWiseColors.fg : SpendWiseColors.dim,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox.square(dimension: 20, child: _AppIcon(source: source)),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    source.label,
+                    style: SpendWiseType.eyebrow.copyWith(color: ink),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
