@@ -18,6 +18,7 @@ import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/data/local_ledger.dart';
 import 'package:spendwise/domain/domain.dart' as domain;
 import 'package:spendwise/domain/domain.dart' show AccountType;
+import 'package:spendwise/features/accounts/wallet/wallet_kit.dart';
 import 'package:spendwise/features/help/help_screen.dart';
 import 'package:spendwise/features/insights/day_columns.dart';
 import 'package:spendwise/features/onboarding/onboarding_screen.dart';
@@ -58,7 +59,7 @@ class Shot {
     final view = tester.renderObject<RenderRepaintBoundary>(
       find.byKey(const ValueKey('shot')),
     );
-    final image = await view.toImage(pixelRatio: 2);
+    final image = await view.toImage(pixelRatio: tester.view.devicePixelRatio);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     File('build/shots/$name$suffix.png')
       ..createSync(recursive: true)
@@ -99,13 +100,16 @@ void shot(
   void Function(LocalLedger ledger)? seed,
   void Function(LocalLedger ledger)? fresh,
   Widget Function(SpendWiseController)? home,
+  bool banks = false,
+  double ratio = 2,
 }) {
   for (final ground in Ground.all) {
     testWidgets('$name ${ground.id}', (tester) async {
-      tester.view.physicalSize = (size ?? Size(width, 852)) * 2;
-      tester.view.devicePixelRatio = 2;
-      tester.view.viewPadding = const FakeViewPadding(top: 70, bottom: 40);
-      tester.view.padding = const FakeViewPadding(top: 70, bottom: 40);
+      tester.view.physicalSize = (size ?? Size(width, 852)) * ratio;
+      tester.view.devicePixelRatio = ratio;
+      final padding = FakeViewPadding(top: 35 * ratio, bottom: 20 * ratio);
+      tester.view.viewPadding = padding;
+      tester.view.padding = padding;
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearAllTestValues);
@@ -115,6 +119,8 @@ void shot(
       seed?.call(ledger);
       final model = SpendWiseController.forTests(ledger)
         ..setViewPreference('tour_seen', 'true');
+      if (banks) await _installBanks(tester, model);
+      await tester.runAsync(() async => LeatherShader.load());
       await tester.pumpWidget(
         RepaintBoundary(
           key: const ValueKey('shot'),
@@ -131,6 +137,113 @@ void shot(
         Shot(tester, '$name-${ground.isLight ? 'light' : 'dark'}'),
       );
     });
+  }
+}
+
+/// Puts invented banks' icons on the phone, the way Android hands them over.
+Future<void> _installBanks(
+  WidgetTester tester,
+  SpendWiseController model,
+) async {
+  final rows = await tester.runAsync(
+    () async => [
+      for (final (label, ground, mark) in const [
+        ('Meezan', Color(0xFF6A1B7A), Color(0xFFFFFFFF)),
+        ('UBL', Color(0xFF0066B3), Color(0xFFFFFFFF)),
+        ('SadaPay', Color(0xFFFF6F61), Color(0xFFFFFFFF)),
+        ('NayaPay', Color(0xFFFFFFFF), Color(0xFFF26722)),
+        ('Easypaisa', Color(0xFFFFFFFF), Color(0xFF1FA84A)),
+        ('JazzCash', Color(0xFFFFD200), Color(0xFFD9232E)),
+      ])
+        {
+          'packageName': label,
+          'label': label,
+          'iconPng': await _icon(ground, mark),
+        },
+    ],
+  );
+  const channel = MethodChannel('com.spendwise.app/notifications');
+  final messenger = tester.binding.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(
+    channel,
+    (call) async => switch (call.method) {
+      'listNotificationSources' => rows,
+      'isNotificationAccessGranted' => true,
+      _ => null,
+    },
+  );
+  addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  model.didChangeAppLifecycleState(AppLifecycleState.resumed);
+  await tester.pump();
+}
+
+Future<Uint8List> _icon(Color ground, Color mark) async {
+  final recorder = ui.PictureRecorder();
+  Canvas(recorder)
+    ..drawRect(const Rect.fromLTWH(0, 0, 96, 96), Paint()..color = ground)
+    ..drawCircle(const Offset(48, 48), 22, Paint()..color = mark)
+    ..drawCircle(const Offset(57, 48), 15, Paint()..color = ground);
+  final image = await recorder.endRecording().toImage(96, 96);
+  final data = await image.toByteData(format: ui.ImageByteFormat.png);
+  return data!.buffer.asUint8List();
+}
+
+/// Lets icons decode and their colours be read.
+Future<void> _decoded(WidgetTester tester) async {
+  for (var i = 0; i < 3; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 40)),
+    );
+    await tester.pumpAndSettle();
+  }
+}
+
+/// The first [count] of a dozen accounts chosen to be awkward.
+void _purse(LocalLedger ledger, int count) {
+  const names = [
+    ('Meezan Current', 17250000, AccountType.bank),
+    ('Cash', 991000, AccountType.cash),
+    ('UBL Current', 6388000, AccountType.bank),
+    ('SadaPay', 2220000, AccountType.wallet),
+    ('NayaPay', 1760000, AccountType.wallet),
+    ('Easypaisa', 495000, AccountType.wallet),
+    ('JazzCash', 311000, AccountType.wallet),
+    ('Northbank', 1234567800, AccountType.bank),
+    ('Everyday account with a long name', 0, AccountType.bank),
+    ('Credit card', -4120000, AccountType.card),
+    ('UBL Current', 203000, AccountType.bank),
+    ('Harbour', 88000, AccountType.bank),
+  ];
+  for (final (i, (name, minor, type)) in names.take(count).indexed) {
+    if (type == AccountType.cash) {
+      final cash = ledger.snapshot().accounts.firstWhere(
+        (account) => account.type == type,
+      );
+      ledger.setAccountCurrentBalance(
+        id: cash.id,
+        currentBalanceMinor: 0,
+        targetBalanceMinor: minor,
+      );
+      continue;
+    }
+    ledger.addAccount(
+      name: name,
+      type: type,
+      accountSuffix: '${4100 + i * 37}',
+      openingBalanceMinor: minor,
+    );
+  }
+  if (count < 4) return;
+  for (final (name, minor) in const [
+    ('Meezan Savings', 24710000),
+    ('Hajj Fund', 8090000),
+  ]) {
+    ledger.addAccount(
+      name: name,
+      type: AccountType.savings,
+      accountSuffix: '55$minor'.substring(0, 4),
+      openingBalanceMinor: minor,
+    );
   }
 }
 
@@ -406,20 +519,84 @@ void main() {
   Future<void> openAccounts(WidgetTester tester) =>
       tap(tester, find.text('Accounts'));
 
-  shot('plates-lifted', (tester, shot) async {
-    await openAccounts(tester);
-    await tester.tapAt(const Offset(196, 260));
-    await tester.pumpAndSettle();
-    await shot.save();
-  });
+  for (final count in [1, 2, 4, 7, 12]) {
+    shot(
+      'wallet-$count',
+      (tester, shot) async {
+        await openAccounts(tester);
+        await _decoded(tester);
+        await shot.save();
+        if (count != 7) return;
+        await tap(tester, find.textContaining(' out'));
+        await shot.save('-out');
+        await tester.drag(
+          find.byType(SingleChildScrollView),
+          const Offset(0, -520),
+        );
+        await tester.pumpAndSettle();
+        await shot.save('-outmid');
+        await tester.drag(
+          find.byType(SingleChildScrollView),
+          const Offset(0, -4000),
+        );
+        await tester.pumpAndSettle();
+        await shot.save('-outend');
+      },
+      banks: true,
+      ratio: 2.625,
+      size: const Size(411, 923),
+      fresh: (ledger) => _purse(ledger, count),
+    );
+  }
 
-  shot('plates-setting-down', (tester, shot) async {
-    await tester.tap(find.text('Accounts'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 330));
-    await shot.save();
-    await tester.pumpAndSettle();
-  });
+  shot(
+    'wallet-moves',
+    (tester, shot) async {
+      Future<void> film(String name, int frames, int every) async {
+        for (var i = 1; i <= frames; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          if (i % every == 0) {
+            await shot.save('-$name${'$i'.padLeft(2, '0')}');
+          }
+        }
+        await tester.pumpAndSettle();
+      }
+
+      await tester.tap(find.text('Accounts'));
+      await film('in', 40, 8);
+      await _decoded(tester);
+      await tester.tap(find.text('UBL Current'));
+      await film('open', 28, 4);
+      await _decoded(tester);
+      await shot.save('-page');
+      await tester.pageBack();
+      await film('close', 28, 4);
+      await tester.tap(find.textContaining(' out').first);
+      await film('out', 48, 8);
+      await tester.drag(
+        find.byType(SingleChildScrollView),
+        const Offset(0, -900),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining(' back').first);
+      await film('back', 48, 8);
+      await shot.save('-back');
+    },
+    banks: true,
+    size: const Size(411, 923),
+    fresh: (ledger) => _purse(ledger, 7),
+  );
+
+  shot(
+    'wallet-cash',
+    (tester, shot) async {
+      await openAccounts(tester);
+      await tap(tester, find.text('Cash'));
+      await shot.save();
+    },
+    banks: true,
+    fresh: (ledger) => _purse(ledger, 7),
+  );
 
   shot('account', (tester, shot) async {
     await openAccounts(tester);
@@ -446,7 +623,10 @@ void main() {
 
   shot('accounts-foot', (tester, shot) async {
     await openAccounts(tester);
-    await tester.drag(find.byType(ListView), const Offset(0, -900));
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -900),
+    );
     await tester.pumpAndSettle();
     await shot.save();
   });
@@ -456,7 +636,7 @@ void main() {
     (tester, shot) async {
       await openAccounts(tester);
       await shot.save();
-      await tap(tester, find.text('Meezan Current'));
+      await tap(tester, find.text('Cash'));
       await shot.save('-page');
     },
     textScale: 2,

@@ -3,26 +3,31 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 
 import '../../../app/motion.dart';
 import '../../../app/theme.dart';
-import '../../accounts/account_mark.dart';
-import '../../accounts/account_screen.dart';
-import '../../accounts/account_sheets.dart';
-import '../../accounts/accounts_shared.dart';
 import '../../shell/spendwise_view_model.dart';
-import 'card_tint.dart';
+import '../account_screen.dart';
+import 'account_face.dart';
 import 'wallet_kit.dart';
 
 /// Cards standing out of a pocket, each by the strip that names it. They can
 /// all be taken out to full size, and put back.
+///
+/// The pocket never leaves the screen while its cards are on it: a pack longer
+/// than the page is drawn up out of the leather by scrolling.
 class CardPocket extends StatefulWidget {
   const CardPocket({
     super.key,
     required this.viewModel,
     required this.accounts,
-    this.saved,
-    this.named = false,
+    this.strip = 56,
+    this.savings = false,
+    this.startsOut = false,
+    this.height,
+    this.under,
   });
 
   final SpendWiseViewModel viewModel;
@@ -30,31 +35,69 @@ class CardPocket extends StatefulWidget {
   /// The first stands at the back.
   final List<AccountViewData> accounts;
 
-  /// The total put away, for the savings pouch; null for the wallet.
-  final int? saved;
+  /// How much of each card shows. Larger type takes more.
+  final double strip;
 
-  /// Whether that total is stamped on the leather.
-  final bool named;
+  /// The zipped pouch rather than the wallet.
+  final bool savings;
+
+  /// Few enough cards that all of them fit on the page: no need to keep them
+  /// in.
+  final bool startsOut;
+
+  /// Told how tall this is while it moves.
+  final ValueNotifier<double>? height;
+
+  /// The height of what this stands under. Its own place on the page follows
+  /// from it, and nothing else says when that changes.
+  final Listenable? under;
 
   @override
   State<CardPocket> createState() => CardPocketState();
 }
 
+/// One card's own movement.
 class _Held {
-  /// Up from where the pack starts, on arrival.
+  _Held(double slot) : slot = Sprung(slot);
+
+  /// Its place in the pack, counted from the back.
+  final Sprung slot;
+
+  /// Up from inside the pocket.
   final risen = Sprung(0);
 
   /// Lifted by a finger.
   final lift = Sprung(0);
+
+  void settle() {
+    slot.settle();
+    risen
+      ..to = 1
+      ..settle();
+    lift.settle();
+  }
 }
 
 class CardPocketState extends State<CardPocket>
     with SingleTickerProviderStateMixin {
+  /// Once the wallet has been seen filling up, it only stirs.
+  static bool _met = false;
+
   late final _mover = Mover(this, _step);
   final _cards = <String, _Held>{};
-  final _out = Sprung(0);
-  final _height = ValueNotifier<double>(0);
+  late final _out = Sprung(widget.startsOut ? 1 : 0);
+  final _shown = ValueNotifier<double>(0);
+  late final _height = widget.height ?? ValueNotifier<double>(0);
+  final _many = Sprung(0);
+  final _strip = Sprung(0);
   late _Layout _layout;
+  late Listenable _light = _mover;
+  ScrollPosition? _page;
+  double _foot = 0;
+
+  /// Somebody moving from card to card without looking needs them all to be
+  /// where they say they are.
+  bool _plain = false;
   double _age = 0;
   bool _started = false;
   bool _dragging = false;
@@ -65,7 +108,6 @@ class CardPocketState extends State<CardPocket>
   double get out => _out.at;
 
   bool get _isOut => _out.to > .5;
-  bool get _savings => widget.saved != null;
 
   @override
   void initState() {
@@ -76,15 +118,18 @@ class CardPocketState extends State<CardPocket>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_started) return;
-    _started = true;
-    if (!Motion.reduced(context)) _mover.wake();
+    _page = Scrollable.maybeOf(context)?.position;
+    _light = Listenable.merge([_mover, _page, widget.under]);
+    _foot = SpendWiseTheme.footer(context);
+    _plain = MediaQuery.accessibleNavigationOf(context);
   }
 
   @override
   void dispose() {
+    _met = true;
     _mover.dispose();
-    _height.dispose();
+    _shown.dispose();
+    if (widget.height == null) _height.dispose();
     super.dispose();
   }
 
@@ -94,40 +139,150 @@ class CardPocketState extends State<CardPocket>
     for (final (i, account) in widget.accounts.indexed) {
       final card = _cards[account.id];
       if (card == null) continue;
-      card.risen.to = _age > .08 + i * .028 ? 1 : 0;
-      card.risen.step(dt, 13, .82);
+      card.risen.to = _met || _age > .06 + i * .034 ? 1 : 0;
+      card.risen.step(dt, 12.5, .8);
+      card.slot.step(dt, 14, .9);
       card.lift.step(dt, card.lift.to > card.lift.at ? 26 : 15, .8);
-      moving |= card.risen.to == 0 || !card.risen.rests() || !card.lift.rests();
+      moving |=
+          card.risen.to == 0 ||
+          !card.risen.rests() ||
+          !card.slot.rests() ||
+          !card.lift.rests();
     }
+    _many.step(dt, 14, 1);
+    _strip.step(dt, 14, 1);
+    moving |= !_many.rests() || !_strip.rests(.01);
     if (!_dragging) {
       _out.step(dt, 9.5, .86);
       if (_out.rests(.0004)) _out.settle();
       moving |= _out.at != _out.to;
     }
-    _height.value = _layout.height(_out.at);
+    _measure();
     return moving;
+  }
+
+  void _measure() {
+    _shown.value = _out.at;
+    _height.value = _natural + _layout.leather + 8;
   }
 
   void _move() {
     if (!Motion.reduced(context)) return _mover.wake();
     _out.settle();
     for (final card in _cards.values) {
-      card.lift.settle();
+      card.settle();
     }
-    _height.value = _layout.height(_out.at);
+    _measure();
     _mover.redraw();
   }
 
+  /// Where the lip of the pocket is with the whole pack above it.
+  double get _natural {
+    final closed = _many.at * _strip.at;
+    final opened = _many.at * (_layout.card.height + _Layout.gap) + 4;
+    return closed + (opened - closed) * _out.at;
+  }
+
+  double get _travel =>
+      math.max(80, widget.accounts.length * _layout.card.height * .82);
+
+  /// Where the lip is drawn: no lower than leaves the pocket in sight.
+  double get _lip {
+    final page = _page;
+    if (page == null || !page.hasPixels || !page.hasViewportDimension) {
+      return _natural;
+    }
+    if (_plain) return _natural;
+    final top = _top();
+    if (top == null) return _natural;
+    final lowest =
+        page.viewportDimension - _foot - _layout.peek - (top - page.pixels);
+    return math.min(_natural, math.max(_strip.at, lowest));
+  }
+
+  /// How far down the page the pocket starts.
+  double? _top() {
+    final box = context.findRenderObject();
+    final page = RenderAbstractViewport.maybeOf(box);
+    return page?.getOffsetToReveal(box!, 0).offset;
+  }
+
+  /// The top edge of a card, given where the lip is.
+  double _at(_Held card, double lip) {
+    final out = _out.at;
+    final slot = card.slot.at;
+    // Those at the back are drawn first, and the rest are drawn after them.
+    final share = math
+        .pow(out.clamp(0.0, 1.0), 1 + .4 * slot / math.max(1, _many.at))
+        .toDouble();
+    final beyond = out - out.clamp(0.0, 1.0);
+    final strip = _strip.at;
+    final own =
+        slot *
+        (strip +
+            (_layout.card.height + _Layout.gap - strip) * (share + beyond));
+    // What has not been drawn up yet waits in the pocket, its edge showing.
+    const edge = 20.0;
+    final under = own - (lip - edge);
+    final y = under <= 0 ? own : lip - edge + edge * under / (under + edge);
+    final inside = lip + 10;
+    return inside + (y - inside) * card.risen.at - card.lift.at * 22;
+  }
+
+  /// How much of a card can be seen above the one in front of it.
+  double _visible(String id) {
+    final accounts = widget.accounts;
+    final i = accounts.indexWhere((item) => item.id == id);
+    final card = _cards[id];
+    if (i < 0 || card == null) return 0;
+    final lip = _lip;
+    final front = i + 1 < accounts.length
+        ? _at(_cards[accounts[i + 1].id]!, lip)
+        : lip + 8;
+    return (front - _at(card, lip)).clamp(0.0, _layout.card.height);
+  }
+
+  /// Where the light falls on a card: by its place on the screen, and by how
+  /// far it is leaning.
+  double _glint(String id) {
+    final card = _cards[id];
+    final page = _page;
+    if (card == null) return .5;
+    final top = page == null || !page.hasPixels
+        ? 0
+        : (_top() ?? 0) - page.pixels;
+    final y = top + _at(card, _lip);
+    return (y / 620 + _out.speed * .04).clamp(-.3, 1.3);
+  }
+
   void _toggle() {
+    HapticFeedback.selectionClick();
     setState(() => _out.to = _isOut ? 0 : 1);
+    _follow();
     _move();
+  }
+
+  /// Putting the cards back shortens the page under whoever is far down it, so
+  /// the page goes back up with them.
+  void _follow() {
+    final page = _page, top = _top();
+    if (_isOut || page == null || top == null) return;
+    final to = math.max(page.minScrollExtent, top - 120);
+    if (page.pixels <= to) return;
+    Motion.reduced(context)
+        ? page.jumpTo(to)
+        : page.animateTo(
+            to,
+            duration: const Duration(milliseconds: 420),
+            curve: Curves.easeOutCubic,
+          );
   }
 
   // The pocket itself can be pulled down off the cards, and pushed back up
   // over them. A page that could scroll that way scrolls instead.
   bool _mayPull(double moved) {
     if (_out.at > .02 && _out.at < .98) return true;
-    final page = Scrollable.maybeOf(context)?.position;
+    final page = _page;
     if (page == null) return false;
     return moved > 0
         ? _out.at <= .02 && page.pixels <= page.minScrollExtent
@@ -136,15 +291,15 @@ class CardPocketState extends State<CardPocket>
 
   void _pull(DragUpdateDetails details) {
     _out
-      ..at = (_out.at + details.delta.dy / _layout.travel).clamp(-.02, 1.02)
+      ..at = (_out.at + details.delta.dy / _travel).clamp(-.02, 1.02)
       ..speed = 0;
-    _height.value = _layout.height(_out.at);
+    _measure();
     _mover.redraw();
   }
 
   void _letGo(DragEndDetails details) {
     final speed = details.velocity.pixelsPerSecond.dy;
-    final moved = (_out.at - _out.to) * _layout.travel;
+    final moved = (_out.at - _out.to) * _travel;
     // A short pull is enough: the way is long and the intent is plain.
     final turned =
         moved.abs() > 56 && speed * moved >= 0 ||
@@ -152,21 +307,25 @@ class CardPocketState extends State<CardPocket>
     setState(() {
       _dragging = false;
       if (turned) _out.to = moved > 0 ? 1 : 0;
-      _out.speed = (speed / _layout.travel).clamp(-6.0, 6.0);
+      _out.speed = (speed / _travel).clamp(-6.0, 6.0);
     });
+    if (turned) _follow();
     _move();
   }
 
-  Future<void> _open(BuildContext card, AccountViewData account) async {
+  /// The card itself goes to the head of its own page, and comes back.
+  Future<void> _open(AccountViewData account) async {
     if (_opening) return;
     _opening = true;
     final held = _cards[account.id]!;
     if (!Motion.reduced(context)) {
       held.lift.to = 1;
       _mover.wake();
-      await Future<void>.delayed(const Duration(milliseconds: 110));
     }
-    if (card.mounted) await openAccount(card, widget.viewModel, account);
+    await Navigator.push(
+      context,
+      accountRoute(context, widget.viewModel, account),
+    );
     _opening = false;
     if (!mounted) return;
     held.lift.to = 0;
@@ -175,65 +334,63 @@ class CardPocketState extends State<CardPocket>
 
   void _press(AccountViewData account, bool down) {
     if (_opening || Motion.reduced(context)) return;
-    _cards[account.id]!.lift.to = down ? .3 : 0;
+    _cards[account.id]?.lift.to = down ? .35 : 0;
     _mover.wake();
+  }
+
+  void _place(double strip) {
+    final accounts = widget.accounts;
+    final still = Motion.reduced(context);
+    _cards.removeWhere((id, _) => accounts.every((item) => item.id != id));
+    for (final (i, account) in accounts.indexed) {
+      final card = _cards.putIfAbsent(account.id, () {
+        final card = _Held(i.toDouble());
+        // Back on a page already seen, the pack only settles into place.
+        if (_met && !_started) card.risen.at = .88;
+        return card;
+      });
+      card.slot.to = i.toDouble();
+      if (still) card.settle();
+    }
+    _many.to = accounts.length.toDouble();
+    _strip.to = strip;
+    if (still || !_started) {
+      _many.settle();
+      _strip.settle();
+    }
+    _started = true;
+    if (!still) _mover.wake();
   }
 
   @override
   Widget build(BuildContext context) {
     final accounts = widget.accounts;
-    _cards.removeWhere((id, _) => accounts.every((item) => item.id != id));
-    var fresh = false;
-    for (final account in accounts) {
-      _cards.putIfAbsent(account.id, () {
-        fresh = true;
-        final card = _Held();
-        if (Motion.reduced(context)) {
-          card.risen
-            ..to = 1
-            ..settle();
-        }
-        return card;
-      });
-    }
-    if (fresh && _started && !Motion.reduced(context)) _mover.wake();
-
     final scaler = MediaQuery.textScalerOf(context);
-    final stacked = scaler.scale(16) > 21;
     return LayoutBuilder(
       builder: (context, space) {
+        final width = space.maxWidth - 28;
         final layout = _layout = _Layout(
           width: space.maxWidth,
           count: accounts.length,
-          strip: stacked
-              ? scaler.scale(41) + 20
-              : math.max(56, scaler.scale(38)),
-          foot: scaler.scale(20) + 32,
-          words: scaler.scale(widget.named ? 46 : 22),
+          strip: math.max(widget.strip, faceStrip(context)),
+          card: Size(width, faceHeight(context, width)),
+          words: scaler.scale(19),
         );
-        _height.value = layout.height(_out.at);
+        _place(layout.strip);
+        _shown.value = _out.at;
+        _height.value = _natural + layout.leather + 8;
         final ratio = MediaQuery.devicePixelRatioOf(context);
         final flow = Flow(
           clipBehavior: Clip.none,
-          delegate: _Pack(this, layout),
+          delegate: _Pack(this, layout, _light),
           children: [
-            CustomPaint(painter: _Back(ratio, savings: _savings)),
+            CustomPaint(painter: _Back(ratio, savings: widget.savings)),
             for (final (i, account) in accounts.indexed)
-              Builder(
+              KeyedSubtree(
                 key: ValueKey(account.id),
-                builder: (card) => _BankCard(
-                  viewModel: widget.viewModel,
-                  account: account,
-                  strip: layout.strip,
-                  stacked: stacked,
-                  step: accounts.length == 1 ? 0 : i / (accounts.length - 1),
-                  alike:
-                      accounts.where((a) => a.name == account.name).length > 1,
-                  onTap: () => _open(card, account),
-                  onPressed: (down) => _press(account, down),
-                ),
+                child: _card(account, i, layout),
               ),
-            _front(ratio),
+            _front(ratio, layout),
           ],
         );
         return ValueListenableBuilder(
@@ -245,33 +402,58 @@ class CardPocketState extends State<CardPocket>
     );
   }
 
-  Widget _front(double ratio) {
+  Widget _card(AccountViewData account, int i, _Layout layout) {
+    final alike =
+        widget.accounts.where((item) => item.name == account.name).length > 1;
+    final step = i / math.max(1, widget.accounts.length - 1);
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: () => _open(account),
+          onHighlightChanged: (down) => _press(account, down),
+          highlightColor: Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+          child: ClipRect(
+            clipper: _Pocketed(this, account.id, _light),
+            child: Hero(
+              tag: accountCardTag(account.id),
+              curve: cardTravel,
+              reverseCurve: Curves.easeInOutCubic,
+              flightShuttleBuilder: (_, flight, _, _, _) => _Flight(
+                flight,
+                visible: () => _visible(account.id),
+                face: (t) => AccountFace(
+                  viewModel: widget.viewModel,
+                  account: account,
+                  strip: ui.lerpDouble(layout.strip, accountPageStrip, t)!,
+                  out: AlwaysStoppedAnimation(math.max(t, _out.at)),
+                  light: flight,
+                  glint: () => .1 + .45 * flight.value,
+                  step: step * (1 - t),
+                  alike: alike,
+                ),
+              ),
+              child: AccountFace(
+                viewModel: widget.viewModel,
+                account: account,
+                strip: layout.strip,
+                out: _shown,
+                light: _light,
+                glint: () => _glint(account.id),
+                step: step,
+                alike: alike,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _front(double ratio, _Layout layout) {
     final many = widget.accounts.length > 1 ? 'cards' : 'card';
-    final style = SpendWiseType.eyebrow.copyWith(
-      color: _savings ? walletInk : walletInkDim,
-    );
-    final control = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(
-          child: Text(
-            _isOut ? 'Put $many back' : 'Take $many out',
-            style: style,
-          ),
-        ),
-        const SizedBox(width: 3),
-        AnimatedRotation(
-          turns: _isOut ? .5 : 0,
-          duration: Motion.of(context, Motion.base),
-          curve: Motion.curve,
-          child: Icon(
-            Icons.keyboard_arrow_down_rounded,
-            size: 19,
-            color: style.color,
-          ),
-        ),
-      ],
-    );
+    final style = SpendWiseType.eyebrow.copyWith(color: walletInk);
     return RawGestureDetector(
       gestures: {
         _Pull: GestureRecognizerFactoryWithHandlers<_Pull>(
@@ -289,36 +471,35 @@ class CardPocketState extends State<CardPocket>
           behavior: HitTestBehavior.opaque,
           onTap: _toggle,
           child: CustomPaint(
-            painter: _Front(ratio, savings: _savings),
+            painter: _Front(ratio, savings: widget.savings),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(26, 30, 26, 24),
+              padding: const EdgeInsets.fromLTRB(26, _Layout.above, 26, 0),
               child: Align(
-                alignment: Alignment.bottomCenter,
-                child: !widget.named
-                    ? control
-                    : Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        spacing: 14,
-                        children: [
-                          Expanded(
-                            child: Stamped(
-                              'Savings',
-                              Text(
-                                formatBalance(widget.saved!),
-                                style: SpendWiseType.amount.copyWith(
-                                  color: walletInk,
-                                ),
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: Align(
-                              alignment: Alignment.bottomRight,
-                              child: control,
-                            ),
-                          ),
-                        ],
+                alignment: Alignment.topCenter,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        _isOut ? 'Put $many back' : 'Take $many out',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: style,
                       ),
+                    ),
+                    const SizedBox(width: 3),
+                    AnimatedRotation(
+                      turns: _isOut ? .5 : 0,
+                      duration: Motion.of(context, Motion.base),
+                      curve: Motion.curve,
+                      child: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 19,
+                        color: style.color,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -326,6 +507,83 @@ class CardPocketState extends State<CardPocket>
       ),
     );
   }
+}
+
+/// A card between the wallet and its own page. It leaves from behind whatever
+/// stands in front of it, so it is uncovered as it rises.
+class _Flight extends StatelessWidget {
+  const _Flight(this.flight, {required this.visible, required this.face});
+
+  /// 0 in the wallet, 1 on the page.
+  final Animation<double> flight;
+  final double Function() visible;
+  final Widget Function(double t) face;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    type: MaterialType.transparency,
+    child: AnimatedBuilder(
+      animation: flight,
+      builder: (context, _) {
+        final t = flight.value.clamp(0.0, 1.0);
+        return ClipRect(
+          clipper: _Uncovered(visible(), Curves.easeOut.transform(t)),
+          child: face(t),
+        );
+      },
+    ),
+  );
+}
+
+/// Room round a face for its shadow and the notes behind it.
+Rect _open(Size size) =>
+    Rect.fromLTRB(-24, -40, size.width + 24, size.height + 24);
+
+class _Uncovered extends CustomClipper<Rect> {
+  _Uncovered(this.visible, this.t);
+
+  final double visible;
+  final double t;
+
+  @override
+  Rect getClip(Size size) {
+    final box = _open(size);
+    return Rect.fromLTRB(
+      box.left,
+      box.top,
+      box.right,
+      ui.lerpDouble(visible, box.bottom, t)!,
+    );
+  }
+
+  @override
+  bool shouldReclip(_Uncovered old) => old.t != t || old.visible != visible;
+}
+
+/// Keeps a card that is still in the pocket from showing below the leather.
+class _Pocketed extends CustomClipper<Rect> {
+  _Pocketed(this.state, this.id, Listenable moves) : super(reclip: moves);
+
+  final CardPocketState state;
+  final String id;
+
+  @override
+  Rect getClip(Size size) {
+    final card = state._cards[id];
+    final box = _open(size);
+    if (card == null) return box;
+    final lip = state._lip;
+    final foot = lip + state._layout.leather - 16 - state._at(card, lip);
+    return Rect.fromLTRB(
+      box.left,
+      box.top,
+      box.right,
+      math.min(box.bottom, math.max(0, foot)),
+    );
+  }
+
+  @override
+  bool shouldReclip(_Pocketed old) => true;
 }
 
 /// Drags the pocket only when it is the pocket that should move.
@@ -346,22 +604,21 @@ class _Pull extends VerticalDragGestureRecognizer {
       may(globalDistanceMoved);
 }
 
-/// Where the cards and the leather are, in and out.
+/// The sizes of things, which only a change of screen or type alters.
 @immutable
 class _Layout {
-  _Layout({
+  const _Layout({
     required this.width,
     required this.count,
     required this.strip,
-    required double foot,
-    required double words,
-  }) : card = Size(width - 28, math.max((width - 28) * .56, strip + foot)),
-       leather = math.max(
-         math.max((width - 28) * .56, strip + foot) - strip + 20,
-         words + 62,
-       );
+    required this.card,
+    required this.words,
+  });
 
   static const gap = 14.0;
+
+  /// From the lip down to the words on the leather.
+  static const above = 40.0;
 
   final double width;
   final int count;
@@ -369,22 +626,13 @@ class _Layout {
   /// What stands clear of the card in front.
   final double strip;
   final Size card;
+  final double words;
 
   /// How tall the front of the pocket is.
-  final double leather;
+  double get leather => above + words + 38;
 
-  double get _closed => count * strip;
-  double get _opened => count * (card.height + gap) + 4;
-  double get travel => _opened - _closed;
-
-  double lip(double out) => _closed + travel * out;
-  double height(double out) => lip(out) + leather + 8;
-  double top(int i, double out) {
-    // Those at the back are drawn first, and the rest are drawn after them.
-    final share = math.pow(out.clamp(0.0, 1.0), 1 + .4 * i / count).toDouble();
-    final beyond = out - out.clamp(0.0, 1.0);
-    return i * (strip + (card.height + gap - strip) * (share + beyond));
-  }
+  /// How much of it stays above the bar: down to its words.
+  double get peek => above + words - 6;
 
   @override
   bool operator ==(Object other) =>
@@ -393,14 +641,14 @@ class _Layout {
       other.count == count &&
       other.strip == strip &&
       other.card == card &&
-      other.leather == leather;
+      other.words == words;
 
   @override
-  int get hashCode => Object.hash(width, count, strip, card, leather);
+  int get hashCode => Object.hash(width, count, strip, card, words);
 }
 
 class _Pack extends FlowDelegate {
-  _Pack(this.state, this.layout) : super(repaint: state._mover);
+  _Pack(this.state, this.layout, Listenable moves) : super(repaint: moves);
 
   final CardPocketState state;
   final _Layout layout;
@@ -419,8 +667,7 @@ class _Pack extends FlowDelegate {
 
   @override
   void paintChildren(FlowPaintingContext context) {
-    final out = state._out.at;
-    final lip = layout.lip(out);
+    final lip = state._lip;
     context.paintChild(
       0,
       transform: Matrix4.translationValues(3, lip - _back, 0),
@@ -429,13 +676,13 @@ class _Pack extends FlowDelegate {
     final lean = (state._out.speed * .055).clamp(-.22, .22);
     for (final (i, account) in state.widget.accounts.indexed) {
       final card = state._cards[account.id]!;
-      final pack = lip - layout.strip;
-      final at = layout.top(i, out);
-      final y = pack + (at - pack) * card.risen.at - card.lift.at * 24;
-      final behind = (layout.count - 1 - i) * (1 - out.clamp(0.0, 1.0));
-      final double scale = 1 - math.min(.05, behind * .009);
+      final y = state._at(card, lip);
+      final behind =
+          (state._many.at - 1 - card.slot.at) *
+          (1 - state._out.at.clamp(0.0, 1.0));
+      final double scale = 1 - (behind * .009).clamp(0.0, .05);
       final transform = Matrix4.translationValues(layout.width / 2, y, 0);
-      if (lean != 0) {
+      if (lean.abs() > .0005) {
         transform
           ..multiply(Matrix4.identity()..setEntry(3, 2, .0009))
           ..rotateX(-lean);
@@ -455,217 +702,7 @@ class _Pack extends FlowDelegate {
   bool shouldRelayout(_Pack old) => old.layout != layout;
 
   @override
-  bool shouldRepaint(_Pack old) => old.layout != layout || old.state != state;
-}
-
-class _BankCard extends StatefulWidget {
-  const _BankCard({
-    required this.viewModel,
-    required this.account,
-    required this.strip,
-    required this.stacked,
-    required this.step,
-    required this.alike,
-    required this.onTap,
-    required this.onPressed,
-  });
-
-  final SpendWiseViewModel viewModel;
-  final AccountViewData account;
-  final double strip;
-
-  /// Name over balance, when the type is too large for one line.
-  final bool stacked;
-
-  /// How far forward it stands, 0..1.
-  final double step;
-
-  /// Another card has the same name, so this one gives its digits too.
-  final bool alike;
-  final VoidCallback onTap;
-  final ValueChanged<bool> onPressed;
-
-  @override
-  State<_BankCard> createState() => _BankCardState();
-}
-
-class _BankCardState extends State<_BankCard> {
-  Color? _tint;
-
-  @override
-  void initState() {
-    super.initState();
-    _read();
-  }
-
-  @override
-  void didUpdateWidget(_BankCard oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _read();
-  }
-
-  void _read() {
-    final app = accountApp(widget.viewModel, widget.account);
-    _tint = app == null ? null : knownTint(app);
-    if (app == null || _tint != null) return;
-    readTint(app).then((tint) {
-      if (mounted && tint != null) setState(() => _tint = tint);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final _BankCard(:account, :strip, :stacked) = widget;
-    final minor = account.balance.minorUnits;
-    final color = cardColor(
-      _tint ??
-          (account.isIncluded
-              ? Color.lerp(SpendWiseColors.palette.keep, walletLeather, .45)!
-              : Color.lerp(SpendWiseColors.palette.mine, walletLeather, .6)!),
-      step: widget.step,
-    );
-    final name = Text.rich(
-      TextSpan(
-        text: account.name,
-        children: [
-          if (widget.alike && account.suffix.isNotEmpty)
-            TextSpan(
-              text: '  ··${account.suffix}',
-              style: TextStyle(color: walletInkDim),
-            ),
-        ],
-      ),
-      maxLines: stacked ? 1 : 2,
-      overflow: TextOverflow.ellipsis,
-      style: SpendWiseType.rowStrong.copyWith(color: walletInk, height: 1.2),
-    );
-    final balance = FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: stacked ? Alignment.centerLeft : Alignment.centerRight,
-      child: Text(
-        formatBalance(minor),
-        style: SpendWiseType.amount.copyWith(
-          fontSize: 17.5,
-          color: minor < 0
-              ? Color.lerp(walletGone, Colors.white, .35)
-              : walletInk,
-        ),
-      ),
-    );
-    final small = SpendWiseType.metaTight.copyWith(
-      color: walletInk.withValues(alpha: .74),
-    );
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        child: InkWell(
-          onTap: widget.onTap,
-          onHighlightChanged: widget.onPressed,
-          highlightColor: Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
-          child: AnimatedContainer(
-            duration: Motion.of(context, Motion.base),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              gradient: LinearGradient(
-                begin: const Alignment(-.8, -1),
-                end: const Alignment(.7, 1),
-                colors: [
-                  Color.lerp(color, Colors.white, .13)!,
-                  color,
-                  color.darker(.2),
-                ],
-                stops: const [0, .42, 1],
-              ),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x73000000),
-                  blurRadius: 9,
-                  offset: Offset(0, -1),
-                ),
-              ],
-            ),
-            foregroundDecoration: const _Rim(),
-            child: Column(
-              children: [
-                SizedBox(
-                  height: strip,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 0, 16, 0),
-                    child: Row(
-                      children: [
-                        AccountMark(
-                          viewModel: widget.viewModel,
-                          account: account,
-                          size: stacked ? 38 : 30,
-                        ),
-                        const SizedBox(width: 11),
-                        if (stacked)
-                          Expanded(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                FittedBox(fit: BoxFit.scaleDown, child: name),
-                                balance,
-                              ],
-                            ),
-                          )
-                        else ...[
-                          Expanded(child: name),
-                          const SizedBox(width: 12),
-                          balance,
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      accountDetail(account),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: small,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The light along a card's edge: bright above, gone below.
-class _Rim extends Decoration {
-  const _Rim();
-
-  @override
-  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _RimPainter();
-}
-
-class _RimPainter extends BoxPainter {
-  @override
-  void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
-    final box = (offset & configuration.size!).deflate(.6);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(box, const Radius.circular(15.4)),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2
-        ..shader = ui.Gradient.linear(
-          box.topCenter,
-          box.topCenter + const Offset(0, 60),
-          const [Color(0x57FFFFFF), Color(0x12FFFFFF)],
-        ),
-    );
-  }
+  bool shouldRepaint(_Pack old) => true;
 }
 
 class _Back extends CustomPainter with GroundAware {
@@ -680,7 +717,7 @@ class _Back extends CustomPainter with GroundAware {
     canvas,
     Offset.zero,
     Cut(size, top: 14, thread: 0),
-    color: (savings ? savingsLeather : walletLeather).darker(.3),
+    color: (savings ? savingsLeather : walletLeather).darker(.34),
     ratio: ratio,
     shadow: false,
   );

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:spendwise/app/theme.dart';
-import 'package:spendwise/features/accounts/accounts_screen.dart';
+import 'package:spendwise/features/accounts/wallet/accounts_wallet.dart';
 import 'package:spendwise/features/settings/settings_screen.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
 
@@ -24,7 +24,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: SpendWiseTheme.dark,
-        home: Scaffold(body: AccountsScreen(viewModel: viewModel)),
+        home: Scaffold(body: AccountsWallet(viewModel: viewModel)),
       ),
     );
     await tester.pumpAndSettle();

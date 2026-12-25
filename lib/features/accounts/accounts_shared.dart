@@ -6,7 +6,6 @@ import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../debts/debt_sheets.dart' as debt_sheets;
 import '../shell/spendwise_view_model.dart';
-import 'account_screen.dart';
 import 'account_sheets.dart';
 
 /// What Accounts says, worked out once, however it is drawn.
@@ -54,20 +53,6 @@ class AccountsFigures {
   static int _sum(Iterable<AccountViewData> accounts) =>
       accounts.fold(0, (total, account) => total + account.balance.minorUnits);
 }
-
-/// Opens an account out of the thing that was touched. [origin] is the
-/// context of that row, card or plate, so it grows from there.
-Future<void> openAccount(
-  BuildContext origin,
-  SpendWiseViewModel viewModel,
-  AccountViewData account,
-) => Navigator.push(
-  origin,
-  growRoute<void>(
-    origin,
-    (_) => AccountScreen(viewModel: viewModel, account: account),
-  ),
-);
 
 /// The screen's name and the way to add to it.
 class AccountsHeader extends StatelessWidget {

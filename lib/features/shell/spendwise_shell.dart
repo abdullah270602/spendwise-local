@@ -125,8 +125,8 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
         SpotlightStop(
           title: 'Accounts',
           body:
-              'Where alerts land. Add the last digits and they file '
-              'themselves.',
+              'Your wallet, a card for each account. Add the last digits and '
+              'alerts file themselves.',
           rect: () => _tabRect(3) ?? Rect.zero,
           onEnter: () => _selectPage(3),
         ),

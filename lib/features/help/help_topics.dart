@@ -338,12 +338,18 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'entered the digits, their alerts cannot be told apart; this is the '
         'single most useful field on the account form. Marking an account as '
         'Savings takes it out of the available-to-spend figure without hiding '
-        'it. Accounts draws every account as a plate whose area is its '
-        'balance, all on one scale and nested from the same edge, so a plate '
-        'twice the size is twice the money. An empty account has no plate. '
-        'Touching a plate lifts it out of the stack; tapping an account opens '
+        'it. Accounts draws every account as a card in a wallet, in its '
+        'bank\'s colour, with its name and balance on the edge that shows. '
+        'Cash is banknotes at the back; the cards follow, largest balance '
+        'first. Savings are in a zipped pouch of their own, under their own '
+        'total. "Take cards out" on the leather lays every card out whole, '
+        'and "Put cards back" returns them. Tapping a card opens '
         'a page of its own, with what it holds, how this month moved it, its '
-        'latest entries, and its settings. Money '
+        'latest entries, and its settings. The icon on a card is the bank\'s '
+        'own app\'s, read from this phone; no bank artwork comes with '
+        'SpendWise. Icon, on the account\'s page, picks another installed '
+        'app\'s or none, and an account without one goes by its first letter, '
+        'or banknotes for Cash. The card takes its colour from the icon. Money '
         'you are holding for somebody else comes off that figure too, with a '
         'line saying so, because a balance is not a permission to spend. An '
         'app that carries several banks, such as your messages app, is never '
@@ -374,10 +380,16 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'Your messages app carries every bank, plus your dentist. It is never '
         'tied to one account.',
       ),
-      const HelpHeading('The plates'),
+      const HelpHeading('The wallet'),
       const HelpProse(
-        'Every account is a plate as large as its balance, on one scale. '
-        'Touch one to lift it. Tap an account for its own page.',
+        'Every account is a card, largest balance first, with cash at the '
+        'back and savings in their own pouch. Tap a card for its page, or '
+        'take them all out.',
+      ),
+      const HelpHeading('Icons'),
+      const HelpProse(
+        'A card wears the icon of its bank\'s app, if this phone has it. To '
+        'pick another, open the account and tap Icon.',
       ),
       const HelpWhere('Settings · Notification sources'),
     ],

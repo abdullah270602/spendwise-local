@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/data/parser_health.dart';
-import 'package:spendwise/features/accounts/accounts_screen.dart';
+import 'package:spendwise/features/accounts/wallet/accounts_wallet.dart';
 import 'package:spendwise/features/dashboard/dashboard_screen.dart';
 import 'package:spendwise/features/insights/insights_screen.dart';
 import 'package:spendwise/features/settings/export_screen.dart';
@@ -197,7 +197,7 @@ void main() {
         home: Scaffold(
           body: AnimatedBuilder(
             animation: viewModel,
-            builder: (_, _) => AccountsScreen(viewModel: viewModel),
+            builder: (_, _) => AccountsWallet(viewModel: viewModel),
           ),
         ),
       ),
@@ -231,7 +231,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: SpendWiseTheme.dark,
-        home: Scaffold(body: AccountsScreen(viewModel: viewModel)),
+        home: Scaffold(body: AccountsWallet(viewModel: viewModel)),
       ),
     );
     await tester.pumpAndSettle();
@@ -267,7 +267,7 @@ void main() {
         home: Scaffold(
           body: AnimatedBuilder(
             animation: viewModel,
-            builder: (_, _) => AccountsScreen(viewModel: viewModel),
+            builder: (_, _) => AccountsWallet(viewModel: viewModel),
           ),
         ),
       ),
@@ -317,7 +317,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: SpendWiseTheme.dark,
-        home: Scaffold(body: AccountsScreen(viewModel: viewModel)),
+        home: Scaffold(body: AccountsWallet(viewModel: viewModel)),
       ),
     );
 
@@ -327,7 +327,8 @@ void main() {
     expect(find.text('Accounts'), findsOneWidget);
     expect(find.text('125,000'), findsNothing);
     expect(find.text('Available to spend'), findsOneWidget);
-    expect(find.text('Available'), findsOneWidget);
+    // Only savings are headed: the figure at the top is what is available.
+    expect(find.text('Available'), findsNothing);
     expect(
       find.byWidgetPredicate((w) => w is Eyebrow && w.text == 'Savings'),
       findsOneWidget,
@@ -386,7 +387,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: SpendWiseTheme.dark,
-        home: Scaffold(body: AccountsScreen(viewModel: _CashViewModel())),
+        home: Scaffold(body: AccountsWallet(viewModel: _CashViewModel())),
       ),
     );
     await tester.pumpAndSettle();
@@ -405,7 +406,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: SpendWiseTheme.dark,
-        home: Scaffold(body: AccountsScreen(viewModel: _NoDigitsViewModel())),
+        home: Scaffold(body: AccountsWallet(viewModel: _NoDigitsViewModel())),
       ),
     );
     await tester.pumpAndSettle();

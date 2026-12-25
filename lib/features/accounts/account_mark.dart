@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../app/ground.dart';
 import '../../app/theme.dart';
 import '../../widgets/glaze_kit.dart';
 import '../shell/spendwise_view_model.dart';
-import 'account_plates.dart';
+import 'wallet/card_tint.dart';
 
 /// The app whose icon stands for an account, or null when none does.
 ///
@@ -57,8 +58,8 @@ const _generic = {
 String _plain(String text) =>
     text.toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '');
 
-/// An account's face: its bank's own icon, or its first letter glazed in the
-/// account's colour when the phone has no such app.
+/// An account's face: its bank's own icon, or what
+/// [AccountLetter] draws when the phone has no such app.
 class AccountMark extends StatelessWidget {
   const AccountMark({
     super.key,
@@ -121,7 +122,8 @@ class AppIcon extends StatelessWidget {
       IconFace(MemoryImage(app.iconPng!), size: size);
 }
 
-/// An account with no app on the phone: its first letter, in its own tone.
+/// An account with no app on the phone: banknotes if it is cash, otherwise its
+/// first letter on a disc of its card's colour.
 class AccountLetter extends StatelessWidget {
   const AccountLetter(this.account, {super.key, required this.size});
 
@@ -130,29 +132,123 @@ class AccountLetter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = accountTone(account);
+    if (account.isCash) {
+      return ExcludeSemantics(
+        child: CustomPaint(size: Size.square(size), painter: _CashPainter()),
+      );
+    }
     final name = account.name.trim();
+    final color = cardColor(accountTint(account), depth: .17);
     return ExcludeSemantics(
       child: Container(
         width: size,
         height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: Color.lerp(SpendWiseColors.bg, tone, .24),
           shape: BoxShape.circle,
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color.lerp(color, Colors.white, .1)!,
+              Color.lerp(color, Colors.black, .1)!,
+            ],
+          ),
+          border: Border.all(color: Colors.white.withValues(alpha: .16)),
         ),
         child: Text(
           name.isEmpty ? '' : name.characters.first.toUpperCase(),
           textScaler: TextScaler.noScaling,
           style: SpendWiseType.rowStrong.copyWith(
-            fontSize: size * .44,
+            fontSize: size * .48,
+            letterSpacing: 0,
             height: 1,
-            color: tone,
+            color: Colors.white,
           ),
         ),
       ),
     );
   }
+}
+
+/// Cash: a banknote and a coin on a disc, solid like the app icons it stands
+/// beside. Below a thumbnail's size the second note goes, and the rest grows.
+class _CashPainter extends CustomPainter with GroundAware {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final small = size.width < 22;
+    final keep = SpendWiseColors.palette.keep;
+    final disc = cardColor(keep, depth: .13);
+    final paper = Color.lerp(keep, Colors.white, .72)!;
+    final gold = Color.lerp(SpendWiseColors.palette.mine, Colors.white, .12)!;
+    // Drawn on a disc forty across.
+    canvas
+      ..save()
+      ..scale(size.width / 40)
+      ..drawCircle(
+        const Offset(20, 20),
+        20,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color.lerp(disc, Colors.white, .12)!,
+              Color.lerp(disc, Colors.black, .12)!,
+            ],
+          ).createShader(const Rect.fromLTWH(0, 0, 40, 40)),
+      )
+      ..save()
+      ..translate(19, small ? 18.5 : 18.8)
+      ..rotate(-.17);
+    final note = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset.zero,
+        width: small ? 27 : 25,
+        height: small ? 16 : 14.2,
+      ),
+      const Radius.circular(2.4),
+    );
+    if (!small) {
+      canvas
+        ..drawRRect(
+          note.shift(const Offset(0, -4.4)),
+          Paint()..color = Color.lerp(disc, paper, .58)!,
+        )
+        ..drawRRect(note.inflate(1), Paint()..color = disc);
+    }
+    canvas
+      ..drawRRect(note, Paint()..color = paper)
+      ..drawCircle(
+        Offset.zero,
+        small ? 4.4 : 3.5,
+        Paint()..color = Color.lerp(disc, Colors.black, .1)!,
+      );
+    if (!small) {
+      for (final x in [-8.2, 8.2]) {
+        canvas.drawCircle(Offset(x, 0), 1.1, Paint()..color = disc);
+      }
+    }
+    const coin = Offset(28, 27.6);
+    canvas
+      ..restore()
+      ..drawCircle(coin, small ? 8.6 : 7.4, Paint()..color = disc)
+      ..drawCircle(coin, small ? 6.4 : 5.8, Paint()..color = gold);
+    if (!small) {
+      canvas.drawCircle(
+        coin,
+        3.6,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.1
+          ..color = Color.lerp(gold, Ground.graphite.bg, .42)!,
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_CashPainter old) => groundMoved(old);
 }
 
 /// Picks which installed app's icon stands for [account].
@@ -171,7 +267,8 @@ Future<void> chooseAccountIcon(
     isScrollControlled: true,
     showDragHandle: true,
     useSafeArea: true,
-    builder: (context) => _IconSheet(apps: apps, current: current),
+    builder: (context) =>
+        _IconSheet(account: account, apps: apps, current: current),
   );
   if (picked != null) {
     viewModel.uiSetViewPreference('account_icon_${account.id}', picked);
@@ -179,7 +276,13 @@ Future<void> chooseAccountIcon(
 }
 
 class _IconSheet extends StatefulWidget {
-  const _IconSheet({required this.apps, required this.current});
+  const _IconSheet({
+    required this.account,
+    required this.apps,
+    required this.current,
+  });
+
+  final AccountViewData account;
 
   final List<SourceViewData> apps;
   final String? current;
@@ -221,13 +324,19 @@ class _IconSheetState extends State<_IconSheet> {
           ),
           if (_query.isEmpty)
             SliverToBoxAdapter(
-              child: _row('No icon, use its letter', null, 'none'),
+              child: _row(
+                widget.account.isCash
+                    ? 'No icon, draw banknotes'
+                    : 'No icon, use its letter',
+                AccountLetter(widget.account, size: 36),
+                'none',
+              ),
             ),
           SliverList.builder(
             itemCount: apps.length,
             itemBuilder: (context, i) => _row(
               apps[i].label,
-              Image.memory(apps[i].iconPng!, gaplessPlayback: true),
+              AppIcon(apps[i], size: 36),
               apps[i].packageName,
             ),
           ),
@@ -241,7 +350,7 @@ class _IconSheetState extends State<_IconSheet> {
     );
   }
 
-  Widget _row(String label, Widget? icon, String value) {
+  Widget _row(String label, Widget icon, String value) {
     final chosen = value == (widget.current ?? 'none');
     return Semantics(
       selected: chosen,
@@ -252,17 +361,7 @@ class _IconSheetState extends State<_IconSheet> {
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
           child: Row(
             children: [
-              SizedBox.square(
-                dimension: 36,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child:
-                      icon ??
-                      ColoredBox(
-                        color: SpendWiseColors.fg.withValues(alpha: .08),
-                      ),
-                ),
-              ),
+              icon,
               const SizedBox(width: 14),
               Expanded(child: Text(label, style: SpendWiseType.row)),
               if (chosen)

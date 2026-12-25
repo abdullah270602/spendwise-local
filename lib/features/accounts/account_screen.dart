@@ -12,15 +12,58 @@ import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
 import '../transactions/transaction_details_screen.dart';
 import 'account_mark.dart';
-import 'account_plates.dart';
 import 'account_sheets.dart';
-import 'accounts_shared.dart';
+import 'wallet/account_face.dart';
 
-/// "Wallet ··9012": what an account is and which one.
-String accountDetail(AccountViewData account) => [
-  accountTypeLabel(account.type),
-  if (account.suffix.isNotEmpty) '··${account.suffix}',
-].join(' ');
+/// What an account's month is drawn in: put away, there to spend, or owed.
+Color accountTone(AccountViewData account) => account.balance.minorUnits < 0
+    ? SpendWiseColors.spend
+    : account.isIncluded
+    ? SpendWiseColors.keep
+    : SpendWiseColors.mine;
+
+/// What a card is called while it goes from the wallet to its page.
+Object accountCardTag(String id) => ('account card', id);
+
+/// Picked up, carried, set down.
+const cardTravel = Cubic(.3, .1, .1, 1);
+
+/// The strip of a card at the head of its page.
+const accountPageStrip = 58.0;
+
+/// The page comes up under the card on its way to the head of it.
+Route<void> accountRoute(
+  BuildContext context,
+  SpendWiseViewModel viewModel,
+  AccountViewData account,
+) {
+  final duration = Motion.of(context, Motion.slow);
+  return PageRouteBuilder<void>(
+    transitionDuration: duration,
+    reverseTransitionDuration: duration * .85,
+    pageBuilder: (_, _, _) =>
+        AccountScreen(viewModel: viewModel, account: account),
+    // The wallet goes before the page comes: two screens of words laid over
+    // one another is neither.
+    transitionsBuilder: (context, animation, _, page) => FadeTransition(
+      opacity: CurveTween(curve: const Interval(0, .45)).animate(animation),
+      child: ColoredBox(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        child: FadeTransition(
+          opacity: CurveTween(curve: const Interval(.4, .85))
+              .animate(animation),
+          child: SlideTransition(
+            position: Tween(
+              begin: const Offset(0, .03),
+              end: Offset.zero,
+            ).animate(CurvedAnimation(parent: animation, curve: cardTravel)),
+            child: page,
+          ),
+        ),
+      ),
+    ),
+  );
+}
 
 /// What one entry did to one account: the rule the balance itself is made by,
 /// so a trace walked back from today ends on the figure above it.
@@ -55,21 +98,43 @@ class AccountScreen extends StatefulWidget {
 class _AccountScreenState extends State<AccountScreen> {
   static const _few = 5;
   bool _all = false;
+  final _scroll = ScrollController();
 
   SpendWiseViewModel get viewModel => widget.viewModel;
+  AccountViewData get _live =>
+      viewModel.accounts
+          .where((item) => item.id == widget.account.id)
+          .firstOrNull ??
+      widget.account;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(),
+    appBar: AppBar(
+      // Once the card has gone up the page, the bar says whose page it is.
+      title: ListenableBuilder(
+        listenable: Listenable.merge([_scroll, viewModel]),
+        builder: (context, _) {
+          final gone = _scroll.hasClients
+              ? ((_scroll.offset - 60) / 60).clamp(0.0, 1.0)
+              : 0.0;
+          return gone == 0
+              ? const SizedBox.shrink()
+              : Opacity(
+                  opacity: gone,
+                  child: Text(_live.name, style: SpendWiseType.lead),
+                );
+        },
+      ),
+    ),
     body: ListenableBuilder(
       listenable: viewModel,
-      builder: (context, _) => _body(
-        context,
-        viewModel.accounts
-                .where((item) => item.id == widget.account.id)
-                .firstOrNull ??
-            widget.account,
-      ),
+      builder: (context, _) => _body(context, _live),
     ),
   );
 
@@ -107,24 +172,13 @@ class _AccountScreenState extends State<AccountScreen> {
     const side = EdgeInsets.symmetric(horizontal: SpendWiseTheme.gutter);
 
     return CustomScrollView(
+      controller: _scroll,
       slivers: [
         SliverPadding(
-          padding: side.copyWith(top: 4),
+          padding: side.copyWith(top: 14),
           sliver: SliverList.list(
             children: [
-              Text(account.name, style: SpendWiseType.title),
-              const SizedBox(height: 2),
-              Text(
-                [
-                  accountDetail(account),
-                  if (account.institution.isNotEmpty &&
-                      account.institution != account.name)
-                    account.institution,
-                ].join(' · '),
-                style: SpendWiseType.eyebrow,
-              ),
-              const SizedBox(height: 22),
-              BalanceFigure(account.balance.minorUnits),
+              _card(context, account),
               if (month.length > 1) ...[
                 const SizedBox(height: 18),
                 Semantics(
@@ -193,6 +247,24 @@ class _AccountScreenState extends State<AccountScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _card(BuildContext context, AccountViewData account) {
+    final width = MediaQuery.sizeOf(context).width - SpendWiseTheme.gutter * 2;
+    return SizedBox(
+      height: faceHeight(context, width),
+      child: Hero(
+        tag: accountCardTag(account.id),
+        curve: cardTravel,
+        reverseCurve: Curves.easeInOutCubic,
+        child: AccountFace(
+          viewModel: viewModel,
+          account: account,
+          strip: math.max(accountPageStrip, faceStrip(context)),
+          whole: true,
+        ),
+      ),
     );
   }
 

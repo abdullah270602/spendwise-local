@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/theme.dart';
-import 'package:spendwise/features/accounts/accounts_screen.dart';
+import 'package:spendwise/features/accounts/wallet/accounts_wallet.dart';
 import 'package:spendwise/features/review/review_rules.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
 
@@ -43,7 +43,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: SpendWiseTheme.dark,
-        home: Scaffold(body: AccountsScreen(viewModel: _Fake([cash]))),
+        home: Scaffold(body: AccountsWallet(viewModel: _Fake([cash]))),
       ),
     );
     await tester.pumpAndSettle();
@@ -56,7 +56,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: SpendWiseTheme.dark,
-        home: Scaffold(body: AccountsScreen(viewModel: _Fake([cash, bank]))),
+        home: Scaffold(body: AccountsWallet(viewModel: _Fake([cash, bank]))),
       ),
     );
     await tester.pumpAndSettle();
