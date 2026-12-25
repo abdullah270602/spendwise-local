@@ -8,21 +8,17 @@ import 'package:spendwise/features/transactions/ledger_screen.dart';
 /// The Ledger header on a 360dp phone, at the system font sizes Android will
 /// actually hand it.
 ///
-/// Two faults met here. The toggle and the balance shared a line that neither
-/// would yield on, so the row ran 68px off the edge once the text scale came
-/// up. And the five controls above them were 36px boxes packed against each
-/// other -- the month stepper, the span, search and filters -- which is the
-/// arrangement where a small target costs you the wrong month or the wrong
-/// sheet rather than nothing at all.
+/// One line holds the month and four controls. The controls keep the size a
+/// thumb needs and the month shrinks to what is left, so it is never cut and
+/// nothing beneath it is pushed around.
 void main() {
   const width = 360.0;
   const height = 800.0;
 
-  /// The five, by the tooltips that name them.
+  /// The four, by the tooltips that name them.
   const controls = [
     'Previous month',
     'Next month',
-    'Show every month',
     'Search the ledger',
     'Filter the ledger',
   ];
@@ -31,6 +27,8 @@ void main() {
     WidgetTester tester,
     _Fake model, {
     double textScale = 1.0,
+    int decisions = 0,
+    VoidCallback? onOpenReview,
   }) async {
     tester.view.physicalSize = const Size(width * 3, height * 3);
     tester.view.devicePixelRatio = 3.0;
@@ -40,7 +38,13 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: SpendWiseTheme.dark,
-        home: Scaffold(body: LedgerScreen(viewModel: model)),
+        home: Scaffold(
+          body: LedgerScreen(
+            viewModel: model,
+            decisions: decisions,
+            onOpenReview: onOpenReview,
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -48,7 +52,7 @@ void main() {
 
   void expectHeaderOnScreen(WidgetTester tester) {
     expect(tester.takeException(), isNull, reason: 'the header overflowed');
-    for (final label in ['BALANCE NOW', 'Grocer']) {
+    for (final label in ['Balance now', 'Grocer']) {
       final rect = tester.getRect(find.text(label).first);
       expect(rect.right, lessThanOrEqualTo(width), reason: '$label ran off');
       expect(rect.left, greaterThanOrEqualTo(0), reason: '$label ran off left');
@@ -72,34 +76,42 @@ void main() {
     expectHeaderOnScreen(tester);
   });
 
-  testWidgets('the month name is still readable beside the controls', (
-    tester,
-  ) async {
-    // The point of letting the row stack rather than shrink: five full-size
-    // controls and a month name do not share 316px, and an ellipsised
-    // "Septemb..." would be the header paying for the tap targets out of the
-    // one word on it that says what you are looking at.
-    await pumpLedger(tester, _Fake());
-
-    final title = tester.renderObject<RenderParagraph>(
-      find.byWidgetPredicate(
-        (widget) => widget is Text && widget.style == SpendWiseType.title,
-      ),
-    );
-    expect(title.didExceedMaxLines, isFalse);
+  testWidgets('the month is whole, and starts at the gutter', (tester) async {
+    for (final scale in [1.0, 2.0]) {
+      await pumpLedger(tester, _Fake(), textScale: scale);
+      final title = find.byWidgetPredicate(
+        (widget) => widget is Text && widget.style == SpendWiseType.lead,
+      );
+      expect(
+        tester.renderObject<RenderParagraph>(title).didExceedMaxLines,
+        isFalse,
+      );
+      expect(tester.getRect(title).left, SpendWiseTheme.gutter);
+      expect(
+        tester.getRect(title).right,
+        lessThanOrEqualTo(
+          tester.getRect(find.byTooltip('Previous month')).left,
+        ),
+      );
+    }
   });
 
-  testWidgets('and the header still begins at the gutter', (tester) async {
-    // Where the controls will not fit beside the month they step, they go
-    // under it -- but under it at the same left edge, because every other
-    // heading in the app starts there and a month name floated off to the
-    // right reads as a different screen.
-    await pumpLedger(tester, _Fake());
-
-    expect(
-      tester.getRect(find.byTooltip('Previous month')).left,
-      SpendWiseTheme.gutter,
-    );
+  testWidgets('decisions waiting are offered beside the balance', (
+    tester,
+  ) async {
+    var opened = 0;
+    for (final scale in [1.0, 2.0]) {
+      await pumpLedger(
+        tester,
+        _Fake(),
+        textScale: scale,
+        decisions: 3,
+        onOpenReview: () => opened++,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('3 to review'));
+    }
+    expect(opened, 2);
   });
 
   testWidgets('every control in the header can be hit', (tester) async {
@@ -125,12 +137,8 @@ void main() {
   });
 
   testWidgets('the register itself meets the guideline', (tester) async {
-    // Asserted with the whole ledger showing, which is the one arrangement of
-    // this screen that does not draw the Chart/River/Plain toggle. That toggle
-    // is 29px tall and lives in shape_kit, which this change does not own; it
-    // is the remaining failure here and is reported rather than patched.
     final handle = tester.ensureSemantics();
-    await pumpLedger(tester, _Fake(span: 'all'));
+    await pumpLedger(tester, _Fake());
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     handle.dispose();
   });
@@ -181,7 +189,7 @@ class _Fake extends ChangeNotifier implements SpendWiseAdvancedViewModel {
   @override
   List<CategoryViewData> get categories => const [];
 
-  /// A balance wide enough to be worth measuring beside the toggle.
+  /// A balance wide enough to be worth measuring.
   @override
   DashboardViewData get dashboard => const DashboardViewData(
     netWorth: MoneyViewData(2500000000),

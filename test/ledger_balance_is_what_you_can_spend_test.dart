@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
 import 'package:spendwise/features/transactions/ledger_screen.dart';
+import 'package:spendwise/features/transactions/ledger_summary.dart';
 import 'package:spendwise/widgets/shape_kit.dart';
 
 /// "Balance now", and the line drawn underneath it, are both answers to one
@@ -107,7 +108,7 @@ void main() {
   /// The figure printed under the "Balance now" eyebrow, exactly as drawn.
   String printedBalance(WidgetTester tester) {
     final column = find
-        .ancestor(of: find.text('BALANCE NOW'), matching: find.byType(Column))
+        .ancestor(of: find.text('Balance now'), matching: find.byType(Column))
         .first;
     final texts = find.descendant(of: column, matching: find.byType(Text));
     return tester.widget<Text>(texts.last).data!;
@@ -115,7 +116,7 @@ void main() {
 
   /// The chart's end-of-day balances, oldest first.
   List<int> line(WidgetTester tester) =>
-      tester.widget<BalanceLine>(find.byType(BalanceLine)).points;
+      tester.widget<LedgerTrace>(find.byType(LedgerTrace)).points;
 
   group('what the figure counts', () {
     testWidgets('money held for somebody else is not yours to spend', (

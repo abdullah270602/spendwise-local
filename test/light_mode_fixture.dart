@@ -81,7 +81,10 @@ class LightModeFixture extends ChangeNotifier
     ),
   ];
 
-  static final _day = DateTime(2026, 9, 10, 18, 42);
+  /// Today, so the month every screen opens on has these entries in it. A
+  /// fixed date passes until its month is over, then empties Home.
+  static final _day = DateUtils.dateOnly(DateTime.now())
+      .add(const Duration(hours: 18, minutes: 42));
 
   @override
   List<TransactionViewData> get transactions => [

@@ -97,7 +97,7 @@ void main() {
 
   testWidgets('a day in All months says which month it is', (tester) async {
     // Out of the month scope no month is named anywhere on the screen, so
-    // "WED 16" read the same for September, for July and for last July — in
+    // "Wed 16" read the same for September, for July and for last July — in
     // the one mode that exists for finding a payment from two years ago.
     onAPhone(tester, height: 2600);
     final fixture = LightModeFixture();
@@ -116,7 +116,8 @@ void main() {
         (widget) =>
             widget is Text &&
             widget.data != null &&
-            RegExp(r'^[A-Z]{3} \d{2} [A-Z]{3} \d{2}$').hasMatch(widget.data!),
+            RegExp(r'^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} \d{4}$')
+                .hasMatch(widget.data!),
       ),
       findsWidgets,
       reason: 'a day out of scope carries its month and year',

@@ -1,31 +1,32 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../insights/river_view.dart';
-
+import '../../app/category_tones.dart';
+import '../../app/motion.dart';
 import '../../app/theme.dart';
+import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../capture/capture_state.dart';
 import '../shell/spendwise_view_model.dart';
+import 'ledger_sheets.dart';
+import 'ledger_summary.dart';
 import 'transaction_details_screen.dart';
 
-/// The Ledger is a balance line over a register. The chart is the month's
-/// shape -- you can see salary land and the month step down from it -- and the
-/// rows underneath are deliberately tight, with no per-row ornament, so twice
-/// as many fit on screen. `Chart / Plain` takes the graph away and the choice
-/// sticks.
 /// A category the Ledger should open filtered to, raised from elsewhere.
 ///
-/// Home's breakdown names what a category cost and had no way to show what
-/// was in it: every row tapped through to the unfiltered ledger, so
-/// "Groceries" and "Everything else" landed on the same screen. The Ledger
-/// sits in a sibling tab with its own State, which is what makes it worth
-/// keeping, so the filter is raised the way the walkthrough is rather than
-/// threaded through the shell's page list.
+/// Home's breakdown names what a category cost, and its rows open what is in
+/// it. The Ledger sits in a sibling tab with its own State, so the filter is
+/// raised here rather than threaded through the shell's page list.
 ///
 /// Set it, then switch tabs; the Ledger applies it and clears it.
 final ledgerCategoryRequest = ValueNotifier<String?>(null);
 
+/// What survives leaving the tab, whose State does not.
+typedef _Place = ({DateTime month, LedgerFilter filter, String query});
+
+/// Every entry, newest first: one month at a time, or the whole ledger.
 class LedgerScreen extends StatefulWidget {
   const LedgerScreen({
     super.key,
@@ -45,26 +46,22 @@ class LedgerScreen extends StatefulWidget {
 }
 
 class _LedgerScreenState extends State<LedgerScreen> {
-  static const _preferenceKey = 'ledger_view';
   static const _spanKey = 'ledger_span';
+  static const _placeKey = 'ledger_place';
 
   final searchController = TextEditingController();
   late DateTime month;
-  late _LedgerView view;
 
-  /// Whether the register shows the whole ledger rather than one month.
-  ///
-  /// One month is the default because that is the question people ask most,
-  /// and it keeps the balance chart meaningful. But everything older stayed
-  /// reachable only by stepping back a month at a time, which is no way to
-  /// find a payment from two years ago -- and "All months" appeared only as a
-  /// side effect of searching, so there was no way to simply ask for it.
+  /// Whether the whole ledger is shown rather than one month. A month is the
+  /// default because it is the question people ask most.
   late bool allMonths;
   bool searching = false;
   String query = '';
-  TransactionKind? kind;
-  String? accountId;
-  String? category;
+  LedgerFilter filter = noFilter;
+
+  /// Which way the list travels when the month changes: 1 is later, -1
+  /// earlier, 0 neither.
+  int _direction = 0;
 
   @override
   void initState() {
@@ -72,16 +69,21 @@ class _LedgerScreenState extends State<LedgerScreen> {
     ledgerCategoryRequest.addListener(_takeCategoryRequest);
     final now = DateTime.now();
     month = DateTime(now.year, now.month);
-    view = _LedgerView.fromId(
-      widget.viewModel.uiViewPreference(_preferenceKey),
-    );
     allMonths = widget.viewModel.uiViewPreference(_spanKey) == 'all';
+    final place = PageStorage.maybeOf(context)
+        ?.readState(context, identifier: _placeKey);
+    if (place is _Place) {
+      month = place.month;
+      filter = place.filter;
+      query = searchController.text = place.query;
+      searching = query.isNotEmpty;
+    }
     // Tabs are built when they are first shown, so a request raised from
     // Home usually arrives before this State exists to hear it.
-    final wanted = ledgerCategoryRequest.value;
-    if (wanted != null) {
+    if (ledgerCategoryRequest.value case final wanted?) {
       ledgerCategoryRequest.value = null;
-      category = wanted;
+      _narrowTo(wanted);
+      _remember();
     }
   }
 
@@ -96,500 +98,529 @@ class _LedgerScreenState extends State<LedgerScreen> {
     final wanted = ledgerCategoryRequest.value;
     if (wanted == null || !mounted) return;
     ledgerCategoryRequest.value = null;
-    setState(() {
-      category = wanted;
-      // A category is a question about the whole ledger; scoping it to this
-      // month would answer a different one than the row that was tapped.
-      kind = null;
-      accountId = null;
-      query = '';
-      searchController.clear();
-      searching = false;
-    });
+    _change(() => _narrowTo(wanted));
   }
+
+  /// A category is a question about the whole ledger; keeping anything else
+  /// that was narrowing it would answer a different one than was asked.
+  void _narrowTo(String category) {
+    filter = (kind: null, accountId: null, category: category);
+    query = '';
+    searchController.clear();
+    searching = false;
+  }
+
+  void _change(VoidCallback change) {
+    setState(() {
+      _direction = 0;
+      change();
+    });
+    _remember();
+  }
+
+  void _remember() => PageStorage.maybeOf(context)?.writeState(context, (
+    month: month,
+    filter: filter,
+    query: query,
+  ), identifier: _placeKey);
 
   /// A search or a filter is a question about the whole ledger, not about one
   /// month, so it drops the month scope rather than quietly hiding matches.
-  bool get scoped =>
-      !allMonths &&
-      query.isEmpty &&
-      kind == null &&
-      accountId == null &&
-      category == null;
-
-  void _setAllMonths(bool value) {
-    setState(() {
-      allMonths = value;
-      // Coming back to a single month lands on this one, not on wherever the
-      // stepper happened to be left months ago.
-      if (!value) {
-        final now = DateTime.now();
-        month = DateTime(now.year, now.month);
-      }
-    });
-    widget.viewModel.uiSetViewPreference(_spanKey, value ? 'all' : 'month');
-  }
+  bool get narrowed => query.isNotEmpty || filter != noFilter;
+  bool get scoped => !allMonths && !narrowed;
 
   @override
   Widget build(BuildContext context) {
-    final all = widget.viewModel.transactions;
-    final matches = all.where(_matches).toList()
-      ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
-    final visible = scoped
-        ? matches.where((item) {
-            final local = item.occurredAt.toLocal();
-            return local.year == month.year && local.month == month.month;
-          }).toList()
-        : matches;
-
-    final groups = <DateTime, List<TransactionViewData>>{};
-    for (final item in visible) {
-      final local = item.occurredAt.toLocal();
-      groups
-          .putIfAbsent(DateTime(local.year, local.month, local.day), () => [])
-          .add(item);
-    }
-    final days = groups.keys.toList()..sort((a, b) => b.compareTo(a));
-
-    return SafeArea(
-      bottom: false,
-      child: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(child: _header(context)),
-          if (searching)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  SpendWiseTheme.gutter,
-                  12,
-                  SpendWiseTheme.gutter,
-                  0,
-                ),
-                child: TextField(
-                  controller: searchController,
-                  autofocus: true,
-                  onChanged: (value) => setState(() => query = value),
-                  style: SpendWiseType.row,
-                  decoration: InputDecoration(
-                    isDense: true,
-                    hintText: 'Merchant, account, category…',
-                    suffixIcon: IconButton(
-                      onPressed: _closeSearch,
-                      icon: const Icon(Icons.close_rounded, size: 18),
-                    ),
+    final page = scoped
+        ? 'month $month'
+        : narrowed
+        ? 'matches'
+        : 'all';
+    return PopScope(
+      // Back leaves the search before it leaves the app.
+      canPop: !searching,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _closeSearch();
+      },
+      child: SafeArea(
+        bottom: false,
+        child: GestureDetector(
+          excludeFromSemantics: true,
+          onHorizontalDragEnd: scoped
+              ? (drag) {
+                  final speed = drag.primaryVelocity ?? 0;
+                  if (speed > 250) _stepMonth(-1);
+                  if (speed < -250 && !_atCurrentMonth) _stepMonth(1);
+                }
+              : null,
+          behavior: HitTestBehavior.translucent,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _header(context),
+              _filters(context),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: Motion.of(context, Motion.base),
+                  switchInCurve: Motion.curve,
+                  switchOutCurve: Curves.easeInCubic,
+                  layoutBuilder: (current, previous) => Stack(
+                    fit: StackFit.expand,
+                    children: [...previous, ?current],
                   ),
-                ),
-              ),
-            ),
-          if (scoped && view == _LedgerView.chart)
-            SliverToBoxAdapter(child: _chart(visible)),
-          // The river reads the same entries the register does, scoped to the
-          // same month. It used to live on Insights, where its heading showed
-          // one period's totals over a list of the whole ledger -- a total
-          // that could never reconcile with the entries beneath it.
-          if (scoped && view == _LedgerView.river) ...[
-            SliverToBoxAdapter(
-              // Deliberately counts debt movements, unlike every figure on
-              // Insights. This is a heading over a list of what moved, not a
-              // reading of what was earned and spent: money held for somebody
-              // else really did arrive and really did leave, and a total that
-              // omitted it could not be reconciled against the rows beneath
-              // it -- which is the exact fault this heading was moved here to
-              // fix.
-              child: RiverHeading(
-                inTotal: visible
-                    .where((item) => item.kind == TransactionKind.income)
-                    .fold<int>(0, (sum, i) => sum + i.amount.minorUnits.abs()),
-                outTotal: visible
-                    .where((item) => item.kind == TransactionKind.expense)
-                    .fold<int>(0, (sum, i) => sum + i.amount.minorUnits.abs()),
-              ),
-            ),
-            RiverView(
-              transactions: visible,
-              onOpen: (item) => Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => TransactionDetailsScreen(
-                    viewModel: widget.viewModel,
-                    transaction: item,
-                  ),
-                ),
-              ),
-            ),
-          ],
-          if (!scoped)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  SpendWiseTheme.gutter,
-                  14,
-                  SpendWiseTheme.gutter,
-                  0,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Eyebrow(
-                        '${visible.length} '
-                        '${visible.length == 1 ? 'match' : 'matches'} '
-                        'across all months',
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: _clearSearchAndFilters,
-                      // No padding, so the label still ends at the gutter,
-                      // but a full-size box behind it: this is the way out of
-                      // a filtered ledger and it was 30px tall.
-                      style: TextButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        minimumSize: const Size(
-                          kMinInteractiveDimension,
-                          kMinInteractiveDimension,
+                  transitionBuilder: (child, animation) {
+                    final arriving = child.key == ValueKey(page);
+                    return IgnorePointer(
+                      ignoring: !arriving,
+                      child: FadeTransition(
+                        opacity: CurvedAnimation(
+                          parent: animation,
+                          curve: const Interval(.35, 1),
                         ),
-                      ),
-                      child: const Text('Clear'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          // Which filters are on, and one tap to drop any of them.
-          //
-          // The count knew how many were set -- `_activeFilterCount` -- and
-          // the only thing that ever read it was a boolean that tinted an
-          // icon. The header said "Every match" and the only control was
-          // Clear, which drops all of them at once, so narrowing by account
-          // and then changing your mind about the kind meant clearing
-          // everything and setting the account again. Worse on return: the
-          // filter survives a tab switch, so you could come back to "Every
-          // match" with no idea what you had asked for.
-          if (_activeFilters.isNotEmpty)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  SpendWiseTheme.gutter,
-                  10,
-                  SpendWiseTheme.gutter,
-                  0,
-                ),
-                child: Wrap(
-                  spacing: 7,
-                  runSpacing: 7,
-                  children: [
-                    for (final filter in _activeFilters)
-                      _FilterChip(label: filter.label, onDrop: filter.drop),
-                  ],
-                ),
-              ),
-            ),
-          if (visible.isEmpty)
-            SliverToBoxAdapter(
-              child: RestState(
-                // Showing every month used to have an answer of its own --
-                // "Nothing recorded yet. / This is the whole ledger." -- and
-                // it could only ever be read by somebody whose filter matched
-                // nothing, because with no filter and a ledger that has
-                // entries the register is not empty. The screen said the
-                // ledger was empty directly above a header counting
-                // "0 matches across all months", which is the app arguing
-                // with itself about whether the entries exist.
-                headline: all.isEmpty
-                    ? 'Nothing recorded yet.'
-                    : scoped
-                    ? 'Nothing in ${DateFormat('MMMM').format(month)}.'
-                    : 'No transaction matches that.',
-                detail: all.isEmpty
-                    ? captureIsOff(widget.viewModel)
-                          ? captureOffDetail
-                          : 'Bank alerts land here automatically once '
-                                'notification access is on. You can also add '
-                                'one by hand.'
-                    : scoped
-                    ? 'Step back a month, or show every month.'
-                    : 'Try fewer words, or clear the filters.',
-                action: all.isEmpty && captureIsOff(widget.viewModel)
-                    ? ChooseSourcesButton(viewModel: widget.viewModel)
-                    : scoped && all.isNotEmpty
-                    ? OutlinedButton(
-                        onPressed: () => _stepMonth(-1),
-                        child: Text(
-                          'Go to ${DateFormat('MMMM').format(DateTime(month.year, month.month - 1))}',
-                        ),
-                      )
-                    : null,
-              ),
-            )
-          else
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                SpendWiseTheme.gutter,
-                6,
-                SpendWiseTheme.gutter,
-                96 + MediaQuery.viewPaddingOf(context).bottom,
-              ),
-              sliver: SliverList.builder(
-                itemCount: days.length,
-                itemBuilder: (context, index) {
-                  final day = days[index];
-                  final rows = groups[day]!;
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          border: Border(
-                            top: BorderSide(
-                              color: index == 0
-                                  ? SpendWiseColors.edge
-                                  : Colors.transparent,
+                        child: SlideTransition(
+                          position: Tween(
+                            begin: Offset(
+                              .16 * _direction * (arriving ? 1 : -1),
+                              0,
                             ),
-                          ),
-                        ),
-                        child: RegisterDay(
-                          // Out of the month scope there is no month named
-                          // anywhere on the screen, so "WED 16" reads the
-                          // same for September, for July, and for last
-                          // July -- in the one mode that exists for finding
-                          // a payment from two years ago.
-                          label: DateFormat(scoped ? 'EEE dd' : 'EEE dd MMM yy')
-                              .format(day),
-                          total: formatMinor(_net(rows), signed: true),
+                            end: Offset.zero,
+                          ).animate(animation),
+                          child: child,
                         ),
                       ),
-                      for (final item in rows) _row(context, item),
-                    ],
-                  );
-                },
+                    );
+                  },
+                  child: KeyedSubtree(
+                    key: ValueKey(page),
+                    child: _list(context, page),
+                  ),
+                ),
               ),
-            ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }
 
+  // ---- header ----------------------------------------------------------
+
   Widget _header(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(
       SpendWiseTheme.gutter,
-      14,
+      10,
+      SpendWiseTheme.gutter - 12,
+      0,
+    ),
+    child: Row(
+      children: [
+        // The search takes the title's place rather than a line of its own.
+        Expanded(
+          child: AnimatedSwitcher(
+            duration: Motion.of(context, Motion.base),
+            switchInCurve: Motion.curve,
+            switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position: Tween(
+                  begin: Offset(
+                    child.key == const ValueKey('search') ? .1 : 0,
+                    0,
+                  ),
+                  end: Offset.zero,
+                ).animate(animation),
+                child: child,
+              ),
+            ),
+            child: searching
+                ? _searchField()
+                : Row(
+                    key: const ValueKey('title'),
+                    children: [
+                      Expanded(child: _title(context)),
+                      if (scoped) ...[
+                        _Action(
+                          icon: Icons.chevron_left_rounded,
+                          tooltip: 'Previous month',
+                          onPressed: () => _stepMonth(-1),
+                        ),
+                        _Action(
+                          icon: Icons.chevron_right_rounded,
+                          tooltip: 'Next month',
+                          onPressed: _atCurrentMonth
+                              ? null
+                              : () => _stepMonth(1),
+                        ),
+                      ],
+                      _Action(
+                        icon: Icons.search_rounded,
+                        tooltip: 'Search the ledger',
+                        onPressed: () => setState(() => searching = true),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+        _Action(
+          icon: Icons.tune_rounded,
+          tooltip: 'Filter the ledger',
+          active: filter != noFilter,
+          onPressed: _pickFilter,
+        ),
+      ],
+    ),
+  );
+
+  Widget _searchField() => TextField(
+    key: const ValueKey('search'),
+    controller: searchController,
+    // Coming back to a search that is already there should not raise the
+    // keyboard over it.
+    autofocus: query.isEmpty,
+    textInputAction: TextInputAction.search,
+    onChanged: (value) => _change(() => query = value),
+    style: SpendWiseType.row,
+    decoration: InputDecoration(
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      hintText: 'Name, account or category',
+      // It has taken the title's place; it needs no ring to say it is active.
+      focusedBorder: const OutlineInputBorder(
+        borderRadius: SpendWiseRadius.control,
+        borderSide: BorderSide.none,
+      ),
+      suffixIcon: IconButton(
+        onPressed: _closeSearch,
+        tooltip: 'Close search',
+        icon: const Icon(Icons.close_rounded, size: 18),
+      ),
+    ),
+  );
+
+  Widget _title(BuildContext context) {
+    final words = narrowed
+        ? 'Every match'
+        : allMonths
+        ? 'All months'
+        : DateFormat(month.year == DateTime.now().year ? 'MMMM' : 'MMMM yyyy')
+              .format(month);
+    // Shrinks before it is cut: a month with its end missing is not a month.
+    final title = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(
+        children: [
+          Text(words, maxLines: 1, style: SpendWiseType.lead),
+          if (!narrowed) ...[
+            const SizedBox(width: 3),
+            Icon(
+              Icons.expand_more_rounded,
+              size: 18,
+              color: SpendWiseColors.dim,
+            ),
+          ],
+        ],
+      ),
+    );
+    final box = Container(
+      height: kMinInteractiveDimension,
+      alignment: Alignment.centerLeft,
+      child: AnimatedSwitcher(
+        duration: Motion.of(context, Motion.quick),
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.centerLeft,
+          children: [...previous, ?current],
+        ),
+        child: KeyedSubtree(key: ValueKey(words), child: title),
+      ),
+    );
+    if (narrowed) return Semantics(header: true, child: box);
+    return Semantics(
+      button: true,
+      label: 'Showing $words. Choose a month, or all of them',
+      excludeSemantics: true,
+      onTap: _pickMonth,
+      child: Pressable(onTap: _pickMonth, child: box),
+    );
+  }
+
+  /// What is narrowing the ledger, each with one tap to stop it.
+  Widget _filters(BuildContext context) {
+    final account = widget.viewModel.accounts
+        .where((item) => item.id == filter.accountId)
+        .firstOrNull;
+    final active = <(String, LedgerFilter)>[
+      if (filter.kind case final kind?)
+        (
+          kindWords(kind),
+          (kind: null, accountId: filter.accountId, category: filter.category),
+        ),
+      if (filter.accountId != null)
+        (
+          account?.name ?? 'One account',
+          (kind: filter.kind, accountId: null, category: filter.category),
+        ),
+      if (filter.category case final category?)
+        (
+          category,
+          (kind: filter.kind, accountId: filter.accountId, category: null),
+        ),
+    ];
+    return AnimatedSize(
+      duration: Motion.of(context, Motion.base),
+      curve: Motion.curve,
+      alignment: Alignment.topLeft,
+      child: active.isEmpty
+          ? const SizedBox(width: double.infinity)
+          : SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(
+                horizontal: SpendWiseTheme.gutter,
+              ),
+              child: Row(
+                children: [
+                  for (final (label, without) in active)
+                    _FilterChip(
+                      key: ValueKey(label),
+                      label: label,
+                      onDrop: () => _change(() => filter = without),
+                    ),
+                ],
+              ),
+            ),
+    );
+  }
+
+  // ---- list ------------------------------------------------------------
+
+  Widget _list(BuildContext context, String page) {
+    final all = widget.viewModel.transactions;
+    final visible = all.where((item) {
+      if (!scoped) return _matches(item, filter);
+      final local = item.occurredAt.toLocal();
+      return local.year == month.year && local.month == month.month;
+    }).toList()..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+
+    final days = <DateTime, List<TransactionViewData>>{};
+    var heaviest = 0, moneyIn = 0, moneyOut = 0;
+    for (final item in visible) {
+      final local = item.occurredAt.toLocal();
+      days
+          .putIfAbsent(DateTime(local.year, local.month, local.day), () => [])
+          .add(item);
+      final minor = item.amount.minorUnits.abs();
+
+      if (item.kind == TransactionKind.income) moneyIn += minor;
+      if (item.kind == TransactionKind.expense) {
+        moneyOut += minor;
+        heaviest = math.max(heaviest, minor);
+      }
+    }
+    final dayList = days.entries.toList();
+    final tones = widget.viewModel.tonesFor(
+      visible.map((item) => item.category),
+    );
+
+    Widget row(TransactionViewData item) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: SpendWiseTheme.gutter),
+      child: _row(
+        item,
+        tone: tones.of(item.category),
+        // Against the heaviest spend, not the salary: measured against a
+        // month's pay every purchase is the same speck. Anything heavier is
+        // simply full size.
+        share: heaviest == 0
+            ? 1
+            : math.min(1, item.amount.minorUnits.abs() / heaviest),
+      ),
+    );
+
+    return CustomScrollView(
+      // One place per question, so a month is where it was left and a new
+      // filter starts at its top.
+      key: PageStorageKey('ledger $page $filter $query'),
+      // Two lists exist while one leaves; they cannot share a controller.
+      primary: false,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      slivers: [
+        if (narrowed)
+          SliverToBoxAdapter(child: _matchCount(visible, moneyIn, moneyOut))
+        else
+          SliverToBoxAdapter(
+            child: LedgerSummary(
+              balance: _currentBalance,
+              moneyIn: moneyIn,
+              moneyOut: moneyOut,
+              month: scoped && visible.isNotEmpty ? month : null,
+              points: scoped && visible.isNotEmpty
+                  ? _balanceSeries(visible)
+                  : const [],
+              review: widget.onOpenReview == null
+                  ? null
+                  : ReviewChip(
+                      count: widget.decisions,
+                      onTap: widget.onOpenReview!,
+                    ),
+            ),
+          ),
+        if (visible.isEmpty)
+          SliverToBoxAdapter(child: _nothing(all.isEmpty))
+        // ponytail: a pinned day costs a sliver that is built whether or not
+        // it is on screen, so years of ledger scroll with plain headers.
+        else if (days.length <= 62)
+          for (final MapEntry(key: day, value: rows) in dayList)
+            SliverMainAxisGroup(
+              slivers: [
+                PinnedHeaderSliver(child: _dayHeader(day, rows)),
+                SliverList.builder(
+                  itemCount: rows.length,
+                  itemBuilder: (context, index) => row(rows[index]),
+                ),
+              ],
+            )
+        else
+          SliverList.builder(
+            itemCount: days.length,
+            itemBuilder: (context, index) {
+              final MapEntry(key: day, value: rows) = dayList[index];
+              return Column(
+                children: [
+                  _dayHeader(day, rows),
+                  for (final item in rows) row(item),
+                ],
+              );
+            },
+          ),
+        SliverToBoxAdapter(
+          child: SizedBox(height: SpendWiseTheme.footer(context)),
+        ),
+      ],
+    );
+  }
+
+  Widget _matchCount(
+    List<TransactionViewData> visible,
+    int moneyIn,
+    int moneyOut,
+  ) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      SpendWiseTheme.gutter,
+      6,
       SpendWiseTheme.gutter,
       0,
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // The month and the controls sit on one line where there is room for
-        // one, and stack where there is not. Five controls at the size a thumb
-        // needs come to 240px, which leaves a 360dp phone 76px for a month
-        // name that wants 112 -- and an ellipsised "Septemb..." is the header
-        // paying for its own tap targets out of the one word on it that says
-        // what you are looking at. Stacked, both lines start at the gutter:
-        // the month is a heading and the controls are a bar beneath it, which
-        // is what they look like anyway once they are no longer beside it.
-        OverflowBar(
-          alignment: MainAxisAlignment.spaceBetween,
-          overflowAlignment: OverflowBarAlignment.start,
-          overflowSpacing: 4,
+        Row(
           children: [
-            if (scoped)
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _Step(
-                    icon: Icons.chevron_left_rounded,
-                    tooltip: 'Previous month',
-                    onPressed: () => _stepMonth(-1),
-                  ),
-                  // Flexible so a long month name yields to the controls
-                  // beside it rather than pushing them off the edge.
-                  Flexible(
-                    // A step is the one action this header exists for, and it
-                    // used to replace the whole word outright -- "August"
-                    // gone, "September" there, in the same frame the balance
-                    // and every row beneath it also changed. A fade is enough
-                    // to say a step happened without racing the heavier
-                    // redraw underneath it.
-                    child: AnimatedSwitcher(
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 220),
-                      switchInCurve: Curves.easeOutQuint,
-                      switchOutCurve: Curves.easeOutQuint,
-                      child: Text(
-                        DateFormat(_sameYear ? 'MMMM' : 'MMMM yyyy')
-                            .format(month),
-                        key: ValueKey(month),
-                        style: SpendWiseType.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ),
-                  _Step(
-                    icon: Icons.chevron_right_rounded,
-                    tooltip: 'Next month',
-                    onPressed: _atCurrentMonth ? null : () => _stepMonth(1),
-                  ),
-                ],
-              )
-            else
-              Text(
-                allMonths ? 'All months' : 'Every match',
-                style: SpendWiseType.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+            Expanded(
+              child: Eyebrow(
+                '${visible.length} '
+                '${visible.length == 1 ? 'match' : 'matches'} '
+                'across all months',
               ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Only offered when a month is actually being enforced. While
-                // a search or filter is running the register is already
-                // showing the whole ledger, so the control would claim to
-                // change something it does not.
-                if (query.isEmpty &&
-                    kind == null &&
-                    accountId == null &&
-                    category == null)
-                  _Step(
-                    icon: allMonths
-                        ? Icons.calendar_month_rounded
-                        : Icons.all_inclusive_rounded,
-                    tooltip: allMonths
-                        ? 'Show one month at a time'
-                        : 'Show every month',
-                    onPressed: () => _setAllMonths(!allMonths),
-                    active: allMonths,
-                  ),
-                _Step(
-                  icon: Icons.search_rounded,
-                  tooltip: 'Search the ledger',
-                  onPressed: () => setState(() => searching = !searching),
-                  active: searching,
-                ),
-                _Step(
-                  icon: Icons.tune_rounded,
-                  tooltip: 'Filter the ledger',
-                  onPressed: () => _showFilters(context),
-                  active: _activeFilterCount > 0,
-                ),
-              ],
+            ),
+            TextButton(
+              onPressed: () => _change(() {
+                query = '';
+                filter = noFilter;
+                searching = false;
+                searchController.clear();
+              }),
+              // The label ends at the gutter; the box behind it is full size.
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                alignment: Alignment.centerRight,
+                minimumSize: const Size.square(kMinInteractiveDimension),
+              ),
+              child: const Text('Clear'),
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        // The same arrangement, for the same reason: raise the system font
-        // and the toggle alone is most of the width, so the balance takes the
-        // next line rather than squeezing its label into 80px and scaling its
-        // figure down to fit -- which is what the Flexible here used to do,
-        // and what it did instead of yielding was run 68px off the edge.
-        OverflowBar(
-          alignment: scoped
-              ? MainAxisAlignment.spaceBetween
-              : MainAxisAlignment.end,
-          overflowAlignment: OverflowBarAlignment.end,
-          overflowSpacing: 8,
-          children: [
-            if (scoped)
-              ViewToggle(
-                options: const ['Chart', 'River', 'Plain'],
-                selected: view.index,
-                onSelected: _setView,
-              ),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                const Eyebrow('Balance now'),
-                const SizedBox(height: 3),
-                // A balance long enough to fill the line on its own shrinks
-                // rather than clipping.
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  // Not `AnimatedMinor` itself -- that widget has no
-                  // `maxLines`, and the single line this figure is forced
-                  // onto is what lets the `FittedBox` above shrink it rather
-                  // than let it wrap to two. Same duration and curve, so a
-                  // balance that moves while this screen is open still reads
-                  // as the same kind of event as every other figure that
-                  // travels rather than jumps.
-                  child: TweenAnimationBuilder<int>(
-                    tween: IntTween(end: _currentBalance),
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 800),
-                    curve: Curves.easeOutQuint,
-                    builder: (context, value, _) => Text(
-                      formatMinor(value),
-                      style: SpendWiseType.rowStrong.copyWith(fontSize: 19),
-                      maxLines: 1,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+        if (visible.isNotEmpty)
+          LedgerFlows(moneyIn: moneyIn, moneyOut: moneyOut),
       ],
     ),
   );
 
-  Widget _chart(List<TransactionViewData> visible) {
-    final points = _balanceSeries(visible);
-    final last = DateTime(month.year, month.month + 1, 0).day;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        SpendWiseTheme.gutter,
-        10,
-        SpendWiseTheme.gutter,
-        0,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            label: 'Balance through ${DateFormat('MMMM').format(month)}',
-            child: BalanceLine(points: points),
-          ),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              for (final tick in ['01', '10', '20', '$last'])
-                Text(tick, style: SpendWiseType.metaTight),
-            ],
-          ),
-        ],
-      ),
+  Widget _nothing(bool ledgerEmpty) {
+    final before = DateTime(month.year, month.month - 1);
+    return RestState(
+      headline: ledgerEmpty
+          ? 'Nothing recorded yet.'
+          : scoped
+          ? 'Nothing in ${DateFormat('MMMM').format(month)}.'
+          : 'No transaction matches that.',
+      detail: ledgerEmpty
+          ? captureIsOff(widget.viewModel)
+                ? captureOffDetail
+                : 'Bank alerts land here automatically once '
+                      'notification access is on. You can also add '
+                      'one by hand.'
+          : scoped
+          ? 'Step back a month, or show every month.'
+          : 'Try fewer words, or clear the filters.',
+      action: ledgerEmpty && captureIsOff(widget.viewModel)
+          ? ChooseSourcesButton(viewModel: widget.viewModel)
+          : scoped && !ledgerEmpty
+          ? OutlinedButton(
+              onPressed: () => _stepMonth(-1),
+              child: Text('Go to ${DateFormat('MMMM').format(before)}'),
+            )
+          : null,
     );
   }
 
-  Widget _row(BuildContext context, TransactionViewData item) {
+  Widget _dayHeader(DateTime day, List<TransactionViewData> rows) => ColoredBox(
+    color: SpendWiseColors.bg,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: SpendWiseTheme.gutter),
+      child: RegisterDay(
+        // Out of the month scope no month is named anywhere else on screen.
+        label: DateFormat(scoped ? 'EEE d' : 'EEE d MMM yyyy').format(day),
+        // A day of one entry is already its own total.
+        total: rows.length == 1 ? '' : formatMinor(_net(rows), signed: true),
+      ),
+    ),
+  );
+
+  Widget _row(
+    TransactionViewData item, {
+    required Color tone,
+    required double share,
+  }) {
     final own = item.kind == TransactionKind.transfer;
-    final color = switch (item.kind) {
-      TransactionKind.income => SpendWiseColors.keep,
-      TransactionKind.transfer => SpendWiseColors.mine,
-      TransactionKind.expense => SpendWiseColors.spend,
-    };
-    final meta = own
-        ? 'Your own accounts'
-        : [
-            item.category,
-            if (item.accountName.isNotEmpty) item.accountName,
-          ].join(' · ');
-    return RegisterRow(
-      name: item.title,
-      meta: meta,
-      amount: formatAmount(item.amount),
-      amountColor: color,
-      ownTransfer: own,
-      pending: !item.isReviewed,
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute<void>(
-          builder: (_) => TransactionDetailsScreen(
-            viewModel: widget.viewModel,
-            transaction: item,
+    // Builder, because the entry opens out of this row's own box.
+    return Builder(
+      builder: (context) => RegisterRow(
+        name: item.title,
+        meta: own
+            // Where it left and where it landed.
+            ? item.subtitle
+            : [
+                item.category,
+                if (item.accountName.isNotEmpty) item.accountName,
+              ].join(' · '),
+        amount: formatAmount(item.amount),
+        amountColor: switch (item.kind) {
+          TransactionKind.income => SpendWiseColors.keep,
+          TransactionKind.transfer => SpendWiseColors.mine,
+          TransactionKind.expense => SpendWiseColors.spend,
+        },
+        ownTransfer: own,
+        pending: !item.isReviewed,
+        disc: own ? SpendWiseColors.mine : tone,
+        share: share,
+        onTap: () => Navigator.push(
+          context,
+          growRoute<void>(
+            context,
+            (_) => TransactionDetailsScreen(
+              viewModel: widget.viewModel,
+              transaction: item,
+            ),
           ),
         ),
       ),
@@ -597,8 +628,6 @@ class _LedgerScreenState extends State<LedgerScreen> {
   }
 
   // ---- data ------------------------------------------------------------
-
-  bool get _sameYear => month.year == DateTime.now().year;
 
   bool get _atCurrentMonth {
     final now = DateTime.now();
@@ -652,7 +681,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
         .fold<int>(0, (sum, item) => sum + item.outstanding.minorUnits);
   }
 
-  /// How much one entry moved the figure printed above the chart.
+  /// How much one entry moved the figure printed above the line.
   ///
   /// The walk-back below is only honest if it un-applies exactly what
   /// `_currentBalance` counts and nothing else. That figure is the total of
@@ -736,12 +765,12 @@ class _LedgerScreenState extends State<LedgerScreen> {
     return sum + sign * item.amount.minorUnits.abs();
   });
 
-  bool _matches(TransactionViewData item) {
-    if (kind != null && item.kind != kind) return false;
-    if (category != null && item.category != category) return false;
-    if (accountId != null &&
-        item.accountId != accountId &&
-        item.toAccountId != accountId) {
+  bool _matches(TransactionViewData item, LedgerFilter by) {
+    if (by.kind != null && item.kind != by.kind) return false;
+    if (by.category != null && item.category != by.category) return false;
+    if (by.accountId != null &&
+        item.accountId != by.accountId &&
+        item.toAccountId != by.accountId) {
       return false;
     }
     if (query.isEmpty) return true;
@@ -750,196 +779,55 @@ class _LedgerScreenState extends State<LedgerScreen> {
     return haystack.toLowerCase().contains(query.toLowerCase());
   }
 
-  /// What is narrowing the ledger right now, each with the way to undo it.
-  List<({String label, VoidCallback drop})> get _activeFilters {
-    final accountName = accountId == null
-        ? null
-        : widget.viewModel.accounts
-              .where((item) => item.id == accountId)
-              .map((item) => item.name)
-              .firstOrNull;
-    return [
-      if (kind != null)
-        (
-          label: switch (kind!) {
-            TransactionKind.expense => 'Money out',
-            TransactionKind.income => 'Money in',
-            TransactionKind.transfer => 'Transfers',
-          },
-          drop: () => setState(() => kind = null),
-        ),
-      if (accountId != null)
-        (
-          label: accountName ?? 'One account',
-          drop: () => setState(() => accountId = null),
-        ),
-      if (category != null)
-        (label: category!, drop: () => setState(() => category = null)),
-      if (query.isNotEmpty)
-        (
-          label: '“$query”',
-          drop: () => setState(() {
-            query = '';
-            searchController.clear();
-          }),
-        ),
-    ];
-  }
-
-  int get _activeFilterCount =>
-      [kind, accountId, category].where((value) => value != null).length;
-
   // ---- actions ---------------------------------------------------------
 
-  void _setView(int index) {
-    setState(() => view = _LedgerView.values[index]);
-    widget.viewModel.uiSetViewPreference(_preferenceKey, view.id);
+  void _stepMonth(int by) => _change(() {
+    month = DateTime(month.year, month.month + by);
+    _direction = by;
+  });
+
+  void _closeSearch() => _change(() {
+    searching = false;
+    query = '';
+    searchController.clear();
+  });
+
+  Future<void> _pickMonth() async {
+    final first = widget.viewModel.transactions.fold(month, (first, item) {
+      final local = item.occurredAt.toLocal();
+      final own = DateTime(local.year, local.month);
+      return own.isBefore(first) ? own : first;
+    });
+    final picked = await pickLedgerMonth(
+      context,
+      current: allMonths ? null : month,
+      first: first,
+    );
+    if (picked == null || !mounted) return;
+    _change(() {
+      allMonths = picked.month == null;
+      if (picked.month case final next?) {
+        _direction = next.compareTo(month);
+        month = next;
+      }
+    });
+    widget.viewModel.uiSetViewPreference(_spanKey, allMonths ? 'all' : 'month');
   }
 
-  void _stepMonth(int delta) =>
-      setState(() => month = DateTime(month.year, month.month + delta));
-
-  void _closeSearch() => setState(() {
-    searching = false;
-    query = '';
-    searchController.clear();
-  });
-
-  void _clearSearchAndFilters() => setState(() {
-    query = '';
-    kind = null;
-    accountId = null;
-    category = null;
-    searching = false;
-    searchController.clear();
-  });
-
-  void _showFilters(BuildContext context) {
-    var draftKind = kind;
-    var draftAccountId = accountId;
-    var draftCategory = category;
-    final categories =
-        widget.viewModel.transactions
-            .map((item) => item.category)
-            .toSet()
-            .toList()
-          ..sort();
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, refresh) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              SpendWiseTheme.gutter,
-              0,
-              SpendWiseTheme.gutter,
-              24,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Narrow the ledger', style: SpendWiseType.title),
-                const SizedBox(height: 20),
-                const Eyebrow('Kind'),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final value in TransactionKind.values)
-                      ChoiceChip(
-                        label: Text(switch (value) {
-                          TransactionKind.expense => 'Money out',
-                          TransactionKind.income => 'Money in',
-                          TransactionKind.transfer => 'Between your accounts',
-                        }),
-                        selected: draftKind == value,
-                        onSelected: (selected) =>
-                            refresh(() => draftKind = selected ? value : null),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                const Eyebrow('Account'),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String?>(
-                  initialValue: draftAccountId,
-                  isExpanded: true,
-                  items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('Every account'),
-                    ),
-                    for (final account in widget.viewModel.accounts)
-                      DropdownMenuItem<String?>(
-                        value: account.id,
-                        child: Text(account.name),
-                      ),
-                  ],
-                  onChanged: (value) => refresh(() => draftAccountId = value),
-                ),
-                const SizedBox(height: 14),
-                const Eyebrow('Category'),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String?>(
-                  initialValue: draftCategory,
-                  isExpanded: true,
-                  items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('Every category'),
-                    ),
-                    for (final value in categories)
-                      DropdownMenuItem<String?>(
-                        value: value,
-                        child: Text(value),
-                      ),
-                  ],
-                  onChanged: (value) => refresh(() => draftCategory = value),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => refresh(() {
-                          draftKind = null;
-                          draftAccountId = null;
-                          draftCategory = null;
-                        }),
-                        child: const Text('Clear'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: () {
-                          setState(() {
-                            kind = draftKind;
-                            accountId = draftAccountId;
-                            category = draftCategory;
-                          });
-                          Navigator.pop(sheetContext);
-                        },
-                        child: const Text('Apply'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+  Future<void> _pickFilter() async {
+    final picked = await pickLedgerFilter(
+      context,
+      viewModel: widget.viewModel,
+      current: filter,
+      count: (by) =>
+          widget.viewModel.transactions.where((t) => _matches(t, by)).length,
     );
+    if (picked != null && mounted) _change(() => filter = picked);
   }
 }
 
-class _Step extends StatelessWidget {
-  const _Step({
+class _Action extends StatelessWidget {
+  const _Action({
     required this.icon,
     required this.tooltip,
     required this.onPressed,
@@ -955,19 +843,16 @@ class _Step extends StatelessWidget {
   Widget build(BuildContext context) => IconButton(
     onPressed: onPressed,
     tooltip: tooltip,
-    // These five are packed against each other, which is exactly where a
-    // target below the guideline costs you the wrong month or the wrong
-    // sheet. The icon is unchanged; the box behind it is not.
-    padding: const EdgeInsets.all(6),
+    // Packed side by side, where a small target costs the wrong month.
     constraints: const BoxConstraints(
       minWidth: kMinInteractiveDimension,
       minHeight: kMinInteractiveDimension,
     ),
     icon: Icon(
       icon,
-      size: 20,
+      size: 21,
       color: onPressed == null
-          ? SpendWiseColors.line
+          ? SpendWiseColors.edge
           : active
           ? SpendWiseColors.fg
           : SpendWiseColors.dim,
@@ -975,35 +860,9 @@ class _Step extends StatelessWidget {
   );
 }
 
-/// How the month is drawn.
-///
-/// The river came from Insights, where it answered "what happened" -- which is
-/// this screen's question, not that one's. Here it is a third way to read the
-/// same month, sharing the toggle that was already deciding between the
-/// balance chart and the plain register, so it costs the screen no new chrome.
-enum _LedgerView {
-  chart(id: 'chart'),
-  river(id: 'river'),
-  plain(id: 'plain');
-
-  const _LedgerView({required this.id});
-
-  final String id;
-
-  static _LedgerView fromId(String? id) {
-    for (final value in values) {
-      if (value.id == id) return value;
-    }
-    return chart;
-  }
-}
-
-/// One thing narrowing the ledger, and the way to stop it.
-///
-/// A hairline box in the same idiom as the Insights category filter, with
-/// the cross as part of the target rather than a second one inside it.
+/// One thing narrowing the ledger. The whole of it is the way to stop it.
 class _FilterChip extends StatelessWidget {
-  const _FilterChip({required this.label, required this.onDrop});
+  const _FilterChip({super.key, required this.label, required this.onDrop});
 
   final String label;
   final VoidCallback onDrop;
@@ -1012,25 +871,32 @@ class _FilterChip extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     label: 'Filter: $label. Tap to remove',
-    child: InkWell(
+    excludeSemantics: true,
+    onTap: onDrop,
+    child: Pressable(
       onTap: onDrop,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border.all(color: SpendWiseColors.edge),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(9, 6, 6, 6),
+      borderRadius: BorderRadius.circular(24),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+        padding: const EdgeInsets.only(right: 8),
+        alignment: Alignment.center,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(13, 7, 9, 7),
+          decoration: ShapeDecoration(
+            color: SpendWiseColors.fg.withValues(alpha: .08),
+            shape: const StadiumBorder(),
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 label,
-                style: SpendWiseType.metaTight.copyWith(
+                style: SpendWiseType.eyebrow.copyWith(
                   color: SpendWiseColors.fg,
                 ),
               ),
-              const SizedBox(width: 4),
-              Icon(Icons.close_rounded, size: 13, color: SpendWiseColors.dim),
+              const SizedBox(width: 5),
+              Icon(Icons.close_rounded, size: 15, color: SpendWiseColors.dim),
             ],
           ),
         ),
