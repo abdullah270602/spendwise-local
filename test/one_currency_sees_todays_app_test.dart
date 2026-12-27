@@ -46,6 +46,18 @@ void main() {
     r'\b20\d\d\b|\b\d\d:\d\d\b',
   );
 
+  /// The same letters are a fraction wider on one system than on another, so
+  /// what is set from the right may stand one across from where it was kept.
+  final across = RegExp(r'(?<= \| )-?\d+(?=,-?\d+ \| )');
+  String asKept(String line, String kept) {
+    final here = across.firstMatch(line), there = across.firstMatch(kept);
+    if (here == null || there == null) return line;
+    final off = int.parse(here[0]!) - int.parse(there[0]!);
+    return off.abs() > 1
+        ? line
+        : line.replaceRange(here.start, here.end, there[0]!);
+  }
+
   void look(WidgetTester tester, String name) {
     final lines = <String>[name];
     for (final it
@@ -83,7 +95,14 @@ void main() {
     final all = lines.join('\n');
     now.add(all);
     if (autoUpdateGoldenFiles) return;
-    expect(all, was.firstWhere((it) => it.startsWith('$name\n')));
+    final kept = was.firstWhere((it) => it.startsWith('$name\n')).split('\n');
+    expect(
+      [
+        for (final (i, line) in lines.indexed)
+          i < kept.length ? asKept(line, kept[i]) : line,
+      ].join('\n'),
+      kept.join('\n'),
+    );
   }
 
   for (final text in [1.0, 2.0]) {
