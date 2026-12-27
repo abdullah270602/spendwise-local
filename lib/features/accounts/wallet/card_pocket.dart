@@ -57,7 +57,7 @@ class CardPocket extends StatefulWidget {
   /// How much of each card shows. Larger type takes more.
   final double strip;
 
-  /// The tan pouch rather than the cream wallet.
+  /// The dark grey pouch rather than the cream wallet.
   final bool savings;
 
   /// Told how tall this is while it moves.

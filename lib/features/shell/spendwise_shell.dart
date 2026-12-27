@@ -5,6 +5,7 @@ import '../../app/currencies.dart';
 import '../../app/theme.dart';
 import '../../widgets/glaze_kit.dart';
 import '../accounts/wallet/accounts_wallet.dart';
+import '../accounts/wallet/wallet_kit.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../insights/insights_screen.dart';
 import '../onboarding/onboarding_screen.dart';
@@ -40,6 +41,7 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
   @override
   void initState() {
     super.initState();
+    LeatherShader.load();
     walkthroughRequested.addListener(_onWalkthroughRequested);
     ledgerWaitingRequest.addListener(_onWaitingRequested);
   }

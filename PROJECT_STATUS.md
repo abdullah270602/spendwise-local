@@ -321,8 +321,8 @@ in `AGENTS.md`. In particular:
   which a test counts. Kind and category are locked on an entry a loan owns:
   that is changed from the loan. "Not a loan" and writing one off ask first.
 - Accounts is a wallet (`lib/features/accounts/wallet/`): cash as banknotes at
-  the back, a card per account in its bank icon's colour, savings in a tan
-  wallet of their own with their total above it. Tapping the leather closes a
+  the back, a card per account in its bank icon's colour, savings in a
+  dark grey wallet of their own with their total above it. Tapping the leather closes a
   wallet, strap and snap, over cards that then say nothing, and opens it again;
   each is remembered by itself, as the view preferences `wallet_tucked` (the name
   is older than the strap) and `pouch_closed`. `TakeOutButton` at the top lays
@@ -330,7 +330,8 @@ in `AGENTS.md`. In particular:
   A finger that rests and then slides goes through the pack (`SteadyPull`), and a
   flick is left to the page. The leather (`leather.dart`, `wallet_leather.frag`)
   is drawn once into an image per size, colour and ground, and only moved after
-  that. `CardPocket` runs one clock with a cue for each part (`_Cue`), and the
+  that. Its shader loads as the app opens. Every shade, thread and stamp follows
+  from `walletLeather` and `savingsLeather`, so a new colour is one line. `CardPocket` runs one clock with a cue for each part (`_Cue`), and the
   parts are on springs, which is what lets it turn round anywhere.
   An account opens to a page of its own with Adjust, Edit and Sources behind
   one sheet each. The Map/Plain switch, the Ledger's River view and the seam

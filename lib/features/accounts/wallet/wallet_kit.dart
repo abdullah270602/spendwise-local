@@ -6,8 +6,9 @@ import 'package:flutter/scheduler.dart';
 import '../../../app/ground.dart';
 import '../../../app/theme.dart';
 
-/// The leather shader, loaded once. Until it is, and on a phone that cannot
-/// run it, the leather is smooth.
+/// The leather shader, loaded once and as the app opens, so that Accounts does
+/// not draw its wallets twice. Until it is, and on a phone that cannot run it,
+/// the leather is smooth.
 abstract final class LeatherShader {
   static final ready = ValueNotifier<ui.FragmentProgram?>(null);
   static bool _asked = false;
@@ -16,7 +17,23 @@ abstract final class LeatherShader {
     if (_asked) return;
     _asked = true;
     ui.FragmentProgram.fromAsset('shaders/wallet_leather.frag')
-        .then<void>((program) => ready.value = program, onError: (_) {});
+        .then<void>((program) {
+          _warm(program);
+          ready.value = program;
+        }, onError: (_) {});
+  }
+
+  /// Draws one pixel with it. A phone builds a shader at its first use, and that
+  /// should not be the frame Accounts opens in.
+  static void _warm(ui.FragmentProgram program) {
+    final recorder = ui.PictureRecorder();
+    final shader = program.fragmentShader();
+    Canvas(recorder)
+        .drawRect(const Rect.fromLTWH(0, 0, 1, 1), Paint()..shader = shader);
+    final picture = recorder.endRecording();
+    picture.toImageSync(1, 1).dispose();
+    picture.dispose();
+    shader.dispose();
   }
 }
 

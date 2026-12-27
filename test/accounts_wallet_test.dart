@@ -1062,8 +1062,8 @@ void main() {
     for (final ground in Ground.all) {
       ground.isLight ? SpendWiseTheme.light : SpendWiseTheme.dark;
       final cream = HSLColor.fromColor(walletLeather);
-      final tan = HSLColor.fromColor(savingsLeather);
-      expect(cream.lightness - tan.lightness, greaterThan(.15));
+      final savings = HSLColor.fromColor(savingsLeather);
+      expect(cream.lightness - savings.lightness, greaterThan(.15));
       expect(contrastRatio(savingsLeather, ground.bg), greaterThan(2));
       if (!ground.isLight) {
         expect(contrastRatio(walletLeather, ground.bg), greaterThan(3));

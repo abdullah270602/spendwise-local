@@ -17,6 +17,8 @@ uniform vec3 uColour;
 out vec4 fragColor;
 
 const float PI = 3.14159265;
+// Off the square, or the eye finds the rows the plates were sown in.
+const mat2 kTurn = mat2(0.829, 0.559, -0.559, 0.829);
 
 // How far a line with a notch in it has fallen at x from the middle, and how
 // steeply.
@@ -35,6 +37,13 @@ float outline(vec2 p) {
   float r = top > foot ? uForm.x : uForm.y;
   vec2 q = vec2(abs(x) - hw, max(top, foot)) + r;
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+// How far in from a cut edge. The strap has none at its top: it goes on over
+// the back, and is known by its square corners.
+float inside(vec2 p) {
+  if (uForm.x < 2.0) p.y = max(p.y, 12.0);
+  return max(-outline(p), 0.0);
 }
 
 vec2 hash(vec2 p) {
@@ -59,16 +68,44 @@ float seam(vec2 p) {
   return (p.y - uLines.y - lip.x) / sqrt(1.0 + lip.y * lip.y);
 }
 
+// How the panel is cut, turned and pressed. The grain is not in it, because
+// that knows its own slope.
 float height(vec2 p) {
-  float e = -outline(p);
-  float h = -1.5 * exp(-max(e, 0.0) / 1.1);
-  h -= 0.30 * bell((e - 3.6) / 0.60);
-  h -= uLines.x > 0.0 ? 0.42 * bell((e - uLines.x) / 1.7) : 0.0;
-  h += 0.80 * smoothstep(-0.55, 0.55, seam(p));
-  float calm = smoothstep(1.0, 5.0, e) * uGrain;
-  h += calm * (0.13 * noise(p * 0.55) + 0.085 * noise(p * 1.15 + 9.0)
-             + 0.045 * noise(p * 2.4 + 31.0));
+  float e = inside(p);
+  float h = -1.9 * exp(-e / 1.25);
+  h -= 0.34 * bell((e - 3.9) / 0.62);
+  h -= uLines.x > 0.0 ? 0.62 * bell((e - uLines.x) / 1.5) : 0.0;
+  // The second pocket: a rolled edge, and a crease run along under it.
+  float s = seam(p);
+  h += 1.15 * smoothstep(-0.7, 0.9, s) - 0.26 * bell((s - 3.7) / 0.6);
   return h;
+}
+
+// The grain of a hide: plates with rolled edges, and the creases between them.
+// Gives the slope, how deep in a crease this is, and a number for the plate.
+vec4 grain(vec2 p) {
+  p = kTurn * p;
+  vec2 n = floor(p), f = p - n;
+  float near = 9.0, next = 9.0, which = 0.0;
+  vec2 to = vec2(0.0);
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 at = vec2(float(i), float(j));
+      vec2 o = hash(n + at);
+      vec2 r = at + o - f;
+      float d = dot(r, r);
+      if (d < near) {
+        next = near; near = d; to = r; which = o.x;
+      } else if (d < next) {
+        next = d;
+      }
+    }
+  }
+  near = sqrt(near);
+  float in_ = sqrt(next) - near;
+  float roll = 1.0 - smoothstep(0.0, 0.55, in_);
+  to = to * kTurn;
+  return vec4(to / max(near, 0.08) * roll, 1.0 - smoothstep(0.0, 0.36, in_), which);
 }
 
 void main() {
@@ -76,6 +113,7 @@ void main() {
   float d = outline(p);
   float cover = clamp(0.5 - d * 2.5, 0.0, 1.0);
   if (cover <= 0.0) { fragColor = vec4(0.0); return; }
+  float e = inside(p);
 
   const float s = 0.3;
   float h = height(p);
@@ -83,28 +121,48 @@ void main() {
   // Filled from inside, so it turns away towards its sides.
   vec2 c = (p / uSize - 0.5) * 2.0;
   g -= vec2(c.x * c.x * c.x * 0.10, c.y * c.y * c.y * 0.12);
+
+  // No two parts of a hide grew alike: the plates draw together and spread
+  // apart, and lie in larger ones where the skin has folded.
+  vec2 drift = vec2(noise(p * 0.11), noise(p * 0.11 + 41.0));
+  float flank = noise(p * 0.026 + 3.0);
+  vec4 fine = grain(p * 0.50 + 1.6 * drift);
+  vec4 fold = grain(p * vec2(0.13, 0.17) + 1.1 * drift + 17.0);
+  // It is ironed flat where it is turned, stitched and pressed.
+  float flat_ = uLines.x > 0.0 ? bell((e - uLines.x) / 2.2) : 0.0;
+  float full = uGrain * smoothstep(1.2, 5.0, e) * (1.0 - 0.7 * flat_) * (0.7 + 0.6 * flank);
+  g += full * (0.15 * fine.xy + 0.035 * fold.xy);
+
   vec3 n = normalize(vec3(-g, 1.0));
   const vec3 key = vec3(-0.30, -0.46, 0.836);
   float lit = max(dot(n, key), 0.0) / 0.836;
+  // Halfway between the light and the eye. Waxed leather has a wide soft shine
+  // on it, strongest where the light falls first, and none down in a crease.
+  const vec3 half_ = vec3(-0.1566, -0.2401, 0.9580);
+  float turned = max(dot(n, half_), 0.0);
+  vec2 lamp = (p / uSize - vec2(0.27, 0.16)) / vec2(0.62, 0.60);
+  float shine = (0.055 * pow(turned, 16.0) + 0.10 * pow(turned, 70.0))
+              * (0.35 + 0.65 * exp(-dot(lamp, lamp))) * (1.0 - 0.6 * full * fine.z);
 
-  // The mottle is in the dye: small dark flecks that run together, over clouds
-  // too wide to see as anything but unevenness.
-  vec2 w = p + 1.7 * vec2(noise(p * 0.34), noise(p * 0.34 + 41.0));
-  float fleck = smoothstep(0.34, 0.86, noise(w * 0.52) * 0.58 + noise(w * 1.05 + 7.0) * 0.42);
-  float weave = noise(vec2(p.x * 1.5, p.y * 0.10)) + noise(vec2(p.x * 0.10, p.y * 1.5)) - 1.0;
-  float tone = 1.0 - uGrain * (0.085 * fleck - 0.034 * weave)
-             + 0.035 * (noise(p * 0.022 + 3.0) - 0.5);
+  // Dye settles in the creases and takes a little differently on every plate.
+  float tone = 1.0 - full * (0.045 * fine.z + 0.022 * fold.z - 0.035 * (fine.w - 0.5))
+             + 0.05 * (flank - 0.5);
+  // The edge is burnished until it is darker than the face.
+  tone *= 1.0 - 0.24 * exp(-e / 0.8) - 0.07 * exp(-e / 5.0) - 0.05 * flat_;
 
   // Soft light from the top left, gone by the lower right.
-  float fall = 1.085 - 0.125 * p.y / uSize.y - 0.055 * p.x / uSize.x;
+  float fall = 1.085 - 0.150 * p.y / uSize.y - 0.065 * p.x / uSize.x;
   // The second pocket lies in the shade of its own turned edge.
   float below = seam(p);
-  float shade = below > 0.0 ? 1.0 - 0.085 * exp(-below / 15.0)
-                            : 1.0 - 0.16 * exp(below / 0.8);
-  float rim = 1.0 - 0.20 * exp(-max(-d, 0.0) / 0.7);
+  float shade = below > 0.0 ? 1.0 - 0.10 * exp(-below / 13.0)
+                            : 1.0 - 0.26 * exp(below / 1.0) - 0.06 * exp(below / 5.0);
 
-  float v = tone * fall * shade * rim * (0.34 + 0.66 * lit);
-  // Shade on leather is warmer than the leather, never greyer.
-  vec3 col = pow(uColour, vec3(1.0) + clamp(1.0 - v, 0.0, 1.0) * vec3(0.05, 0.35, 0.75)) * v;
-  fragColor = vec4(clamp(col, 0.0, 1.0), 1.0) * cover;
+  // Pale leather has less room above it before it is only white.
+  float most = max(max(uColour.r, uColour.g), max(uColour.b, 0.001));
+  shine *= 1.7 - 1.25 * most;
+
+  float v = tone * fall * shade * (0.34 + 0.66 * lit);
+  // Shade on leather is a deeper colour of its own, never a greyer one.
+  vec3 col = most * pow(uColour / most, vec3(1.0 + 1.3 * clamp(1.0 - v, 0.0, 1.0))) * v;
+  fragColor = vec4(clamp(col + shine, 0.0, 1.0), 1.0) * cover;
 }

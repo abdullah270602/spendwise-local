@@ -9,15 +9,24 @@ import 'wallet_kit.dart';
 /// The wallet's calfskin. Cream glares on graphite, so it is a deeper cream
 /// there.
 Color get walletLeather =>
-    Color(SpendWiseColors.ground.isLight ? 0xFFEAE1D6 : 0xFFD0C2B0);
+    Color(SpendWiseColors.ground.isLight ? 0xFFE4DCCF : 0xFFD0C2B0);
 
-/// The savings pouch: cut and sewn the same, of a warm tan.
+/// The savings wallet: cut and sewn the same, of graphite. It has to stand
+/// clear of the dark ground, which is nearly black, so it is lighter there.
 Color get savingsLeather =>
-    Color(SpendWiseColors.ground.isLight ? 0xFFC99E70 : 0xFFAE8356);
+    Color(SpendWiseColors.ground.isLight ? 0xFF4A4B4E : 0xFF585A5E);
 
-/// Leather further from the light: browner as it darkens, never greyer.
-Color _deep(Color leather, double by) =>
-    Color.lerp(leather, const Color(0xFF3B2A1B), by)!;
+/// Leather further from the light: a deeper colour of its own, so cream goes
+/// to brown and graphite stays a grey.
+Color _deep(Color leather, double by) => Color.lerp(
+  leather,
+  HSLColor.fromColor(leather).withLightness(.16).toColor(),
+  by,
+)!;
+
+/// Where an edge of leather catches the light. White would glare on a dark one.
+Color _lit(Color leather, double alpha) =>
+    Color.lerp(leather, Colors.white, .62)!.withValues(alpha: alpha);
 
 /// A panel of leather: how it is cut.
 @immutable
@@ -119,10 +128,11 @@ class WalletCut {
   int get hashCode => width.hashCode;
 }
 
-/// Room round a baked panel for the shadow it throws.
-const _margin = 60.0;
+/// Room round a baked panel for the shadow it throws, and round one that throws
+/// none.
+const _margin = 60.0, _bare = 2.0;
 
-/// [cut] in leather, kept as a picture with [_margin] round it. [trim] is drawn
+/// [cut] in leather, kept as a picture with [margin] round it. [trim] is drawn
 /// on it before it is kept, so [key] has to say what [trim] would.
 ui.Image _panel(
   Cut cut, {
@@ -130,14 +140,15 @@ ui.Image _panel(
   required double ratio,
   required Object key,
   double grain = 1,
+  double margin = _margin,
   void Function(Canvas canvas)? under,
   void Function(Canvas canvas)? trim,
 }) => Baked.of(
   (key, cut, color, grain),
-  Size(cut.size.width + _margin * 2, cut.size.height + _margin * 2),
+  Size(cut.size.width + margin * 2, cut.size.height + margin * 2),
   ratio,
   (c) {
-    c.translate(_margin, _margin);
+    c.translate(margin, margin);
     under?.call(c);
     final program = LeatherShader.ready.value;
     if (program == null) {
@@ -176,10 +187,11 @@ void _lay(
   double ratio, [
   Offset at = Offset.zero,
   double light = 1,
+  double margin = _margin,
 ]) => canvas.drawImageRect(
   image,
   Rect.fromLTWH(0, 0, image.width + .0, image.height + .0),
-  (at - const Offset(_margin, _margin)) &
+  (at - Offset(margin, margin)) &
       Size(image.width / ratio, image.height / ratio),
   Paint()
     ..filterQuality = FilterQuality.medium
@@ -191,32 +203,57 @@ void _lay(
           ),
 );
 
-/// Sews along [path]: thread that stands proud of a line pressed for it.
+/// Sews along [path]: waxed thread, each stitch lying a little across the line
+/// as a saddler's does, between two holes.
 void _sew(Canvas canvas, Path path, Color leather) {
-  const long = 5.0, gap = 3.1;
-  final shade = Paint()
-    ..color = _deep(leather, .8).withValues(alpha: .42)
-    ..strokeWidth = 1.1
-    ..strokeCap = StrokeCap.round;
-  final thread = Paint()
-    ..color = Color.lerp(leather, const Color(0xFFFFFDF8), .9)!
-    ..strokeWidth = 1.25
-    ..strokeCap = StrokeCap.round;
+  const pitch = 7.4, half = 2.45, slant = .16;
+  final holes = <Offset>[], stitches = <Offset>[], twist = <Offset>[];
   for (final metric in path.computeMetrics()) {
-    final count = (metric.length / (long + gap)).floor();
-    final pitch = metric.length / count;
+    final count = (metric.length / pitch).round();
     for (var i = 0; i < count; i++) {
-      final a = metric.getTangentForOffset(pitch * i + gap / 2)!.position;
-      final b = metric.getTangentForOffset(pitch * i + gap / 2 + long)!;
-      canvas
-        ..drawLine(
-          a + const Offset(-.25, -.75),
-          b.position + const Offset(-.25, -.75),
-          shade,
-        )
-        ..drawLine(a, b.position, thread);
+      final at = metric.getTangentForOffset(metric.length * (i + .5) / count)!;
+      final along = Offset.fromDirection(-at.angle - slant);
+      final a = at.position - along * half, b = at.position + along * half;
+      holes.addAll([a - along * .5, b + along * .5]);
+      stitches.addAll([a, b]);
+      final ply = Offset.fromDirection(-at.angle - slant - .9, .5);
+      for (final t in const [-1.1, 0.0, 1.1]) {
+        final on = at.position + along * t;
+        twist.addAll([on - ply, on + ply]);
+      }
     }
   }
+  final dark = _deep(leather, 1).darker(.35);
+  final thread = Color.lerp(leather, const Color(0xFFFFFDF8), .92)!;
+  void lines(
+    List<Offset> at,
+    Color color,
+    double wide, [
+    Offset by = Offset.zero,
+  ]) => canvas
+    ..save()
+    ..translate(by.dx, by.dy)
+    ..drawPoints(
+      ui.PointMode.lines,
+      at,
+      Paint()
+        ..color = color
+        ..strokeWidth = wide
+        ..strokeCap = StrokeCap.round,
+    )
+    ..restore();
+  canvas.drawPoints(
+    ui.PointMode.points,
+    holes,
+    Paint()
+      ..color = dark.withValues(alpha: .38)
+      ..strokeWidth = 1.7
+      ..strokeCap = StrokeCap.round,
+  );
+  lines(stitches, dark.withValues(alpha: .22), 1.6, const Offset(.35, .75));
+  lines(stitches, thread.darker(.12), 1.6);
+  lines(stitches, thread, 1, const Offset(-.12, -.2));
+  lines(twist, thread.darker(.42).withValues(alpha: .5), .32);
 }
 
 /// The edge of the second pocket: a line of shade, and the turned edge under it
@@ -238,29 +275,31 @@ void _seam(Canvas canvas, Cut cut, Color leather) {
       path.shift(const Offset(0, -.7)),
       line
         ..strokeWidth = .9
-        ..color = _deep(leather, .8).withValues(alpha: .34),
+        ..color = _deep(leather, 1).withValues(alpha: .4),
     )
     ..drawPath(
       path.shift(const Offset(0, .4)),
       line
-        ..strokeWidth = 1
-        ..color = Colors.white.withValues(alpha: .6),
+        ..strokeWidth = .9
+        ..color = _lit(leather, .7),
     );
 }
 
-/// Words pressed into the leather: dark where they go down, and the far edge
-/// catching the light.
+/// Words pressed into the leather: the near edge throws its shade down into
+/// them, and the far edge catches the light. Dark leather has a silver foil laid
+/// in, or nobody could read them.
 void _emboss(Canvas canvas, String words, double size, Offset at, Color hide) {
-  void press(Offset by, Color color) {
+  void press(Offset by, Paint paint) {
     final text = TextPainter(
       text: TextSpan(
         text: words,
-        style: SpendWiseType.meta.copyWith(
-          fontSize: size,
-          fontWeight: FontWeight.w600,
-          letterSpacing: size * .2,
-          color: color,
-        ),
+        style: SpendWiseType.meta
+            .copyWith(
+              fontSize: size,
+              fontWeight: FontWeight.w600,
+              letterSpacing: size * .2,
+            )
+            .merge(TextStyle(foreground: paint)),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
@@ -272,8 +311,21 @@ void _emboss(Canvas canvas, String words, double size, Offset at, Color hide) {
     text.dispose();
   }
 
-  press(const Offset(0, .8), Colors.white.withValues(alpha: .5));
-  press(Offset.zero, _deep(hide, .82).withValues(alpha: .84));
+  final deep = _deep(hide, 1);
+  final foil = hide.computeLuminance() < .25;
+  press(const Offset(.3, .75), Paint()..color = _lit(hide, foil ? .3 : .75));
+  press(
+    Offset.zero,
+    Paint()..color = foil ? _lit(hide, 1) : deep.withValues(alpha: .72),
+  );
+  // What the floor of the letters, moved down, does not cover is their wall.
+  canvas.saveLayer(null, Paint());
+  press(
+    Offset.zero,
+    Paint()..color = deep.darker(.55).withValues(alpha: foil ? .4 : .8),
+  );
+  press(const Offset(.25, .6), Paint()..blendMode = BlendMode.dstOut);
+  canvas.restore();
 }
 
 void _blot(Canvas canvas, RRect shape, double alpha, double soft) =>
@@ -326,7 +378,12 @@ class WalletFront extends CustomPainter with GroundAware {
               Radius.circular(cut.foot),
             );
         _blot(c, low(12, size.height * .35, 13), light ? .20 : .50, 15);
-        _blot(c, low(5, size.height * .5, 3), light ? .22 : .45, 3.5);
+        _blot(c, low(5, size.height * .5, 4), light ? .24 : .45, 3.5);
+        // How thick it is, seen from a little above.
+        c.drawPath(
+          cut.outline().shift(const Offset(0, 1.5)),
+          Paint()..color = _deep(leather, .72),
+        );
         // The lip stands off whatever is in the pocket.
         c
           ..save()
@@ -349,7 +406,7 @@ class WalletFront extends CustomPainter with GroundAware {
             ..shader = ui.Gradient.linear(
               Offset.zero,
               Offset(size.width * .12, size.height * .8),
-              [const Color(0x99FFFFFF), const Color(0x00FFFFFF)],
+              [_lit(leather, .8), _lit(leather, 0)],
             ),
         );
         _seam(c, cut, leather);
@@ -379,10 +436,7 @@ class WalletFront extends CustomPainter with GroundAware {
           ..shader = ui.Gradient.linear(
             at - Offset(r * .5, r),
             at + Offset(r * .5, r),
-            [
-              leather.darker(.5).withValues(alpha: .16),
-              Colors.white.withValues(alpha: .10),
-            ],
+            [leather.darker(.5).withValues(alpha: .16), _lit(leather, .14)],
           ),
       )
       ..drawCircle(
@@ -394,10 +448,7 @@ class WalletFront extends CustomPainter with GroundAware {
           ..shader = ui.Gradient.linear(
             at - Offset(r * .6, r),
             at + Offset(r * .6, r),
-            [
-              leather.darker(.5).withValues(alpha: .55),
-              Colors.white.withValues(alpha: .75),
-            ],
+            [leather.darker(.5).withValues(alpha: .55), _lit(leather, .9)],
           ),
       );
   }
@@ -416,6 +467,9 @@ class WalletBack extends CustomPainter with GroundAware {
   WalletBack(this.ratio, {required this.savings})
     : super(repaint: LeatherShader.ready);
 
+  /// Its shadow is a small one.
+  static const _room = 30.0;
+
   final double ratio;
   final bool savings;
 
@@ -428,6 +482,7 @@ class WalletBack extends CustomPainter with GroundAware {
       color: leather,
       ratio: ratio,
       key: 'back',
+      margin: _room,
       grain: .6,
       under: (c) => _blot(
         c,
@@ -458,6 +513,22 @@ class WalletBack extends CustomPainter with GroundAware {
               ),
           )
           ..clipRRect(mouth)
+          // Lined with ribbed cloth, not leather.
+          ..drawRect(
+            Offset.zero & size,
+            Paint()
+              ..shader = ui.Gradient.linear(
+                Offset.zero,
+                const Offset(1.6, 0),
+                [
+                  _deep(leather, 1).withValues(alpha: .28),
+                  _lit(leather, .1),
+                  _deep(leather, 1).withValues(alpha: .28),
+                ],
+                const [0, .5, 1],
+                TileMode.repeated,
+              ),
+          )
           // Its edge throws a shadow down into the pocket.
           ..drawRRect(
             mouth.inflate(2),
@@ -473,7 +544,7 @@ class WalletBack extends CustomPainter with GroundAware {
             Paint()
               ..style = PaintingStyle.stroke
               ..strokeWidth = .8
-              ..color = Colors.white.withValues(alpha: .22),
+              ..color = _lit(leather, .4),
           )
           ..drawPath(
             cut.outline(.5),
@@ -483,12 +554,12 @@ class WalletBack extends CustomPainter with GroundAware {
               ..shader = ui.Gradient.linear(
                 Offset.zero,
                 Offset(0, size.width * .1),
-                [const Color(0x80FFFFFF), const Color(0x00FFFFFF)],
+                [_lit(leather, .7), _lit(leather, 0)],
               ),
           );
       },
     );
-    _lay(canvas, image, ratio);
+    _lay(canvas, image, ratio, Offset.zero, 1, _room);
   }
 
   @override
@@ -558,7 +629,14 @@ class WalletStrap extends CustomPainter with GroundAware {
       canvas
         ..save()
         ..transform((space.clone()..translateByDouble(0, 0, -z, 1)).storage);
-      _lay(canvas, image, ratio, Offset(-measure.strap.width / 2, 0), light);
+      _lay(
+        canvas,
+        image,
+        ratio,
+        Offset(-measure.strap.width / 2, 0),
+        light,
+        _bare,
+      );
       canvas.restore();
     }
 
@@ -611,22 +689,30 @@ class WalletStrap extends CustomPainter with GroundAware {
       color: leather,
       ratio: ratio,
       key: 'strap',
+      margin: _bare,
       trim: (c) {
         c.drawPath(
           cut.outline(.55),
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1
-            ..color = Colors.white.withValues(alpha: .34),
+            ..color = _lit(leather, .42),
         );
         // Where it bends over the back it turns away from the light.
         c.drawRect(
-          Rect.fromLTWH(.5, 0, cut.size.width - 1, 11),
+          Rect.fromLTWH(.5, 0, cut.size.width - 1, 16),
           Paint()
-            ..shader = ui.Gradient.linear(Offset.zero, const Offset(0, 11), [
-              leather.darker(.7).withValues(alpha: .26),
-              leather.darker(.7).withValues(alpha: 0),
-            ]),
+            ..shader = ui.Gradient.linear(
+              Offset.zero,
+              const Offset(0, 16),
+              [
+                _deep(leather, 1).withValues(alpha: .5),
+                _deep(leather, 1).withValues(alpha: 0),
+                _lit(leather, .3),
+                _lit(leather, 0),
+              ],
+              const [0, .4, .55, 1],
+            ),
         );
         _sew(c, _thread(cut), leather);
         _snap(
@@ -646,6 +732,7 @@ class WalletStrap extends CustomPainter with GroundAware {
       color: leather,
       ratio: ratio,
       key: 'strap under',
+      margin: _bare,
       grain: .7,
       trim: (c) {
         final at = Offset(cut.size.width / 2, measure.rim + measure.snap);
@@ -687,30 +774,54 @@ class WalletStrap extends CustomPainter with GroundAware {
           const [0, .45, 1],
         );
 
-  /// A domed cap of polished metal, set in the leather.
+  /// A cap of metal turned on a lathe, set in the leather: a rim, a groove,
+  /// and a dome with the light standing across it.
   static void _snap(Canvas c, Offset at, double r, Color leather) {
+    final ring = Paint()..style = PaintingStyle.stroke;
     c
       ..drawCircle(
-        at + const Offset(.4, 1.2),
+        at + const Offset(.5, 1.4),
         r + 1,
         Paint()
-          ..color = _deep(leather, .85).withValues(alpha: .45)
+          ..color = _deep(leather, 1).darker(.4).withValues(alpha: .6)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.6),
       )
-      ..drawCircle(at, r + 1.1, Paint()..color = _deep(leather, .5))
+      ..drawCircle(at, r + 1, Paint()..color = _deep(leather, .7))
       ..drawCircle(at, r, _metal(at, r))
-      // The dome turns the light round, so it is bright again low down.
+      ..drawCircle(at, r * .82, Paint()..color = const Color(0xFF7D766D))
       ..drawCircle(
         at,
-        r * .74,
+        r * .75,
         Paint()
-          ..shader = ui.Gradient.radial(
-            at - Offset(r * .28, r * .34),
-            r * 1.25,
-            const [Color(0xFFFBF9F5), Color(0xFFEDE8E0), Color(0xFFCFC7BC)],
-            const [0, .5, 1],
+          ..shader = ui.Gradient.sweep(
+            at,
+            const [
+              Color(0xFFB9B2A8), Color(0xFFDAD5CD), Color(0xFFA9A298), //
+              Color(0xFFCBC5BC), Color(0xFFFFFFFF), Color(0xFFB9B2A8),
+            ],
+            const [0, .13, .30, .48, .64, 1],
           ),
       );
+    for (final turn in const [.60, .45, .30]) {
+      c.drawCircle(
+        at,
+        r * turn,
+        ring
+          ..strokeWidth = .3
+          ..color = const Color(0x405A5249),
+      );
+    }
+    c.drawCircle(
+      at,
+      r * .75,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          at - Offset(r * .24, r * .30),
+          r * 1.05,
+          const [Color(0xD0FFFFFF), Color(0x40FFFFFF), Color(0x505A5249)],
+          const [0, .42, 1],
+        ),
+    );
   }
 
   @override
