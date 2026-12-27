@@ -1,63 +1,126 @@
-# SpendWise architecture
+# Architecture
 
-SpendWise is an Android-first, offline ledger. Its central invariant is:
+SpendWise is an offline Android ledger. It reads the alerts your bank already sends, works out what each one means, and keeps the result on the phone.
+
+- [From an alert to an entry](#from-an-alert-to-an-entry)
+- [How the code is layered](#how-the-code-is-layered)
+- [Capturing alerts](#capturing-alerts)
+- [The numbers](#the-numbers)
+- [Loans and held money](#loans-and-held-money)
+- [Cash](#cash)
+- [Subscriptions](#subscriptions)
+- [The interface](#the-interface)
+- [The home screen widget](#the-home-screen-widget)
+
+## From an alert to an entry
 
 > A raw event is evidence, not a financial transaction.
 
-```text
-Notifications / Manual entry     
-                 |
-                 v
-             Raw events
-                 |
-                 v
-        Deterministic parsing
-                 |
-                 v
-         Financial evidence
-                 |
-                 v
-           Reconciliation
-                 |
-                 v
-      Canonical transactions
-                 |
-                 v
-          Analytics and UI
-```
+That is the rule everything else follows. A bank can send two alerts for one payment, repeat an alert, or send one that isn't about money at all. So an alert never becomes an entry directly.
 
-A second invariant governs what the dashboard reports:
+<img src="assets/diagrams/alert-path.svg" alt="An alert from a picked app goes into an encrypted queue, then becomes a raw event, evidence, a reconciled transaction and finally something on screen. Entries typed by hand go straight to a transaction. Answers given in Review go back into reconciliation.">
+
+| Step | What it holds | Where |
+|---|---|---|
+| Raw event | The alert as it arrived. Its text is never edited. | `raw_observations` |
+| Evidence | What parsing read: amount, direction, payee, account. | `financial_evidence` |
+| Reconciliation | Which pieces of evidence describe the same payment. | `lib/domain/reconciliation` |
+| Transaction | The one entry you see. | `transactions` |
+
+Reconciliation runs again from the stored evidence, so a better parser can improve old entries. Anything the owner has confirmed or typed is locked and stays as they left it. An entry typed by hand is already a fact, so it skips the first three steps.
+
+## How the code is layered
+
+<img src="assets/diagrams/code-layers.svg" alt="Screens talk to a controller. The controller uses the ledger and the Android bridges. The ledger relies on the domain rules. The bridges talk to the Kotlin notification listener and home screen widget.">
+
+| Folder | Job |
+|---|---|
+| `lib/domain` | Exact money in minor units, parsing, matching, account routing, categories, subscriptions. No Flutter, storage or Android. |
+| `lib/data` | The SQLCipher ledger and the exporter. |
+| `lib/platform` | The two bridges to Kotlin: notifications and the widget. |
+| `lib/app` | The controller, the theme, and the rules shared by more than one screen. |
+| `lib/features`, `lib/widgets` | The screens and what they are drawn with. |
+| `lib/security` | The app lock. |
+| `lib/core` | Small shared pieces: money, currency, company icons. |
+
+Screens read through the view model in `lib/features/shell/spendwise_view_model.dart`, which the controller implements. An Android callback never writes to the ledger by itself.
+
+## Capturing alerts
+
+The listener checks the list of apps the owner picked before it reads what a notification says. What it keeps is a versioned snapshot, encrypted with AES-GCM under an Android Keystore key and placed in a queue that holds up to 1,000.
+
+Flutter reads the queue, commits to the ledger, and only then tells the queue to let go. If the app dies in between, the alert is read again and recognised as one the ledger already has. An alert can be replayed, but not silently lost.
+
+## The numbers
 
 > What came in, minus everything that left, is the change in the spendable balance.
 
-Spending is not the only way money leaves an account. A loan made, a borrowing repaid and a transfer into savings all reduce it without being spending, and a figure that ignores any of them drifts from the balances by exactly the amount ignored. `homeFigures` in `lib/features/dashboard/home_savings.dart` is the single assembly of those numbers, and it works every one of them out over one window — the window it resolves itself, from `HomePeriod` and the `now` it was given. Earnings and spending used to come from the controller's `dashboard` instead, which resolves a window of its own against the clock when its cache is filled and holds it until a reload; that made Home two windows, and it printed the mixture under one month's name whenever they differed. The shared rules in `lib/app/period_figures.dart` answer all of it now, and the category breakdown beneath the shape is asked for the same window through `categorySpendingIn` rather than taken from the dashboard's cache -- Home reads no dashboard at all.
+Spending is not the only way money leaves. A loan made, a borrowing repaid and a transfer into savings all lower the balance without being spending. A figure that leaves one out drifts from the balances by exactly that amount.
 
-Debts carry two orthogonal facts: `direction` (which way the money moved) and `held` (whether it was ever the user's). Their three combinations are `DebtKind.lent`, `borrowed` and `holding`. Held money is stored as a borrowing that was never the user's rather than as a third `direction` value, because widening that column's CHECK constraint requires rebuilding the `debts` table and `transactions.debt_id` cascades on delete. Held money is subtracted from available-to-spend, and both its legs are excluded from the dashboard flow.
+**One window.** `homeFigures` in `lib/features/dashboard/home_savings.dart` works out every number on Home over a single stretch of time, using the shared rules in `lib/app/period_figures.dart`. The categories below it are asked for that same window through `categorySpendingIn`. Home doesn't use the dashboard's cached figures, because those resolve a window of their own and the two can disagree.
 
-Two smaller contracts hold the UI together. A Review rule carries a list of `ReviewAction`s rather than one action plus an optional second, because its answers need different things — an account, a direction, nothing — and one set of flags on the rule meant the question that most needed a third answer could not have one. And a stored view preference notifies when it changes: writing to the ledger without announcing it left screens already built showing the previous choice, which made a setting look as though it did nothing.
+**One number you can check.** `LedgerSnapshot.accountRunningBalances` walks the entries from each account's opening balance and records what the account held after each one. The entry screen prints it either side of the amount. It can be checked against a bank statement without trusting anything SpendWise added up. Its last value for an account is that account's balance, and a test holds the two together.
 
-Two contracts govern how categories are drawn. A category's colour comes from `CategoryTones`, keyed to the ledger's own category order rather than to its position in the list being drawn, because that position moves whenever spending does and a category that changes colour between two months cannot be recognised across them. And `SpendingAnalytics` exposes two lists rather than one: `categories` is this period's spending and answers "where your money went", while `categoryChanges` spans both periods and can therefore include a category that was spent on last period and abandoned this one — which the first list cannot contain, and which is among the more useful things a comparison has to say.
+**Two category lists.** `SpendingAnalytics.categories` is this period's spending. `categoryChanges` covers both periods, so it can include something bought last month and not at all this month.
 
-Every figure above is derived from another figure, which is why one is not. `LedgerSnapshot.accountRunningBalances` walks the entries oldest-first from each account's opening balance and records what each account held after each entry that touched it, and the entry screen prints that either side of the amount. It is the only number in the app an owner can check from outside, against a bank statement, without trusting a sum SpendWise made — so it is built to reconcile by construction rather than by agreement: the last value for an account is `accountBalanceMinor` for that account, a test holds the two together, and the figure before is the figure after less what the entry did. The walk runs once per snapshot, not per row, because it is over every entry there is.
+## Loans and held money
 
-A loan is settled by attaching the entry that repaid it, not by recording an amount beside it. The ledger takes an entry out of the month by its `debt_id` and by nothing else, so a settlement with no entry attached — which is the right record for cash, since banknotes send no alert — leaves a bank repayment counted as income while the loan reads as closed. `settleDebt` therefore takes an optional transaction id, and every screen that can see a candidate offers it: the entry suggests the loan it looks like, the loan lists the entries that look like it, and Review asks per loan before it asks anything else. A loan is therefore a principal with a stack of settlements against it rather than a thing that is open or closed, and the entry screen draws it that way: principal, returned, still out, and the instalments that brought it. Those instalments are read back off the entries rather than out of `debt_settlements`, which no view model surfaces -- a settlement made from an entry carries that entry's whole amount, and the leg that opened a loan moves the opposite way to every payment into it, which is the same test the matcher applies. Only what was typed in as a bare amount has no entry, and `settledByHand` is what carries it. Matching is deliberately narrow and never acts alone — right direction, right currency, not before the loan existed, never more than is still out, and then either the counterparty's name in the narration or exactly the outstanding amount — because a loan the owner believes is closed is money they will never ask for again.
+A debt records two separate facts: which way the money moved (`direction`), and whether it was ever the owner's (`held`).
 
-Cash is the one transfer the app asserts from a single alert rather than by pairing two. Every other transfer between the owner's accounts is inferred by matching a debit on one against a credit on the other; a wallet full of notes never sends a notification, so the opposing leg cannot exist and waiting for it would mean waiting forever. A withdrawal therefore becomes a transfer from the bank into a cash account, and the money is only spent when the owner says what it bought.
+| Kind | What it means | Effect |
+|---|---|---|
+| `lent` | Theirs to return | Not counted as spending |
+| `borrowed` | Yours to return | Not counted as income |
+| `holding` | Never yours | Taken off what is available to spend |
 
-Two things guard that. The first is a routing stamp, `cash_routing_from`, written once and never moved: reconciliation rebuilds automatic transactions from stored evidence on every run, so without it the first run after this arrived would reach back through every withdrawal ever made and call the lot of it money still in a pocket. It cannot be the cash account's own creation time, because that account is made while reconciling the very withdrawal that calls for it. The second is that cash is excluded from `AccountRouter`: it has no source app and no account number, so a name match is the only way an alert could ever reach it, and an account called "Cash" otherwise captures the phrase "cash withdrawn" and swallows the withdrawal that was meant to leave the bank.
+Held money is stored as a borrowing with a flag, not as a third direction. A third value would mean rebuilding the `debts` table, and dropping the old one would delete every settlement and unlink every entry that points at it.
 
-Nothing automatic ever moves money *out* of cash. Spending it, holding it for somebody, lending it — those are the owner's to record, because nothing observable happens when a banknote changes hands.
+**A loan is settled by attaching the entry that repaid it.** An entry leaves the month because of its `debt_id` and nothing else, so a loan closed without one would leave the repayment counted as income. Cash is the exception: it sends no alert, so an amount can be typed in alone.
 
-A third contract governs colour itself, and it is two choices rather than one. A `SpendWisePalette` is what the user picks; a `Ground` is what the brightness preference resolves — `graphite` in the dark, `paper` in the light. The ids are stored in people's ledgers and outlive any repaint of either. `SpendWiseColors` flattens the pair into the statics that widgets and painters read directly, because a screen that had to ask which ground it was on at every call site would be a worse app than one that is simply repainted. The stored palette is always its graphite form, since that is its identity and what the picker names; `SpendWiseColors.lit` is how a screen asks for the version actually being drawn. The paper twin is derived — cap lightness at 0.35 and lift saturation a quarter, which is the exporter's own `paperTone`, then darken until the tone clears 4.5:1 against paper — except Slate, which is hand-built, because every one of its tones is above that cap and so the cap is the end of the palette rather than a relight of it.
+**Matches are suggested, never made.** A candidate has to go the right way, in the right currency, after the loan began, for no more than is still owed. It must also either name the person or be exactly the amount outstanding. A loan the owner wrongly believes is closed is money they will never ask for again.
 
-The floor in `SpendWiseColors.category()` that stops a long list fading out encodes "away from the ground", and it inverts when the ground does, so it belongs to the `Ground` and not to the widget that spends it. Two consequences follow for anything that draws. A `ThemeData` is only half of how the app is coloured, so building one applies its ground rather than trusting a caller to have done it. And every `CustomPainter` mixes in `GroundAware`: a painter compares the values it was handed, none of them was ever handed a colour, and five returned `false` outright — correct until the ground could move underneath one, at which point the form on Home goes on painting dark glaze onto a light ground and the app looks broken rather than re-themed.
+## Cash
 
-The home-screen widget adds the only other place data leaves the ledger, and it is deliberately the narrowest boundary in the app. A widget runs in its own process at times the app is not alive, so it can never hold the SQLCipher key; instead the app *publishes* what the drawing needs — a flag, one or two ratios, and the current palette's colours — into plain unencrypted `SharedPreferences`, and the widget draws from that alone. Nothing that crosses is an amount, a balance or an account name: `HomeWidgetSnapshot`'s equality is defined so that a small month and a huge one with the same split compare equal, which is the proof that only the ratio survives the trip. The widget therefore shows the shape of a month and tells a stranger glancing at the phone nothing at all. The picture is drawn natively in Kotlin, because a widget resized or restored by Android has no live engine to render with. It is a ribbon where Home is stacks of coins: a day to go back to would need a figure per day to cross in the clear, and two ratios are all that may. The colours published to it are always the graphite palette, whichever ground the app itself is on: a widget sits on somebody's wallpaper rather than on either of ours, and the renderer answers that by outlining every shape with a two-tone keyline instead of by knowing what is behind it.
+Other transfers are found by pairing a debit on one account with a credit on another. Notes in a pocket never send the second alert, so a withdrawal becomes a transfer into Cash on its own.
 
-The pure-Dart domain layer owns exact minor-unit money, parser definitions, match scoring, and reversible reconciliation decisions. The data layer persists accounts, independent multi-source mappings, immutable evidence, categories, debts, decisions, and canonical transactions in SQLCipher. UI code consumes canonical state and never promotes an Android callback directly into the ledger.
+- **Only from now on.** `cash_routing_from` is stamped once and never moved. Without it, reconciling again would turn every withdrawal ever made into money still in a pocket.
+- **No alert can land in Cash.** It is left out of `AccountRouter`. Otherwise an account named "Cash" would match "cash withdrawn" and swallow the withdrawal.
+- **Nothing automatic takes money out.** Spending, lending or holding cash is for the owner to record.
 
-Subscriptions are found, not stored. `findSubscriptions` in `lib/domain/subscriptions/` is a pure function from payments, today's date and the owner's answers to a list, so there is no table to migrate and nothing to go stale. `readPayee` takes a name apart into who took the money and what for; an entry filed without a usable name, or under a company or gateway alone, is read from the merchant its alert printed, never over a name the owner typed. Payments to one payee are then strung into chains that step by a week, a month or a year at a steady price, with room for short months, late charges, conversion drift, a price rise, a trial, a double charge and one missed alert. Each chain is judged against everything else that payee was paid: credit top-ups, food, family and round sums paid by hand are left out, a payee nobody knows needs three regular payments, and one charge is offered only when the company sells little else or the text says what it is. That bias is deliberate, because a false entry costs more trust than a missing one, and `sure: false` marks what the screen should ask about. A change of currency is accepted on the payee and the day alone, since the ledger holds no exchange rates. `lib/app/subscriptions.dart` feeds it from the ledger, keeps the answers as JSON in the one view preference `subscription_answers`, and works the list out again only when the entries, an answer or the date changes. Keys are built from names, and from the first charge's date only when a name cannot tell two products apart, so an answer still applies as payments arrive.
+## Subscriptions
 
-The Android listener applies the explicit package allowlist before capture. It extracts public `StatusBarNotification`, content, messaging, action, ranking, channel, grouping, and lifecycle fields into a versioned snapshot. The snapshot is AES-GCM encrypted under Android Keystore before entering a bounded durable queue. Flutter uses peek, idempotent ledger commit, then acknowledgement, so process death can cause a safe replay but not silent loss.
+Subscriptions are found, not stored. `findSubscriptions` in `lib/domain/subscriptions` is a pure function: payments, today's date and the owner's answers go in, and a list comes out. There is no table to migrate and nothing to go stale.
 
-The interface has one material and one motion vocabulary, and both live in one place. `lib/widgets/glaze_kit.dart` paints the disc that rows and small pictures use, and `lib/features/dashboard/coins/` the coins Home counts the month in; `lib/app/motion.dart` holds the durations, the curve and the only check for reduced motion. `monthTrail` turns the ledger into one evening per day for Home's coins, using the same `periodFigures` that prints the figure above it, so the last evening and the number cannot disagree; a test holds them together. The shell holds the four tabs in one `PageView` and builds only what is on the screen; the position a finger has it in is what the bar draws itself from. Review is not a tab: the shell counts the decisions waiting and Home and the Ledger offer the way in only when there is one. `DESIGN.md` is the binding description of the look.
+1. `readPayee` separates who took the money from what it was for. If the name says too little, it reads the merchant in the original alert, but never over a name the owner typed.
+2. Payments to one payee are joined into chains a week, a month or a year apart. There is room for short months, late charges, price rises, trials, plan changes and one missed alert.
+3. Each chain is weighed against everything else that payee was paid. Top-ups, food and family are left out, and an unknown payee needs three regular payments.
+
+It leans towards missing one, because a wrong entry costs more trust than an absent one. `sure: false` marks what the screen should ask about. Answers are kept as JSON in the view preference `subscription_answers`.
+
+## The interface
+
+[DESIGN.md](DESIGN.md) is the binding description of the look. These are the parts the code depends on.
+
+**Colour is two choices.** A `SpendWisePalette` is picked by the owner, and a `Ground` follows light or dark: `graphite` or `paper`. Their ids are stored on people's phones, so they outlive any repaint. `SpendWiseColors` joins the two for widgets and painters. Light tones are worked out from the dark ones until they reach 4.5:1 against paper; Slate is drawn by hand.
+
+**Every painter has to notice the ground change.** Each `CustomPainter` mixes in `GroundAware`. A painter only compares what it was given, and none is given a colour, so without this a picture stays dark on a light screen.
+
+**A category keeps its colour.** `CategoryTones` follows the ledger's own order, not a category's place in the list on screen, which moves whenever spending does.
+
+**One place for motion.** `lib/app/motion.dart` holds the durations, the curve and the check for reduced motion.
+
+**Home's coins and its figure can't disagree.** `monthTrail` builds one evening per day with the same `periodFigures` that prints the number above, and a test holds them together.
+
+**Tabs are one `PageView`.** Only what is on screen is built, and the bar draws itself from where the finger has the page. Pictures read by dragging use `lib/widgets/steady_drag.dart`, which leaves a quick swipe to the page.
+
+**Review isn't a tab.** Home and the Ledger show the way in only while something is waiting. A Review question carries a list of `ReviewAction`s, because its answers need different things: an account, a direction, or nothing.
+
+**A saved preference announces itself.** Writing one without notifying would leave open screens showing the old choice.
+
+## The home screen widget
+
+The widget runs in its own process, often while SpendWise is closed, so it can never hold the ledger's key. The app publishes only what the drawing needs into plain `SharedPreferences`: whether there is anything to show, up to two ratios, and the colours.
+
+No amount, balance or account name crosses. `HomeWidgetSnapshot` treats a small month and a huge one with the same split as equal, which shows that only the ratio survives. That is also why the widget is a ribbon and not Home's coins: going back through the days would need a figure for each one, stored unencrypted.
+
+See [SECURITY.md](SECURITY.md) for everything that can enter or leave.

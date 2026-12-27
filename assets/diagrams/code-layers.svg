@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 484" width="960" height="484" role="img" aria-labelledby="code-layers-title code-layers-desc">
+  <title id="code-layers-title">How the code is layered</title>
+  <desc id="code-layers-desc">Screens talk to one controller. The controller uses the ledger and the Android bridges. The ledger relies on the domain rules, which know nothing about Flutter, storage or Android.</desc>
+  <defs>
+    <marker id="code-layers-to" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#9AA9AB"/></marker>
+    <marker id="code-layers-key" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#8CD3E0"/></marker>
+  </defs>
+  <rect width="960" height="484" rx="20" fill="#0B1113"/>
+  <rect x="24" y="356" width="432" height="116" rx="16" fill="none" stroke="#3A494D" stroke-width="1" stroke-dasharray="4,4"/>
+  <text x="40" y="380" fill="#9AA9AB" font-size="11.5" font-weight="400" text-anchor="start" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">Android side, Kotlin</text>
+  <path d="M 480,92 V 139" fill="none" stroke="#9AA9AB" stroke-width="1.2" marker-end="url(#code-layers-to)"/>
+  <path d="M 592,174 H 748 Q 756,174 756,182 V 255" fill="none" stroke="#9AA9AB" stroke-width="1.2" marker-end="url(#code-layers-to)"/>
+  <path d="M 368,174 H 248 Q 240,174 240,182 V 255" fill="none" stroke="#9AA9AB" stroke-width="1.2" marker-end="url(#code-layers-to)"/>
+  <path d="M 756,324 V 387" fill="none" stroke="#9AA9AB" stroke-width="1.2" marker-end="url(#code-layers-to)"/>
+  <path d="M 184,324 V 391" fill="none" stroke="#9AA9AB" stroke-width="1.2" marker-end="url(#code-layers-to)"/>
+  <path d="M 296,324 V 391" fill="none" stroke="#9AA9AB" stroke-width="1.2" marker-end="url(#code-layers-to)"/>
+  <rect x="368" y="24" width="224" height="68" rx="10" fill="#151C1F" stroke="#2A373A" stroke-width="1"/>
+  <text x="480.0" y="55.5" fill="#EDF3F2" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">Screens</text>
+  <text x="480.0" y="74.5" fill="#9AA9AB" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">lib/features, lib/widgets</text>
+  <rect x="368" y="140" width="224" height="68" rx="10" fill="#151C1F" stroke="#8CD3E0" stroke-width="1.5"/>
+  <text x="480.0" y="171.5" fill="#8CD3E0" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">Controller</text>
+  <text x="480.0" y="190.5" fill="#9AA9AB" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">lib/app</text>
+  <rect x="644" y="256" width="224" height="68" rx="10" fill="#151C1F" stroke="#2A373A" stroke-width="1"/>
+  <text x="756.0" y="287.5" fill="#EDF3F2" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">Ledger</text>
+  <text x="756.0" y="306.5" fill="#9AA9AB" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">lib/data, SQLCipher</text>
+  <rect x="644" y="388" width="224" height="68" rx="10" fill="#151C1F" stroke="#2A373A" stroke-width="1"/>
+  <text x="756.0" y="419.5" fill="#EDF3F2" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">Rules</text>
+  <text x="756.0" y="438.5" fill="#9AA9AB" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">lib/domain, plain Dart</text>
+  <rect x="128" y="256" width="224" height="68" rx="10" fill="#151C1F" stroke="#2A373A" stroke-width="1"/>
+  <text x="240.0" y="287.5" fill="#EDF3F2" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">Bridges</text>
+  <text x="240.0" y="306.5" fill="#9AA9AB" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">lib/platform</text>
+  <rect x="40" y="392" width="192" height="64" rx="10" fill="#151C1F" stroke="#2A373A" stroke-width="1"/>
+  <text x="136.0" y="421.5" fill="#EDF3F2" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">Notification listener</text>
+  <text x="136.0" y="440.5" fill="#9AA9AB" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">capture and queue</text>
+  <rect x="248" y="392" width="192" height="64" rx="10" fill="#151C1F" stroke="#2A373A" stroke-width="1"/>
+  <text x="344.0" y="421.5" fill="#EDF3F2" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">Home screen widget</text>
+  <text x="344.0" y="440.5" fill="#9AA9AB" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">draws two ratios</text>
+  <text x="492" y="120" fill="#9AA9AB" font-size="10.5" font-weight="400" text-anchor="start" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">show and ask</text>
+  <text x="768" y="218" fill="#9AA9AB" font-size="10.5" font-weight="400" text-anchor="start" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">read and record</text>
+  <text x="228" y="218" fill="#9AA9AB" font-size="10.5" font-weight="400" text-anchor="end" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">fetch and publish</text>
+  <text x="768" y="360" fill="#9AA9AB" font-size="10.5" font-weight="400" text-anchor="start" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">parse, match, decide</text>
+</svg>
