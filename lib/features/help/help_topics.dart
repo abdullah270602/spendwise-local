@@ -408,8 +408,8 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'it. Accounts draws every account as a card in a wallet, in its '
         'bank\'s colour, with its name and balance on the edge that shows. '
         'Cash is banknotes at the back; the cards follow, largest balance '
-        'first. Savings are in a dark grey wallet of their own, under their own '
-        'total. Tapping the leather closes a wallet: its cards drop in and '
+        'first. Savings are in a wallet of their own, under their own '
+        'total. Settings, Appearance changes the colour of either wallet. Tapping the leather closes a wallet: its cards drop in and '
         'the strap snaps down over them, with no icon, name or balance to be '
         'read. Tapping it again opens it. Each wallet stays as you left it, '
         'and the totals stay on screen either way. "Take cards out", the '
@@ -467,7 +467,7 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       const HelpHeading('The wallet'),
       const HelpProse(
         'Every account is a card, largest balance first, with cash at the '
-        'back and savings in a dark grey wallet of their own. Tap a card for its '
+        'back and savings in a wallet of their own. Tap a card for its '
         'page. Tap the leather to close the wallet, and again to open it. The '
         'button at the top takes every card out.',
       ),

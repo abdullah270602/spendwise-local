@@ -5,9 +5,8 @@ category are each a disc, always drawn by `paintDisc` in
 `lib/widgets/glaze_kit.dart`. Home is stacks of coins in the same glaze
 (`lib/features/dashboard/coins/`). Accounts is a leather wallet of cards,
 because an account already is a card (`lib/features/accounts/wallet/`). The
-wallet is cream calfskin and the savings one is dark grey, both closed by a
-strap. A new
-screen is made of one of these, or has no picture.
+wallet is cream calfskin and the savings one is dark grey unless their owner
+has chosen another leather, and both are closed by a strap. A new screen is made of one of these, or has no picture.
 
 ## Rules
 

@@ -4,6 +4,7 @@ import '../../app/brightness_choice.dart';
 import '../../app/currencies.dart';
 import '../../app/theme.dart';
 import '../../widgets/spendwise_components.dart';
+import '../accounts/wallet/leather.dart';
 import '../dashboard/home_categories.dart';
 import '../dashboard/home_savings.dart';
 import '../insights/insights_layout.dart';
@@ -15,6 +16,7 @@ import 'home_categories_screen.dart';
 import 'home_period_screen.dart';
 import 'home_savings_screen.dart';
 import 'palette_screen.dart';
+import 'wallet_colour_screen.dart';
 
 /// One door back to every question about how a screen is drawn.
 ///
@@ -83,89 +85,113 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Appearance')),
-    body: ListView(
-      padding: EdgeInsets.fromLTRB(
-        SpendWiseTheme.gutter,
-        10,
-        SpendWiseTheme.gutter,
-        14 + MediaQuery.viewPaddingOf(context).bottom,
-      ),
-      children: [
-        SettingsGroup(
-          title: 'Home',
-          children: [
-            SettingsRow(
-              icon: Icons.date_range_outlined,
-              title: 'How much time Home shows',
-              detail: viewModel.uiHomePeriod.title,
-              onTap: () => _open(HomePeriodScreen(viewModel: viewModel)),
-            ),
-            if (viewModel.keepsManyCurrencies)
-              SwitchListTile(
-                secondary: const Icon(Icons.payments_outlined, size: 22),
-                title: const Text('All currencies'),
-                subtitle: Text('Off shows ${viewModel.homeCurrency} alone'),
-                value: viewModel.homeShowsAllCurrencies,
-                onChanged: (all) =>
-                    setState(() => viewModel.setHomeShowsAllCurrencies(all)),
-              ),
-            SettingsRow(
-              icon: Icons.savings_outlined,
-              title: 'Savings on Home',
-              detail: _savingsSummary,
-              onTap: () => _open(HomeSavingsScreen(viewModel: viewModel)),
-            ),
-            SettingsRow(
-              icon: Icons.donut_small_outlined,
-              title: 'Categories on Home',
-              detail: HomeCategories.fromId(
-                viewModel.uiViewPreference('home_categories'),
-              ).title,
-              onTap: () => _open(HomeCategoriesScreen(viewModel: viewModel)),
-            ),
-          ],
+  Widget build(BuildContext context) {
+    Leather.wear(viewModel);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Appearance')),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(
+          SpendWiseTheme.gutter,
+          10,
+          SpendWiseTheme.gutter,
+          14 + MediaQuery.viewPaddingOf(context).bottom,
         ),
-        SettingsGroup(
-          title: 'Insights',
-          children: [
-            SettingsRow(
-              icon: Icons.insights_rounded,
-              title: 'What Insights shows',
-              detail: _insightsSummary,
-              onTap: () => _open(
-                InsightsSectionsScreen(
-                  viewModel: viewModel,
-                  // Settings has no period and no currency of its own to
-                  // offer, so the previews are drawn for what Insights itself
-                  // opens on.
-                  currency: viewModel.homeCurrency,
-                  resolution: AnalyticsResolution.thisMonth,
+        children: [
+          SettingsGroup(
+            title: 'Home',
+            children: [
+              SettingsRow(
+                icon: Icons.date_range_outlined,
+                title: 'How much time Home shows',
+                detail: viewModel.uiHomePeriod.title,
+                onTap: () => _open(HomePeriodScreen(viewModel: viewModel)),
+              ),
+              if (viewModel.keepsManyCurrencies)
+                SwitchListTile(
+                  secondary: const Icon(Icons.payments_outlined, size: 22),
+                  title: const Text('All currencies'),
+                  subtitle: Text('Off shows ${viewModel.homeCurrency} alone'),
+                  value: viewModel.homeShowsAllCurrencies,
+                  onChanged: (all) =>
+                      setState(() => viewModel.setHomeShowsAllCurrencies(all)),
+                ),
+              SettingsRow(
+                icon: Icons.savings_outlined,
+                title: 'Savings on Home',
+                detail: _savingsSummary,
+                onTap: () => _open(HomeSavingsScreen(viewModel: viewModel)),
+              ),
+              SettingsRow(
+                icon: Icons.donut_small_outlined,
+                title: 'Categories on Home',
+                detail: HomeCategories.fromId(
+                  viewModel.uiViewPreference('home_categories'),
+                ).title,
+                onTap: () => _open(HomeCategoriesScreen(viewModel: viewModel)),
+              ),
+            ],
+          ),
+          SettingsGroup(
+            title: 'Insights',
+            children: [
+              SettingsRow(
+                icon: Icons.insights_rounded,
+                title: 'What Insights shows',
+                detail: _insightsSummary,
+                onTap: () => _open(
+                  InsightsSectionsScreen(
+                    viewModel: viewModel,
+                    // Settings has no period and no currency of its own to
+                    // offer, so the previews are drawn for what Insights itself
+                    // opens on.
+                    currency: viewModel.homeCurrency,
+                    resolution: AnalyticsResolution.thisMonth,
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-        // Not under Home: both of these repaint every screen in the app.
-        SettingsGroup(
-          title: 'Everywhere',
-          children: [
-            SettingsRow(
-              icon: Icons.contrast_rounded,
-              title: 'Light or dark',
-              detail: brightnessChoice.value.title,
-              onTap: () => _open(BrightnessScreen(viewModel: viewModel)),
-            ),
-            SettingsRow(
-              icon: Icons.palette_outlined,
-              title: 'Colour',
-              detail: SpendWiseColors.palette.name,
-              onTap: () => _open(PaletteScreen(viewModel: viewModel)),
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
+            ],
+          ),
+          SettingsGroup(
+            title: 'Accounts',
+            children: [
+              SettingsRow(
+                icon: Icons.account_balance_wallet_outlined,
+                title: 'Everyday wallet',
+                detail: Leather.everyday.title,
+                onTap: () => _open(
+                  WalletColourScreen(viewModel: viewModel, savings: false),
+                ),
+              ),
+              SettingsRow(
+                icon: Icons.wallet_outlined,
+                title: 'Savings wallet',
+                detail: Leather.savings.title,
+                onTap: () => _open(
+                  WalletColourScreen(viewModel: viewModel, savings: true),
+                ),
+              ),
+            ],
+          ),
+          // Not under Home: both of these repaint every screen in the app.
+          SettingsGroup(
+            title: 'Everywhere',
+            children: [
+              SettingsRow(
+                icon: Icons.contrast_rounded,
+                title: 'Light or dark',
+                detail: brightnessChoice.value.title,
+                onTap: () => _open(BrightnessScreen(viewModel: viewModel)),
+              ),
+              SettingsRow(
+                icon: Icons.palette_outlined,
+                title: 'Colour',
+                detail: SpendWiseColors.palette.name,
+                onTap: () => _open(PaletteScreen(viewModel: viewModel)),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }

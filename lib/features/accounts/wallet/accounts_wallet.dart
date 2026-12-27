@@ -12,6 +12,7 @@ import '../account_sheets.dart';
 import '../accounts_shared.dart';
 import 'account_totals.dart';
 import 'card_pocket.dart';
+import 'leather.dart';
 import 'take_out_button.dart';
 
 /// Accounts as what is in a wallet: banknotes at the back, then the cards,
@@ -113,6 +114,7 @@ class _AccountsWalletState extends State<AccountsWallet> {
 
   @override
   Widget build(BuildContext context) {
+    Leather.wear(viewModel);
     final figures = AccountsFigures(viewModel);
     return SafeArea(
       bottom: false,

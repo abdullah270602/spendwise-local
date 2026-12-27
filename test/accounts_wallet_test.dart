@@ -1072,6 +1072,22 @@ void main() {
     SpendWiseTheme.dark;
   });
 
+  test('any leather that can be chosen stands off the ground', () {
+    for (final ground in Ground.all) {
+      ground.isLight ? SpendWiseTheme.light : SpendWiseTheme.dark;
+      for (final leather in Leather.values) {
+        // Cream on paper is told by its edge and its shadow instead.
+        if (ground.isLight && leather == Leather.cream) continue;
+        expect(
+          contrastRatio(leather.color, ground.bg),
+          greaterThan(2),
+          reason: '${ground.id} ${leather.name}',
+        );
+      }
+    }
+    SpendWiseTheme.dark;
+  });
+
   test('ink reads on every card, disc and note', () {
     for (final ground in Ground.all) {
       ground.isLight ? SpendWiseTheme.light : SpendWiseTheme.dark;

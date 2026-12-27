@@ -4,17 +4,45 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../../../app/theme.dart';
+import '../../shell/spendwise_view_model.dart';
 import 'wallet_kit.dart';
 
-/// The wallet's calfskin. Cream glares on graphite, so it is a deeper cream
-/// there.
-Color get walletLeather =>
-    Color(SpendWiseColors.ground.isLight ? 0xFFE4DCCF : 0xFFD0C2B0);
+/// What a wallet can be made of. Each is two colours: cream glares on graphite,
+/// and a dark leather has to stand clear of it, so neither is the same on both
+/// grounds.
+enum Leather {
+  cream('Cream', 0xFFD0C2B0, 0xFFE4DCCF),
+  graphite('Dark grey', 0xFF585A5E, 0xFF4A4B4E),
+  slate('Slate blue', 0xFF566985, 0xFF445772),
+  forest('Forest green', 0xFF47674F, 0xFF2C4D3B),
+  navy('Ink navy', 0xFF414F78, 0xFF263561),
+  bordeaux('Bordeaux', 0xFF74404C, 0xFF5A2A35);
 
-/// The savings wallet: cut and sewn the same, of graphite. It has to stand
-/// clear of the dark ground, which is nearly black, so it is lighter there.
-Color get savingsLeather =>
-    Color(SpendWiseColors.ground.isLight ? 0xFF4A4B4E : 0xFF585A5E);
+  const Leather(this.title, this._onDark, this._onLight);
+
+  final String title;
+  final int _onDark, _onLight;
+
+  Color get color => Color(SpendWiseColors.ground.isLight ? _onLight : _onDark);
+
+  /// What each wallet is made of now, which [wear] reads from the settings.
+  static Leather everyday = cream, savings = graphite;
+
+  /// The preference that keeps the choice for each.
+  static String key({required bool savings}) =>
+      savings ? 'savings_leather' : 'wallet_leather';
+
+  static void wear(SpendWiseViewModel viewModel) {
+    Leather kept(bool savings, Leather otherwise) =>
+        values.asNameMap()[viewModel.uiViewPreference(key(savings: savings))] ??
+        otherwise;
+    everyday = kept(false, cream);
+    savings = kept(true, graphite);
+  }
+}
+
+Color get walletLeather => Leather.everyday.color;
+Color get savingsLeather => Leather.savings.color;
 
 /// Leather further from the light: a deeper colour of its own, so cream goes
 /// to brown and graphite stays a grey.
@@ -343,10 +371,12 @@ class WalletFront extends CustomPainter with GroundAware {
     required this.savings,
     required this.words,
     required this.type,
-  }) : super(repaint: LeatherShader.ready);
+  }) : leather = savings ? savingsLeather : walletLeather,
+       super(repaint: LeatherShader.ready);
 
   final double ratio;
   final bool savings;
+  final Color leather;
 
   /// Pressed into it, low in the middle, at the size [type].
   final String words;
@@ -354,7 +384,6 @@ class WalletFront extends CustomPainter with GroundAware {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final leather = savings ? savingsLeather : walletLeather;
     final measure = WalletCut(size.width);
     final cut = Cut(
       size,
@@ -457,7 +486,7 @@ class WalletFront extends CustomPainter with GroundAware {
   bool shouldRepaint(WalletFront old) =>
       groundMoved(old) ||
       old.ratio != ratio ||
-      old.savings != savings ||
+      old.leather != leather ||
       old.words != words ||
       old.type != type;
 }
@@ -465,17 +494,19 @@ class WalletFront extends CustomPainter with GroundAware {
 /// The back of the wallet and its lining, which show as a rim above the front.
 class WalletBack extends CustomPainter with GroundAware {
   WalletBack(this.ratio, {required this.savings})
-    : super(repaint: LeatherShader.ready);
+    : leather = savings ? savingsLeather : walletLeather,
+      super(repaint: LeatherShader.ready);
 
   /// Its shadow is a small one.
   static const _room = 30.0;
 
   final double ratio;
   final bool savings;
+  final Color leather;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final leather = _deep(savings ? savingsLeather : walletLeather, .22);
+    final leather = _deep(this.leather, .22);
     final cut = Cut(size, top: size.width * .062, foot: size.width * .085);
     final image = _panel(
       cut,
@@ -564,7 +595,7 @@ class WalletBack extends CustomPainter with GroundAware {
 
   @override
   bool shouldRepaint(WalletBack old) =>
-      groundMoved(old) || old.ratio != ratio || old.savings != savings;
+      groundMoved(old) || old.ratio != ratio || old.leather != leather;
 }
 
 /// The strap, turning over the back edge of the wallet. It is drawn in the
@@ -576,10 +607,12 @@ class WalletStrap extends CustomPainter with GroundAware {
     required this.turn,
     required this.sunk,
     required Listenable moves,
-  }) : super(repaint: Listenable.merge([moves, LeatherShader.ready]));
+  }) : leather = savings ? savingsLeather : walletLeather,
+       super(repaint: Listenable.merge([moves, LeatherShader.ready]));
 
   final double ratio;
   final bool savings;
+  final Color leather;
 
   /// 0 snapped down over the front, 1 standing up behind.
   final double Function() turn;
@@ -658,8 +691,6 @@ class WalletStrap extends CustomPainter with GroundAware {
     return x.dx * y.dy - x.dy * y.dx > 0;
   }
 
-  Color get _leather => savings ? savingsLeather : walletLeather;
-
   static Cut _shape(WalletCut measure) => Cut(
     measure.strap,
     top: 1.5,
@@ -683,7 +714,7 @@ class WalletStrap extends CustomPainter with GroundAware {
   }
 
   ui.Image _outer(WalletCut measure) {
-    final cut = _shape(measure), leather = _leather;
+    final cut = _shape(measure), leather = this.leather;
     return _panel(
       cut,
       color: leather,
@@ -726,7 +757,7 @@ class WalletStrap extends CustomPainter with GroundAware {
   }
 
   ui.Image _under(WalletCut measure) {
-    final cut = _shape(measure), leather = _deep(_leather, .30);
+    final cut = _shape(measure), leather = _deep(this.leather, .30);
     return _panel(
       cut,
       color: leather,
@@ -826,5 +857,5 @@ class WalletStrap extends CustomPainter with GroundAware {
 
   @override
   bool shouldRepaint(WalletStrap old) =>
-      groundMoved(old) || old.ratio != ratio || old.savings != savings;
+      groundMoved(old) || old.ratio != ratio || old.leather != leather;
 }

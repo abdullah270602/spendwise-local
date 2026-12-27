@@ -45,6 +45,7 @@ import 'package:spendwise/features/settings/palette_screen.dart';
 import 'package:spendwise/features/settings/parser_health_screen.dart';
 import 'package:spendwise/features/settings/settings_screen.dart';
 import 'package:spendwise/features/settings/source_selection_screen.dart';
+import 'package:spendwise/features/settings/wallet_colour_screen.dart';
 import 'package:spendwise/features/shell/spendwise_shell.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
 import 'package:spendwise/features/subscriptions/subscriptions_screen.dart';
@@ -1421,6 +1422,10 @@ void supportingShots() {
     still('looks', (model) => AppearanceScreen(viewModel: model));
     still('ground', (model) => BrightnessScreen(viewModel: model));
     still('palette', (model) => PaletteScreen(viewModel: model));
+    still(
+      'leather',
+      (model) => WalletColourScreen(viewModel: model, savings: true),
+    );
     still('period', (model) => HomePeriodScreen(viewModel: model));
     still('savings', (model) => HomeSavingsScreen(viewModel: model));
     still('categories', (model) => HomeCategoriesScreen(viewModel: model));
