@@ -150,12 +150,14 @@ class AccountBalanceChange {
     required this.accountName,
     required this.beforeMinor,
     required this.afterMinor,
+    this.currency = 'PKR',
   });
 
   final String accountId;
   final String accountName;
   final int beforeMinor;
   final int afterMinor;
+  final String currency;
 
   int get deltaMinor => afterMinor - beforeMinor;
 }
@@ -679,7 +681,7 @@ class CostPreviewData {
   const CostPreviewData({
     this.balances = const [],
     this.correctedOn,
-    this.match,
+    this.matches = const [],
     this.rate,
     this.unlike,
   });
@@ -693,16 +695,19 @@ class CostPreviewData {
   /// "Already in my balance" is worth offering.
   final DateTime? correctedOn;
 
-  /// An entry of exactly this amount already on the same account: probably the
-  /// bank's own alert for the same money. Joining the two counts it once.
-  final TransactionViewData? match;
+  /// Entries of exactly this amount already on the same account, newest first
+  /// and at most three: probably the bank's own alert for the same money.
+  /// Joining the two counts it once.
+  final List<TransactionViewData> matches;
 
   /// The two figures read back: "works out at PKR 280 per USD".
   final String? rate;
 
-  /// What the last pair of these currencies worked out at, only when this one
-  /// is five times off it or more. That is what a slipped zero looks like.
-  final String? unlike;
+  /// What one [unit] comes to this time and what it came to last time, only
+  /// when the two are five times apart or more. That is what a slipped zero
+  /// looks like: missing when [low], and one too many when not.
+  final ({MoneyViewData now, MoneyViewData last, String unit, bool low})?
+  unlike;
 }
 
 /// A view model that keeps accounts in more than one currency.

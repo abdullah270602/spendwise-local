@@ -8,6 +8,7 @@ import '../../app/theme.dart';
 import '../../domain/subscriptions/subscription.dart';
 import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
+import '../transactions/entry_sheets.dart' show changeReceipt;
 import '../transactions/transaction_details_screen.dart';
 import 'renewals.dart';
 import 'subscription_answers.dart';

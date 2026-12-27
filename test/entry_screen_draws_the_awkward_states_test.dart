@@ -11,8 +11,7 @@ import 'package:spendwise/features/transactions/transaction_details_screen.dart'
 /// as an ordinary entry, saying nothing about what made it different. A
 /// withdrawal read as twenty thousand spent when the money is in a pocket. An
 /// entry posted below the app's own 80% confidence threshold looked exactly
-/// as certain as one at 98%. A charge in a currency the account does not keep
-/// moved the balance by a figure that is not what it cost. Two apps reporting
+/// as certain as one at 98%. Two apps reporting
 /// one tap looked like two alerts with no word saying it was counted once,
 /// which is the fear that opens this screen. And a 75-paisa fee broke the one
 /// column on the page whose job is to be checkable by eye.
@@ -171,34 +170,6 @@ void main() {
       reason:
           'the flag used to name the verb and send you to another tab '
           'to find the entry you were already looking at',
-    );
-  });
-
-  testWidgets('a charge in a currency the account does not keep is named', (
-    tester,
-  ) async {
-    // SpendWise does not convert currencies and will not guess a rate. The
-    // balance still moves by the figure as it was read, which is the one sum
-    // on this page the owner cannot check — so it is said out loud rather
-    // than performed quietly.
-    await pump(
-      tester,
-      entry(
-        title: 'Northwind Cloud Storage',
-        amount: const MoneyViewData(-4200, currency: 'USD'),
-        category: 'Subscriptions',
-      ),
-    );
-
-    expect(
-      find.textContaining('Charged in USD, and this account keeps PKR'),
-      findsOneWidget,
-    );
-    expect(find.textContaining('will not guess a rate'), findsOneWidget);
-    expect(
-      find.text('−42 USD'),
-      findsOneWidget,
-      reason: 'the code travels with the figure, never appended to it',
     );
   });
 

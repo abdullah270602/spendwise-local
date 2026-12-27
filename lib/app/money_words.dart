@@ -53,12 +53,20 @@ String formatMoney(
 String? rateWords(MoneyViewData a, MoneyViewData b) {
   final ratio = rateBetween(a, b);
   if (ratio == null) return null;
-  final (more, per, rate) = ratio >= 1
-      ? (b.currency, a.currency, ratio)
-      : (a.currency, b.currency, 1 / ratio);
-  final said = formatAmount(MoneyViewData((rate * 100).round()));
-  return 'works out at $more\u00A0$said per $per';
+  final (more, one) = ratio >= 1 ? (b, a) : (a, b);
+  return 'works out at ${formatMoney(perOne(one, more)!)} '
+      'per ${one.currency}';
 }
+
+/// What one of [one]'s currency came to in [other]'s.
+MoneyViewData? perOne(MoneyViewData one, MoneyViewData other) =>
+    switch (rateBetween(one, other)) {
+      final rate? => MoneyViewData(
+        (rate * 100).round(),
+        currency: other.currency,
+      ),
+      null => null,
+    };
 
 /// How many of [b]'s currency one of [a]'s came to, or null when either is
 /// nothing.
@@ -79,22 +87,25 @@ String spoken(String words) => words
       return '${sign == '−' ? 'minus ' : ''}$figure $said';
     })
     .replaceAllMapped(
-      RegExp(r'\bper ([A-Z]{3})\b'),
+      RegExp(r'\bper (PKR|USD|SAR)\b'),
       (match) => 'per ${_spokenCurrency(match[1]!, one: true)}',
     );
 
-final _named = RegExp(r'([−+])?\b([A-Z]{3})[ \u00A0](\d(?:[\d,.]*\d)?)');
+/// The plain word for money in [code], as it is said in a sentence: "dollars".
+String currencyWord(String code) => switch (code) {
+  'PKR' => 'rupees',
+  'USD' => 'dollars',
+  'SAR' => 'riyals',
+  _ => code,
+};
+
+final _named = RegExp(r'([−+])?\b(PKR|USD|SAR)[ \u00A0](\d(?:[\d,.]*\d)?)');
 
 String _spokenCurrency(String code, {required bool one}) {
   final name = switch (code) {
     'PKR' => 'Pakistani rupee',
     'USD' => 'US dollar',
-    'SAR' => 'Saudi riyal',
-    _ => null,
+    _ => 'Saudi riyal',
   };
-  return name == null
-      ? code
-      : one
-      ? name
-      : '${name}s';
+  return one ? name : '${name}s';
 }

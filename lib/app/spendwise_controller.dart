@@ -414,7 +414,9 @@ final class SpendWiseController extends ChangeNotifier
                     // taking it back out is a different decision again, and
                     // "Account transfer" hid both behind one word.
                     domain.TransactionKind.transfer =>
-                      _isSavings(item.toAccountId)
+                      between != null
+                          ? 'Exchange'
+                          : _isSavings(item.toAccountId)
                           ? 'Moved into savings'
                           : _isSavings(item.fromAccountId)
                           ? 'Taken out of savings'
@@ -485,6 +487,7 @@ final class SpendWiseController extends ChangeNotifier
                 AccountBalanceChange(
                   accountId: entry.key,
                   accountName: _accountName(entry.key),
+                  currency: keeps(entry.key),
                   // The walk stores where each account landed. What it held
                   // before is that, less what this entry did to it -- so the
                   // two figures cannot disagree with each other or with the
@@ -1353,9 +1356,26 @@ final class SpendWiseController extends ChangeNotifier
           ),
       ],
       correctedOn: corrected == null ? null : find(corrected).occurredAt,
-      match: preview.matchId == null ? null : find(preview.matchId!),
+      matches: [for (final it in preview.matchIds) find(it)],
       rate: charge == null ? null : rateWords(charge, cost),
-      unlike: off >= 5 || off <= .2 ? rateWords(was!, then!) : null,
+      unlike: off < 5 && off > .2 ? null : _apart(charge!, cost, was!, then!),
+    );
+  }
+
+  /// Both rates by the same unit, whichever way round the new one falls.
+  static ({MoneyViewData now, MoneyViewData last, String unit, bool low})
+  _apart(
+    MoneyViewData charge,
+    MoneyViewData cost,
+    MoneyViewData was,
+    MoneyViewData then,
+  ) {
+    final byCharge = rateBetween(was, then)! >= 1;
+    return (
+      now: byCharge ? perOne(charge, cost)! : perOne(cost, charge)!,
+      last: byCharge ? perOne(was, then)! : perOne(then, was)!,
+      unit: byCharge ? charge.currency : cost.currency,
+      low: rateBetween(charge, cost)! < rateBetween(was, then)!,
     );
   }
 

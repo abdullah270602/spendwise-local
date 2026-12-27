@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/spendwise_controller.dart';
 import 'package:spendwise/app/theme.dart';
@@ -17,6 +16,7 @@ import 'package:spendwise/features/transactions/manual_transaction_sheet.dart';
 import 'package:spendwise/features/transactions/transaction_details_screen.dart';
 
 import 'subscriptions_fixture.dart';
+import 'support/foreign.dart';
 import 'support/three_currencies.dart';
 
 /// Somebody whose accounts are all in rupees has never heard of any of this.
@@ -33,22 +33,7 @@ void main() {
       ? kept.readAsStringSync().replaceAll('\r', '').split('\n=== ')
       : const <String>[];
 
-  setUpAll(() async {
-    for (final (family, files) in [
-      ('GlazeSans', ['GlazeSans-400', 'GlazeSans-500', 'GlazeSans-600']),
-      ('GlazeSansWide', ['GlazeSansWide-500', 'GlazeSansWide-600']),
-    ]) {
-      final loader = FontLoader(family);
-      for (final file in files) {
-        loader.addFont(
-          File('assets/fonts/$file.ttf')
-              .readAsBytes()
-              .then(ByteData.sublistView),
-        );
-      }
-      await loader.load();
-    }
-  });
+  setUpAll(loadLetters);
   tearDownAll(() {
     if (autoUpdateGoldenFiles) kept.writeAsStringSync(now.join('\n=== '));
   });

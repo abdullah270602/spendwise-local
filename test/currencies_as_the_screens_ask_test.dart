@@ -198,7 +198,8 @@ void main() {
       expect(preview.balances.single.before.minorUnits, 10000000);
       expect(preview.balances.single.after.minorUnits, 9440000);
       expect(preview.rate, joined('works out at PKR 280 per USD'));
-      expect((preview.correctedOn, preview.match), (null, null));
+      expect(preview.correctedOn, isNull);
+      expect(preview.matches, isEmpty);
 
       final undo = await model.uiPriceTransaction(entry.id, rupees(560000));
       money = model.moneyOf(again(model, entry.id));
@@ -218,10 +219,15 @@ void main() {
       await model.uiPriceTransaction(first.id, rupees(560000));
       final second = await enter(model, usd(1000));
       expect(model.uiPreviewCost(second.id, rupees(290000)).unlike, isNull);
-      expect(
-        model.uiPreviewCost(second.id, rupees(2800000)).unlike,
-        joined('works out at PKR 280 per USD'),
-      );
+      final far = model.uiPreviewCost(second.id, rupees(2800000)).unlike!;
+      expect(formatMoney(far.now), joined('PKR 2,800'));
+      expect((formatMoney(far.last), far.unit), (joined('PKR 280'), 'USD'));
+      expect(far.low, isFalse);
+      // So little that the dollar would be the cheaper one: still by the
+      // dollar, or the two rates could not be held against each other.
+      final little = model.uiPreviewCost(second.id, rupees(500)).unlike!;
+      expect(formatMoney(little.now), joined('PKR 0.50'));
+      expect((little.unit, little.low), ('USD', true));
     });
 
     test('names the later correction and the entry it matches', () async {
@@ -237,7 +243,7 @@ void main() {
         rupees(9000000),
       );
       final preview = model.uiPreviewCost(entry.id, rupees(560000));
-      expect(preview.match?.id, twin.id);
+      expect(preview.matches.single.id, twin.id);
       expect(preview.correctedOn, isNotNull);
       final undo = await model.uiJoinTransactions(entry.id, twin.id);
       expect(again(model, twin.id).other?.minorUnits, 2000);

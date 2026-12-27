@@ -4,19 +4,23 @@ import 'package:intl/intl.dart';
 import '../../app/currencies.dart';
 import '../../app/category_tones.dart';
 import '../../app/failure_text.dart';
+import '../../app/money_words.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../core/money.dart';
 import '../../widgets/category_picker.dart';
 import '../../widgets/entry_mark.dart';
 import '../../widgets/glaze_kit.dart';
+import '../../widgets/money_figure.dart';
 import '../../widgets/shape_kit.dart';
+import '../../widgets/waiting_line.dart';
 import '../../widgets/spendwise_components.dart';
 import '../debts/debt_matching.dart';
 import '../debts/loan_share.dart';
 import '../shell/spendwise_view_model.dart';
 import '../subscriptions/subscription_answers.dart';
 import '../subscriptions/ways_in.dart';
+import 'cost_sheet.dart';
 import 'entry_evidence.dart';
 import 'entry_facts.dart';
 import 'entry_loan.dart';
@@ -49,13 +53,17 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
   bool _filed = false;
   bool _working = false;
 
+  /// Which entry this is. Joined with another it may be the other that stays.
+  late String _id = widget.transaction.id;
+
   SpendWiseViewModel get _model => widget.viewModel;
 
   /// The entry as it stands. The one handed over is a snapshot from when the
   /// screen was opened, and nearly everything here rewrites it.
   TransactionViewData get _entry =>
-      _model.transactions
-          .where((item) => item.id == widget.transaction.id)
+      [_id, widget.transaction.id]
+          .map((id) => _model.transactions.where((it) => it.id == id))
+          .expand((it) => it)
           .firstOrNull ??
       widget.transaction;
 
@@ -75,7 +83,8 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
     final transfer = entry.kind == TransactionKind.transfer;
     final cash = transfer && (_account(entry.toAccountId)?.isCash ?? false);
     final files = _model.uiFilesItself(entry.title);
-    final asks = _model.moneyOf(entry).asks;
+    final money = _model.moneyOf(entry);
+    final waiting = money.state == CostState.waiting;
     final matches = debtMatchesFor(transaction: entry, debts: _model.uiDebts);
 
     return Scaffold(
@@ -89,14 +98,21 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
             shape: const RoundedRectangleBorder(
               borderRadius: SpendWiseRadius.control,
             ),
-            onSelected: (value) => value == 'delete'
-                ? _delete()
-                : saySubscription(context, _model, _entry),
+            onSelected: (value) => switch (value) {
+              'delete' => _delete(),
+              'join' => _join(),
+              _ => saySubscription(context, _model, _entry),
+            },
             itemBuilder: (_) => [
               if (subscriptionKeyToSay(_model, _entry) != null)
                 const PopupMenuItem(
                   value: 'subscription',
                   child: Text('This is a subscription'),
+                ),
+              if (_model.joinableWith(_entry).isNotEmpty)
+                const PopupMenuItem(
+                  value: 'join',
+                  child: Text('Join with another entry'),
                 ),
               const PopupMenuItem(
                 value: 'delete',
@@ -133,9 +149,15 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
               const SizedBox(height: 10),
               Text(entry.note, style: SpendWiseType.body),
             ],
+            Reveal(
+              child: waiting
+                  ? _NotCounted(viewModel: _model, entry: entry, onAdd: _say)
+                  : null,
+            ),
             const SizedBox(height: 24),
             Reveal(
-              child: entry.isReviewed
+              // Saying what it cost settles whether it was read right.
+              child: entry.isReviewed || waiting
                   ? null
                   : Padding(
                       padding: const EdgeInsets.only(bottom: 12),
@@ -147,8 +169,8 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
                     ),
             ),
             EntryFacts(
+              viewModel: _model,
               entry: entry,
-              accounts: _model.accounts,
               kind: debt != null
                   ? debt.kind.categoryName
                   : cash
@@ -162,21 +184,16 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
               onCategory: _changeCategory,
               onFilesItself: _changeRule,
               onAccount: _changeAccount,
+              onCharge: _restate,
+              onSide: _say,
             ),
             PartOfSubscription(viewModel: _model, entryId: entry.id),
-            if (cash)
+            if (cash && entry.between == null)
               const _Aside(
                 'Still yours, in a pocket. It becomes spending when you record '
                 'what the cash went on.',
               ),
-            if (asks != null)
-              _Aside(
-                'Charged in ${entry.amount.currency}, and this account keeps '
-                '$asks. SpendWise will not guess a rate, so your balance and '
-                'totals leave this out until you say what it cost.',
-                action: 'Enter what it cost in $asks',
-                onAction: () => _changeAmount(atHome: true),
-              ),
+            if (_worksOut(entry, money.rate) case final said?) _Aside(said),
             if (debt != null) ...[
               const SizedBox(height: 12),
               AttachedLoan(viewModel: _model, entry: entry, debt: debt),
@@ -195,6 +212,20 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
         ),
       ),
     );
+  }
+
+  /// What the two figures came to, and for an exchange, that nothing was spent
+  /// by it.
+  String? _worksOut(TransactionViewData entry, String? rate) {
+    final said = rate == null
+        ? null
+        : rate[0].toUpperCase() + rate.substring(1);
+    return switch (entry.between) {
+      final sides? =>
+        'Not spent and not earned. It is still yours, in '
+            '${currencyWord(sides.to)}.${said == null ? '' : ' $said.'}',
+      null => said == null ? null : '$said, with any fee and tax in it.',
+    };
   }
 
   // ---- changing one fact -----------------------------------------------
@@ -217,61 +248,51 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
     await _change(entry, 'Renamed.', payee: name);
   }
 
-  Future<void> _changeAmount({bool atHome = false}) async {
+  /// Touching the large figure. What an account in one currency was charged in
+  /// another is asked for by a sheet of its own; anything else is one figure,
+  /// restated.
+  Future<void> _changeAmount() =>
+      _model.moneyOf(_entry).state == CostState.answered ? _say() : _restate();
+
+  /// Says what it came to in the account's own currency, or one side of an
+  /// exchange.
+  Future<void> _say([String? currency]) async {
+    final kept = await askCost(context, _model, _entry, currency: currency);
+    if (kept != null && mounted) setState(() => _id = kept);
+  }
+
+  /// Puts right a figure that was misread: the whole amount, or what was
+  /// charged for one whose cost is known.
+  Future<void> _restate() async {
     final entry = _entry;
-    final current = Money(
-      minorUnits: entry.amount.minorUnits.abs(),
-      currency: entry.amount.currency,
-    );
+    final now = entry.between == null
+        ? entry.other ?? entry.amount.absolute
+        : entry.amount.absolute;
+    final current = Money(minorUnits: now.minorUnits, currency: now.currency);
     final amount = await askAmount(
       context,
-      title: 'How much was it?',
+      title: entry.other == null ? 'How much was it?' : 'What was charged?',
       action: 'Change the amount',
       current: current,
-      homeCurrency: _model.moneyOf(entry).asks,
-      startAtHome: atHome,
     );
-    if (amount == null ||
-        (amount.minorUnits == current.minorUnits &&
-            amount.currency == current.currency)) {
-      return;
-    }
-    if (amount.currency == _model.moneyOf(entry).asks) {
-      return _price(entry, amount);
-    }
+    if (amount == null || amount.minorUnits == current.minorUnits) return;
     await _change(entry, 'Amount changed.', amount: amount);
   }
 
-  /// Says what a charge in another currency cost. Its own way back, because
-  /// the charge is kept beside the cost: stating the charge again would leave
-  /// the cost standing.
-  Future<void> _price(TransactionViewData entry, Money cost) async {
-    if (_working || !mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    void failed(String what, Object error) => messenger.showSnackBar(
-      SnackBar(content: Text(failureText(what, error))),
+  /// Makes one entry of this and the other half of the same money.
+  Future<void> _join() async {
+    final other = await askEntry(
+      context,
+      title: 'Which is the other half?',
+      detail:
+          'Money that left one of your accounts and reached another is one '
+          'exchange, and neither spent nor earned.',
+      viewModel: _model,
+      entries: _model.joinableWith(_entry).take(8),
     );
-    setState(() => _working = true);
-    try {
-      final undo = await _model.uiPriceTransaction(
-        entry.id,
-        MoneyViewData(cost.minorUnits, currency: cost.currency),
-      );
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          changeReceipt(
-            'Amount changed.',
-            onUndo: () => undo().catchError(
-              (Object error) => failed('Could not undo that', error),
-            ),
-          ),
-        );
-    } catch (error) {
-      failed('Could not change that', error);
-    } finally {
-      if (mounted) setState(() => _working = false);
-    }
+    if (other == null || !mounted) return;
+    final kept = await joinEntries(context, _model, _entry, other);
+    if (kept != null && mounted) setState(() => _id = kept);
   }
 
   Future<void> _changeCategory() async {
@@ -427,6 +448,11 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
     // name inherits the rule its old one had, unless it already has its own.
     final filed = model.uiFilesItself(was.title);
     final nameFiled = payee != null && model.uiFilesItself(payee);
+    final before = was.figureIn(amount?.currency ?? '') ?? was.amount.absolute;
+    final figure = Money(
+      minorUnits: before.minorUnits,
+      currency: before.currency,
+    );
     TransactionCorrectionDraft draft({
       TransactionKind? kind,
       String? category,
@@ -441,8 +467,10 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
       accountId: accountId ?? was.accountId,
       toAccountId: toAccountId ?? was.toAccountId,
       payee: payee ?? was.title,
-      amountMinor: amount?.minorUnits ?? was.amount.minorUnits.abs(),
-      currency: amount?.currency ?? was.amount.currency,
+      // Of an entry with two figures, the one being restated is the one to
+      // put back: the other is kept beside it.
+      amountMinor: (amount ?? figure).minorUnits,
+      currency: (amount ?? figure).currency,
       rememberPayeeCategory: remember,
     );
 
@@ -551,7 +579,7 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     final model = _model;
-    final id = widget.transaction.id;
+    final id = _entry.id;
     try {
       await model.deleteTransaction(id);
     } catch (error) {
@@ -590,16 +618,6 @@ String categoryLessonSentence(CategoryLesson lesson) {
       '${left == 1 ? 'Once more' : '$left more'} and it files itself.';
 }
 
-/// What a change leaves behind: what happened, and the way back.
-SnackBar changeReceipt(String said, {required VoidCallback onUndo}) => SnackBar(
-  content: Text(said),
-  duration: const Duration(seconds: 6),
-  // Flutter keeps a bar with an action until somebody answers it. Nothing is
-  // being asked here: the change is already kept, and this leaves by itself.
-  persist: false,
-  action: SnackBarAction(label: 'Undo', onPressed: onUndo),
-);
-
 /// The ledger row, enlarged: its face, its name, its figure, and when.
 class _Headline extends StatelessWidget {
   const _Headline({
@@ -615,6 +633,43 @@ class _Headline extends StatelessWidget {
   final TransactionViewData entry;
   final Color tone;
 
+  /// What left and what it became, when both are known. Each is changed in the
+  /// facts below, so this is not a button.
+  Widget? _exchanged(EntryMoney money, Color ink) {
+    final arrived = money.beside;
+    if (entry.between == null || arrived == null) return null;
+    final style = SpendWiseType.figure.copyWith(color: ink);
+    return Semantics(
+      label: spoken(
+        '${formatMoney(money.lead)} became ${formatMoney(arrived)}',
+      ),
+      excludeSemantics: true,
+      child: ConstrainedBox(
+        // As tall as it is with the mark beside it, so that a figure stands in
+        // one place on every entry.
+        constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            children: [
+              Text.rich(moneySpan(money.lead, style: style)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 9),
+                child: Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 20,
+                  color: SpendWiseColors.dim,
+                ),
+              ),
+              Text.rich(moneySpan(arrived, style: style)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Somebody else's money, which is drawn in neither of the colours that
   /// mean the owner's.
   final bool held;
@@ -627,7 +682,9 @@ class _Headline extends StatelessWidget {
       TransactionKind.transfer => '',
       _ => entry.amount.minorUnits < 0 ? '−' : '+',
     };
-    final ink = held
+    final money = viewModel.moneyOf(entry);
+    final waiting = money.state == CostState.waiting;
+    final ink = held || waiting
         ? SpendWiseColors.dim
         : switch (entry.kind) {
             TransactionKind.expense => SpendWiseColors.fg,
@@ -665,42 +722,71 @@ class _Headline extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        Changeable(
-          label: 'Change the amount',
-          onTap: onAmount,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            // The size of the figure travels; which way it went is said by
-            // its sign and colour, which simply become the new ones.
-            child: TweenAnimationBuilder<int>(
-              tween: IntTween(end: entry.amount.minorUnits.abs()),
-              duration: Motion.of(context, Motion.slow),
-              curve: Motion.curve,
-              builder: (context, minor, _) => Text.rich(
-                TextSpan(
-                  text:
-                      '$sign'
-                      '${formatAmount(MoneyViewData(minor, currency: entry.amount.currency))}',
-                  children: [
-                    TextSpan(
-                      text: ' ${entry.amount.currency}',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w500,
-                        letterSpacing: 0,
-                        color: SpendWiseColors.dim,
-                      ),
-                    ),
-                  ],
-                ),
-                maxLines: 1,
-                softWrap: false,
+        if (_exchanged(money, ink) case final both?)
+          both
+        else if (viewModel.keepsManyCurrencies ||
+            money.state != CostState.counted)
+          Changeable(
+            label: money.state == CostState.answered
+                ? 'Change what it cost'
+                : 'Change the amount',
+            onTap: onAmount,
+            child: AnimatedSwitcher(
+              duration: Motion.of(context, Motion.base),
+              switchInCurve: Motion.curve,
+              switchOutCurve: Motion.curve,
+              layoutBuilder: (current, previous) => Stack(
+                alignment: Alignment.centerLeft,
+                children: [...previous, ?current],
+              ),
+              child: MoneyFigure(
+                key: ValueKey(money.lead.currency),
+                money.lead,
+                signed: entry.kind != TransactionKind.transfer,
+                travel: Motion.slow,
                 style: SpendWiseType.figure.copyWith(color: ink),
               ),
             ),
+          )
+        else
+          // One currency everywhere: the figure stands as it always has, with
+          // the code after it.
+          Changeable(
+            label: 'Change the amount',
+            onTap: onAmount,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              // The size of the figure travels; which way it went is said by
+              // its sign and colour, which simply become the new ones.
+              child: TweenAnimationBuilder<int>(
+                tween: IntTween(end: entry.amount.minorUnits.abs()),
+                duration: Motion.of(context, Motion.slow),
+                curve: Motion.curve,
+                builder: (context, minor, _) => Text.rich(
+                  TextSpan(
+                    text:
+                        '$sign'
+                        '${formatAmount(MoneyViewData(minor, currency: entry.amount.currency))}',
+                    children: [
+                      TextSpan(
+                        text: ' ${entry.amount.currency}',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: 0,
+                          color: SpendWiseColors.dim,
+                        ),
+                      ),
+                    ],
+                  ),
+                  maxLines: 1,
+                  softWrap: false,
+                  style: SpendWiseType.figure.copyWith(color: ink),
+                ),
+              ),
+            ),
           ),
-        ),
         Text(
           DateFormat(
             at.year == DateTime.now().year
@@ -710,6 +796,54 @@ class _Headline extends StatelessWidget {
           style: SpendWiseType.body,
         ),
       ],
+    );
+  }
+}
+
+/// Why a charge is in no balance yet, and the way to put it in one.
+class _NotCounted extends StatelessWidget {
+  const _NotCounted({
+    required this.viewModel,
+    required this.entry,
+    required this.onAdd,
+  });
+
+  final SpendWiseViewModel viewModel;
+  final TransactionViewData entry;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final money = viewModel.moneyOf(entry);
+    final name = viewModel.accounts
+        .where((item) => item.id == money.accountId)
+        .firstOrNull
+        ?.name;
+    final missing = name == null
+        ? 'what it was in ${money.asks}'
+        : switch (entry.between) {
+            final sides? when sides.to == money.asks => 'what arrived in $name',
+            _? => 'what left $name',
+            null when entry.kind == TransactionKind.income =>
+              'what reached $name',
+            null => 'what it took from $name',
+          };
+    return Padding(
+      padding: const EdgeInsets.only(top: 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            entry.evidenceCount > 0
+                ? 'Not counted yet. The alert says '
+                      '${formatMoney(money.lead.absolute)}, but not $missing.'
+                : 'Not counted yet. Add $missing.',
+            style: SpendWiseType.body.copyWith(color: SpendWiseColors.fg),
+          ),
+          const SizedBox(height: 16),
+          PrimaryAction(label: addWords(entry), onPressed: onAdd),
+        ],
+      ),
     );
   }
 }
@@ -760,26 +894,13 @@ class _Unconfirmed extends StatelessWidget {
 
 /// A sentence that changes how the facts above it should be read.
 class _Aside extends StatelessWidget {
-  const _Aside(this.text, {this.action, this.onAction});
+  const _Aside(this.text);
 
   final String text;
-  final String? action;
-  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 14),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(text, style: SpendWiseType.body),
-        if (action case final label?)
-          TextButton(
-            onPressed: onAction,
-            style: quietAction,
-            child: Text(label),
-          ),
-      ],
-    ),
+    child: Text(text, style: SpendWiseType.body),
   );
 }

@@ -6,6 +6,7 @@ import '../app/money_words.dart';
 import '../app/motion.dart';
 import '../app/theme.dart';
 import 'glaze_kit.dart';
+import 'money_figure.dart';
 
 export '../app/money_words.dart' show formatAmount, formatMinor, formatMoney;
 
@@ -298,6 +299,21 @@ enum RegisterDirection {
   ownTransfer,
 }
 
+/// The small line under a row's figure: the charge beside what it cost, or the
+/// way to say what it cost while nobody has.
+///
+/// With [onTap] the figure and this line are a button of their own, apart from
+/// the row, and [says] is what it is called. Without, it is only read out
+/// after the figure.
+typedef RowAside = ({
+  String text,
+  String says,
+
+  /// Whether it is the missing figure being asked for.
+  bool asks,
+  VoidCallback? onTap,
+});
+
 /// One dense register row: name over metadata on the left, amount right, one
 /// hairline underneath and no other ornament.
 ///
@@ -319,7 +335,10 @@ class RegisterRow extends StatelessWidget {
     this.onTap,
     this.pending = false,
     this.mark,
+    this.aside,
   });
+
+  final RowAside? aside;
 
   /// What the entry was, as a picture: usually an `EntryMarks` face.
   final Widget? mark;
@@ -389,16 +408,18 @@ class RegisterRow extends StatelessWidget {
   /// it is drawn, because the row draws it in capitals and a capitalised word
   /// is liable to be spelled out letter by letter.
   String get _semanticLabel {
+    final figure = spoken(_magnitude);
     final amountSpoken = switch (_direction) {
-      RegisterDirection.incoming => '$_magnitude in',
-      RegisterDirection.outgoing => '$_magnitude out',
+      RegisterDirection.incoming => '$figure in',
+      RegisterDirection.outgoing => '$figure out',
       RegisterDirection.ownTransfer =>
-        '$_magnitude moved between your own accounts',
-      null => _magnitude,
+        '$figure moved between your own accounts',
+      null => figure,
     };
     return [
       name,
-      amountSpoken,
+      // A figure that is a button of its own says so itself.
+      if (aside?.onTap == null) ...[amountSpoken, ?aside?.says],
       if (meta.isNotEmpty) meta,
       // The pending mark is a five-pixel dot with no text anywhere near it,
       // so this sentence is the only way anyone hears that the row is still
@@ -408,80 +429,270 @@ class RegisterRow extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: Semantics(
-      label: _semanticLabel,
-      button: onTap != null,
-      // The row's own Text nodes are dropped rather than merged into the
-      // label above them: read out as they are drawn they would shout the
-      // metadata in capitals, give the amount without saying which way it
-      // went, and say nothing whatsoever about the pending dot.
-      child: Pressable(
-        onTap: onTap,
-        child: ExcludeSemantics(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Row(
-              children: [
-                if (mark != null) ...[mark!, const SizedBox(width: 14)],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: SpendWiseType.row,
-                            ),
-                          ),
-                          if (pending)
-                            Container(
-                              margin: const EdgeInsets.only(left: 7),
-                              width: 6,
-                              height: 6,
-                              decoration: BoxDecoration(
-                                color: SpendWiseColors.warning,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                        ],
-                      ),
-                      if (meta.isNotEmpty) ...[
-                        const SizedBox(height: 1),
-                        Text(
-                          meta,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: SpendWiseType.meta,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                // Most of a ledger is money going out, so going out is plain
-                // ink and the sign carries it. Only what arrived is coloured.
-                Text(
-                  _printedAmount,
-                  style: SpendWiseType.rowStrong.copyWith(
-                    color: switch (_direction) {
-                      RegisterDirection.outgoing => SpendWiseColors.fg,
-                      RegisterDirection.ownTransfer => SpendWiseColors.dim,
-                      _ => amountColor,
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
+  Widget build(BuildContext context) {
+    final asked = aside?.onTap;
+    // Above this a second figure and a long one take a line each. A row in one
+    // currency has neither and stays as it was.
+    final stacked =
+        (aside != null || _magnitude.contains('\u00A0')) &&
+        MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final figures = _Figures(
+      amount: _printedAmount,
+      // Most of a ledger is money going out, so going out is plain ink and the
+      // sign carries it. Only what arrived is coloured.
+      color: switch (_direction) {
+        RegisterDirection.outgoing => SpendWiseColors.fg,
+        RegisterDirection.ownTransfer => SpendWiseColors.dim,
+        _ => amountColor,
+      },
+      aside: aside,
+      stacked: stacked,
+    );
+    Widget button(Widget child) => asked == null
+        ? child
+        : Semantics(
+            button: true,
+            label: aside!.says,
+            excludeSemantics: true,
+            onTap: asked,
+            child: Pressable(onTap: asked, child: child),
+          );
+    Widget row(Widget child) => MergeSemantics(
+      child: Semantics(
+        label: _semanticLabel,
+        button: onTap != null,
+        // The row's own Text nodes are dropped rather than merged into the
+        // label above them: read out as they are drawn they would shout the
+        // metadata in capitals, give the amount without saying which way it
+        // went, and say nothing whatsoever about the pending dot.
+        child: Pressable(
+          onTap: onTap,
+          child: ExcludeSemantics(child: child),
         ),
       ),
-    ),
+    );
+    final face = [
+      if (mark != null) ...[mark!, const SizedBox(width: 14)],
+    ];
+    if (stacked) {
+      final under = EdgeInsets.only(left: mark == null ? 0 : 54);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          row(
+            Padding(
+              padding: EdgeInsets.only(top: 10, bottom: asked == null ? 10 : 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      ...face,
+                      Expanded(child: _name),
+                      const SizedBox(width: 12),
+                      Flexible(child: figures),
+                    ],
+                  ),
+                  Padding(
+                    padding: under,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (meta.isNotEmpty)
+                          Text(meta, style: SpendWiseType.meta),
+                        if (aside case final it? when asked == null)
+                          _Figures.small(it),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (asked != null)
+            Padding(
+              padding: under,
+              child: button(
+                Container(
+                  constraints: const BoxConstraints(
+                    minHeight: kMinInteractiveDimension,
+                  ),
+                  alignment: Alignment.centerLeft,
+                  child: _Figures.small(aside!),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+    final words = Row(
+      children: [
+        ...face,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _name,
+              if (meta.isNotEmpty) ...[
+                const SizedBox(height: 1),
+                Text(
+                  meta,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: SpendWiseType.meta,
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (asked == null) ...[const SizedBox(width: 12), figures],
+      ],
+    );
+    const space = EdgeInsets.symmetric(vertical: 10);
+    if (asked == null) return row(Padding(padding: space, child: words));
+    return Row(
+      children: [
+        Expanded(
+          child: row(Padding(padding: space, child: words)),
+        ),
+        button(
+          Container(
+            constraints: const BoxConstraints(
+              minWidth: kMinInteractiveDimension,
+              minHeight: kMinInteractiveDimension,
+            ),
+            padding: space.copyWith(left: 12),
+            alignment: Alignment.centerRight,
+            child: figures,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget get _name => Row(
+    children: [
+      Flexible(
+        child: Text(
+          name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: SpendWiseType.row,
+        ),
+      ),
+      if (pending)
+        Container(
+          margin: const EdgeInsets.only(left: 7),
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(
+            color: SpendWiseColors.warning,
+            shape: BoxShape.circle,
+          ),
+        ),
+    ],
   );
+}
+
+/// The figure on a row, and the small line under it when there is one.
+///
+/// Answering a charge turns one into the other: the charge goes down into the
+/// small line as what it cost comes up in its place.
+class _Figures extends StatefulWidget {
+  const _Figures({
+    required this.amount,
+    required this.color,
+    required this.aside,
+    required this.stacked,
+  });
+
+  final String amount;
+  final Color color;
+  final RowAside? aside;
+
+  /// Whether the small line is drawn elsewhere, and the figure has to fit.
+  final bool stacked;
+
+  static Widget small(RowAside aside) => Text(
+    aside.text,
+    style: aside.asks
+        ? SpendWiseType.meta.copyWith(
+            color: SpendWiseColors.warning,
+            fontWeight: FontWeight.w600,
+          )
+        : SpendWiseType.meta,
+  );
+
+  @override
+  State<_Figures> createState() => _FiguresState();
+}
+
+class _FiguresState extends State<_Figures>
+    with SingleTickerProviderStateMixin {
+  late final _turn = AnimationController(vsync: this, value: 1);
+
+  @override
+  void didUpdateWidget(_Figures old) {
+    super.didUpdateWidget(old);
+    final charge = widget.aside?.text;
+    if (charge == null || old.aside?.asks != true || widget.aside!.asks) return;
+    if (!old.amount.endsWith(charge)) return;
+    _turn
+      ..duration = Motion.of(context, Motion.base)
+      ..forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _turn.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final figure = Text.rich(
+      figureSpan(
+        widget.amount,
+        style: SpendWiseType.rowStrong.copyWith(color: widget.color),
+      ),
+      maxLines: 1,
+      softWrap: false,
+    );
+    if (widget.stacked) {
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerRight,
+        child: figure,
+      );
+    }
+    final aside = widget.aside;
+    if (aside == null) return figure;
+    return AnimatedBuilder(
+      animation: _turn,
+      builder: (context, _) {
+        final left = 1 - Motion.curve.transform(_turn.value);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Transform.translate(
+              offset: Offset(0, 6 * left),
+              child: Opacity(opacity: 1 - left, child: figure),
+            ),
+            const SizedBox(height: 1),
+            Transform.translate(
+              offset: Offset(0, -20 * left),
+              child: Transform.scale(
+                alignment: Alignment.centerRight,
+                scale: 1 + .19 * left,
+                child: _Figures.small(aside),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }
 
 /// Full-width inverted action bar. Used where one tap resolves a whole rule --

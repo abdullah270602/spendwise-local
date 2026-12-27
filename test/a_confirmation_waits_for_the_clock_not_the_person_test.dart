@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
+import 'package:spendwise/features/transactions/entry_sheets.dart';
 import 'package:spendwise/features/transactions/transaction_details_screen.dart';
 
 /// The bar that would not leave.

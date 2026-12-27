@@ -945,7 +945,7 @@ void main() {
     'entry-foreign',
     (tester, shot) async {
       await shot.save();
-      await _tapText(tester, 'Enter what it cost in PKR');
+      await _tapText(tester, 'Add cost');
       await shot.save('-cost');
     },
     seed: _foreign,

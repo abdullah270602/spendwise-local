@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/money_words.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../widgets/glaze_kit.dart';
@@ -236,6 +237,7 @@ class TurningText extends StatelessWidget {
     ),
     child: Text(
       text,
+      semanticsLabel: spoken(text),
       key: ValueKey(text),
       textAlign: alignment == Alignment.centerRight
           ? TextAlign.right

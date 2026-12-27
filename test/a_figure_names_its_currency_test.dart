@@ -1,8 +1,5 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/money_words.dart';
 import 'package:spendwise/app/theme.dart';
@@ -10,6 +7,7 @@ import 'package:spendwise/features/shell/spendwise_view_model.dart';
 import 'package:spendwise/widgets/money_figure.dart';
 import 'package:spendwise/widgets/waiting_line.dart';
 
+import 'support/foreign.dart';
 import 'support/money.dart';
 
 /// One way to draw a currency beside its figure, one way to say it aloud, and
@@ -29,17 +27,7 @@ void main() {
         uncounted: true,
       );
 
-  setUpAll(() async {
-    for (final (family, file) in [
-      ('GlazeSans', 'GlazeSans-500'),
-      ('GlazeSansWide', 'GlazeSansWide-600'),
-    ]) {
-      final bytes = File('assets/fonts/$file.ttf').readAsBytes();
-      await (FontLoader(
-        family,
-      )..addFont(bytes.then(ByteData.sublistView))).load();
-    }
-  });
+  setUpAll(loadLetters);
 
   Future<void> pump(WidgetTester tester, Widget child, {double text = 1}) {
     tester.view.physicalSize = const Size(360, 640);
@@ -74,6 +62,7 @@ void main() {
       '12,345.50 US dollars → 350 Saudi riyals, from ABC Bank',
     );
     expect(spoken('5,600'), '5,600');
+    expect(spoken('ABC 4821'), 'ABC 4821', reason: 'a bank, not a currency');
   });
 
   testWidgets('the space after a code is the one the design asks for', (

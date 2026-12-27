@@ -18,16 +18,16 @@ import '../features/shell/spendwise_view_model.dart';
 /// How wide the font's own space is, against its size.
 const _space = .224;
 
-/// [money] as a figure with its code small and quiet in front of it: sign,
-/// code, number. For a line that is a figure; inside a sentence money is plain
-/// text, from `formatMoney`.
-TextSpan moneySpan(
-  MoneyViewData money, {
+/// [figure] with its code, where it has one, small and quiet in front of the
+/// number: "−USD 20". For a line that is a figure; inside a sentence money is
+/// plain text.
+TextSpan figureSpan(
+  String figure, {
   required TextStyle style,
-  bool signed = false,
-  bool cents = true,
   Color? codeColor,
 }) {
+  final parts = RegExp(r'^([−+]?)([A-Z]{3})\u00A0(.*)$').firstMatch(figure);
+  if (parts == null) return TextSpan(text: figure, style: style);
   final (size, gap) = _codeBeside(style.fontSize!);
   final code = TextStyle(
     fontFamily: SpendWiseType.sans,
@@ -39,20 +39,30 @@ TextSpan moneySpan(
   return TextSpan(
     style: style,
     children: [
-      if (money.minorUnits < 0)
-        const TextSpan(text: '−')
-      else if (signed)
-        const TextSpan(text: '+'),
-      TextSpan(text: money.currency, style: code),
+      if (parts[1]!.isNotEmpty) TextSpan(text: parts[1]),
+      TextSpan(text: parts[2], style: code),
       TextSpan(
         text: '\u00A0',
         // Only its width is wanted, never a taller line.
         style: code.copyWith(fontSize: gap / _space, height: .5),
       ),
-      TextSpan(text: formatAmount(money, cents: cents)),
+      TextSpan(text: parts[3]),
     ],
   );
 }
+
+/// [money] drawn the same way, its currency always named.
+TextSpan moneySpan(
+  MoneyViewData money, {
+  required TextStyle style,
+  bool signed = false,
+  bool cents = true,
+  Color? codeColor,
+}) => figureSpan(
+  formatMoney(money, signed: signed, cents: cents),
+  style: style,
+  codeColor: codeColor,
+);
 
 /// A figure that names its currency, at whatever size [style] is.
 ///

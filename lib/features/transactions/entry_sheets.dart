@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
+import '../../app/category_tones.dart';
+import '../../app/currencies.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../core/currency.dart';
 import '../../core/money.dart';
+import '../../widgets/entry_mark.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../accounts/account_mark.dart';
@@ -24,6 +28,16 @@ Future<T?> showEntrySheet<T>(BuildContext context, WidgetBuilder builder) =>
       ),
       builder: builder,
     );
+
+/// What a change leaves behind: what happened, and the way back.
+SnackBar changeReceipt(String said, {required VoidCallback onUndo}) => SnackBar(
+  content: Text(said),
+  duration: const Duration(seconds: 6),
+  // Flutter keeps a bar with an action until somebody answers it. Nothing is
+  // being asked here: the change is already kept, and this leaves by itself.
+  persist: false,
+  action: SnackBarAction(label: 'Undo', onPressed: onUndo),
+);
 
 /// The frame every one of those sheets shares: the question, a line about it
 /// when it needs one, and the ways to answer.
@@ -220,13 +234,49 @@ Future<String?> askAccount(
         ChoiceRow(
           title: account.name,
           mark: AccountMark(viewModel: viewModel, account: account, size: 32),
-          trailing: formatAmount(account.balance, cents: false),
+          trailing: viewModel.wordsFor(account.balance, cents: false),
           selected: account.id == current,
           onTap: () => Navigator.pop(sheet, account.id),
         ),
     ],
   ),
 );
+
+/// Which of [entries]. Touching one answers.
+Future<TransactionViewData?> askEntry(
+  BuildContext context, {
+  required String title,
+  required String detail,
+  required SpendWiseViewModel viewModel,
+  required Iterable<TransactionViewData> entries,
+}) {
+  final marks = EntryMarks(viewModel);
+  return showEntrySheet(
+    context,
+    (sheet) => EntrySheet(
+      title: title,
+      detail: detail,
+      children: [
+        for (final item in entries)
+          RegisterRow(
+            name: item.title,
+            meta:
+                '${DateFormat('d MMM').format(item.occurredAt.toLocal())} · '
+                '${item.accountName}',
+            amount: viewModel.wordsFor(item.amount.absolute),
+            amountColor: item.kind == TransactionKind.income
+                ? SpendWiseColors.keep
+                : SpendWiseColors.spend,
+            mark: marks.of(
+              item,
+              viewModel.tonesFor([item.category]).of(item.category),
+            ),
+            onTap: () => Navigator.pop(sheet, item),
+          ),
+      ],
+    ),
+  );
+}
 
 /// Who it was with, as the owner would write it.
 Future<String?> askName(
@@ -296,17 +346,14 @@ class _NameSheetState extends State<_NameSheet> {
   );
 }
 
-/// How much. [homeCurrency] is offered only where it is genuinely in question:
-/// a card in one currency charged in another, where the alert never states
-/// what the charge cost and only the owner can.
+/// How much. In the currency [current] is in, and no other: what a charge in
+/// another currency came to is asked by the cost sheet.
 Future<Money?> askAmount(
   BuildContext context, {
   required String title,
   required String action,
   required Money current,
   String? detail,
-  String? homeCurrency,
-  bool startAtHome = false,
 }) => showEntrySheet(
   context,
   (_) => _AmountSheet(
@@ -314,10 +361,64 @@ Future<Money?> askAmount(
     action: action,
     current: current,
     detail: detail,
-    homeCurrency: homeCurrency == current.currency ? null : homeCurrency,
-    startAtHome: startAtHome,
   ),
 );
+
+/// [money] as somebody would have typed it.
+String typedAmount(Money money) {
+  final digits = minorDigitsFor(money.currency);
+  final all = money.minorUnits.abs().toString().padLeft(digits + 1, '0');
+  final whole = all.substring(0, all.length - digits);
+  final rest = all.substring(all.length - digits);
+  return GroupedAmountFormatter.group(
+    int.parse('0$rest') == 0 ? whole : '$whole.$rest',
+  );
+}
+
+/// The one large field a figure is typed into, its currency standing in front.
+class AmountEntry extends StatelessWidget {
+  const AmountEntry({
+    super.key,
+    required this.controller,
+    required this.currency,
+    required this.onSubmitted,
+    this.onChanged,
+    this.hint,
+    this.error,
+    this.below = 20,
+  });
+
+  final TextEditingController controller;
+  final String currency;
+  final VoidCallback onSubmitted;
+  final ValueChanged<String>? onChanged;
+  final String? hint, error;
+
+  /// How much under the field has to stay above the keyboard with it.
+  final double below;
+
+  @override
+  Widget build(BuildContext context) => TextField(
+    controller: controller,
+    autofocus: true,
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    inputFormatters: [GroupedAmountFormatter()],
+    style: SpendWiseType.figure.copyWith(fontSize: 30),
+    scrollPadding: EdgeInsets.fromLTRB(20, 20, 20, below),
+    onChanged: onChanged,
+    onSubmitted: (_) => onSubmitted(),
+    decoration: InputDecoration(
+      prefixText: '$currency ',
+      prefixStyle: SpendWiseType.lead.copyWith(color: SpendWiseColors.dim),
+      hintText: hint,
+      hintStyle: SpendWiseType.figure.copyWith(
+        fontSize: 30,
+        color: SpendWiseColors.edge,
+      ),
+      errorText: error,
+    ),
+  );
+}
 
 class _AmountSheet extends StatefulWidget {
   const _AmountSheet({
@@ -325,41 +426,19 @@ class _AmountSheet extends StatefulWidget {
     required this.action,
     required this.current,
     required this.detail,
-    required this.homeCurrency,
-    required this.startAtHome,
   });
 
   final String title, action;
   final Money current;
-  final String? detail, homeCurrency;
-  final bool startAtHome;
+  final String? detail;
 
   @override
   State<_AmountSheet> createState() => _AmountSheetState();
 }
 
 class _AmountSheetState extends State<_AmountSheet> {
-  late String _currency = widget.startAtHome && widget.homeCurrency != null
-      ? widget.homeCurrency!
-      : widget.current.currency;
-  late final _amount = TextEditingController(text: _suggested);
+  late final _amount = TextEditingController(text: typedAmount(widget.current));
   String? _wrong;
-
-  /// The figure on file, and nothing at all in the other currency: forty-two
-  /// dollars offered as forty-two rupees is a wrong answer one tap from being
-  /// kept.
-  String get _suggested =>
-      _currency == widget.current.currency ? _written(widget.current) : '';
-
-  static String _written(Money money) {
-    final digits = minorDigitsFor(money.currency);
-    final all = money.minorUnits.abs().toString().padLeft(digits + 1, '0');
-    final whole = all.substring(0, all.length - digits);
-    final rest = all.substring(all.length - digits);
-    return GroupedAmountFormatter.group(
-      int.parse('0$rest') == 0 ? whole : '$whole.$rest',
-    );
-  }
 
   @override
   void dispose() {
@@ -368,7 +447,10 @@ class _AmountSheetState extends State<_AmountSheet> {
   }
 
   void _done() {
-    final typed = Money.tryParseTyped(_amount.text, currency: _currency);
+    final typed = Money.tryParseTyped(
+      _amount.text,
+      currency: widget.current.currency,
+    );
     if (typed == null || typed.isZero || typed.isNegative) {
       setState(() => _wrong = 'Enter an amount above zero.');
       return;
@@ -377,49 +459,21 @@ class _AmountSheetState extends State<_AmountSheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final home = widget.homeCurrency;
-    return EntrySheet(
-      title: widget.title,
-      detail: home == null
-          ? widget.detail
-          : 'Charged in ${widget.current.currency}, and the account keeps '
-                '$home. Give it in $home and the balance moves by what it '
-                'really cost.',
-      children: [
-        if (home != null) ...[
-          ViewToggle(
-            options: [widget.current.currency, home],
-            selected: _currency == home ? 1 : 0,
-            onSelected: (index) => setState(() {
-              _currency = index == 1 ? home : widget.current.currency;
-              _amount.text = _suggested;
-              _wrong = null;
-            }),
-          ),
-          const SizedBox(height: 14),
-        ],
-        TextField(
-          controller: _amount,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [GroupedAmountFormatter()],
-          style: SpendWiseType.figure.copyWith(fontSize: 30),
-          onChanged: (_) {
-            if (_wrong != null) setState(() => _wrong = null);
-          },
-          onSubmitted: (_) => _done(),
-          decoration: InputDecoration(
-            prefixText: '$_currency ',
-            prefixStyle: SpendWiseType.lead.copyWith(
-              color: SpendWiseColors.dim,
-            ),
-            errorText: _wrong,
-          ),
-        ),
-        const SizedBox(height: 18),
-        PrimaryAction(label: widget.action, onPressed: _done),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => EntrySheet(
+    title: widget.title,
+    detail: widget.detail,
+    children: [
+      AmountEntry(
+        controller: _amount,
+        currency: widget.current.currency,
+        error: _wrong,
+        onChanged: (_) {
+          if (_wrong != null) setState(() => _wrong = null);
+        },
+        onSubmitted: _done,
+      ),
+      const SizedBox(height: 18),
+      PrimaryAction(label: widget.action, onPressed: _done),
+    ],
+  );
 }

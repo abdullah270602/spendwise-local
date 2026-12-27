@@ -381,14 +381,15 @@ typedef BalanceMove = ({
 
 /// What there is to know before a cost is saved.
 final class CostPreview {
-  const CostPreview({required this.balances, this.matchId});
+  const CostPreview({required this.balances, this.matchIds = const []});
 
   /// Empty when the figure changes no balance.
   final List<BalanceMove> balances;
 
-  /// An entry of exactly this amount already on the same account, which is
-  /// probably the bank's own alert for the same money.
-  final String? matchId;
+  /// Entries of exactly this amount already on the same account, newest first
+  /// and at most three. One of them is probably the bank's own alert for the
+  /// same money.
+  final List<String> matchIds;
 
   bool get hasCorrection => balances.any((it) => it.correctionId != null);
 }
@@ -4450,7 +4451,7 @@ final class LocalLedger {
         row['id'] as String,
     };
     final balances = <BalanceMove>[];
-    String? match;
+    final matches = <String>[];
     for (final account in touched) {
       final effect = book.effectOn(now, account);
       if (effect == null) continue;
@@ -4479,23 +4480,27 @@ final class LocalLedger {
       final at = was.occurredAt.toLocal();
       final from = DateTime(at.year, at.month, at.day);
       final until = at.add(const Duration(days: 35));
-      match ??= book.transactions.reversed
-          .where(
-            (item) =>
-                item.id != id &&
-                item.kind != TransactionKind.transfer &&
-                item.accountId == account &&
-                item.debtId == null &&
-                item.other == null &&
-                !corrections.contains(item.id) &&
-                book.effectOn(item, account) == effect &&
-                !item.occurredAt.isBefore(from) &&
-                !item.occurredAt.isAfter(until),
-          )
-          .firstOrNull
-          ?.id;
+      matches.addAll(
+        book.transactions
+            .where(
+              (item) =>
+                  item.id != id &&
+                  item.kind != TransactionKind.transfer &&
+                  item.accountId == account &&
+                  item.debtId == null &&
+                  item.other == null &&
+                  !corrections.contains(item.id) &&
+                  book.effectOn(item, account) == effect &&
+                  !item.occurredAt.isBefore(from) &&
+                  !item.occurredAt.isAfter(until),
+            )
+            .map((item) => item.id),
+      );
     }
-    return CostPreview(balances: balances, matchId: match);
+    return CostPreview(
+      balances: balances,
+      matchIds: matches.take(3).toList(growable: false),
+    );
   }
 
   /// Records what a charge cost, or the missing side of a move, and hands back
@@ -4591,7 +4596,8 @@ final class LocalLedger {
     final move = of(TransactionKind.transfer);
     final out = of(TransactionKind.expense), into = of(TransactionKind.income);
     late final CanonicalTransaction keep, drop;
-    late final Money amount, other;
+    late final Money amount;
+    late final Money? other;
     if (move != null) {
       final leg = pair.firstWhere((item) => item != move);
       final figure = own(leg);
@@ -4600,10 +4606,18 @@ final class LocalLedger {
         TransactionKind.income => leg.accountId == move.toAccountId,
         TransactionKind.transfer => false,
       };
-      if (!fits || figure == null || figure.currency == move.amount.currency) {
+      if (!fits || figure == null) {
         throw const FormatException('These two cannot be made into one.');
       }
-      (keep, drop, amount, other) = (move, leg, figure, move.amount);
+      (keep, drop, amount, other) = (
+        move,
+        leg,
+        figure,
+        [
+          move.amount,
+          ?move.other,
+        ].where((it) => it.currency != figure.currency).firstOrNull,
+      );
     } else if (out != null && into != null) {
       final left = own(out), arrived = own(into);
       if (left == null ||
@@ -4615,7 +4629,11 @@ final class LocalLedger {
       }
       (keep, drop, amount, other) = (out, into, left, arrived);
     } else {
-      final charge = pair.where((item) => own(item) == null).firstOrNull;
+      // One already answered is still the charge: the figure given for it may
+      // have been a guess, and this is the bank saying the real one.
+      final charge = pair
+          .where((item) => own(item) == null || item.other != null)
+          .firstOrNull;
       final bank = pair.where((item) => item != charge).firstOrNull;
       final figure = bank == null ? null : own(bank);
       if (charge == null ||
@@ -4633,11 +4651,17 @@ final class LocalLedger {
       );
     }
 
+    if (other == null) {
+      throw const FormatException('These two cannot be made into one.');
+    }
+
     final undo = _remember([a, b]);
     runAtomic(() {
       if (out != null && into != null) {
         _db.execute(
           "UPDATE transactions SET kind = 'transfer', account_id = NULL, "
+          // It was called after whoever the bank thought was paid. Nobody was.
+          'description = NULL, '
           'from_account_id = ?, to_account_id = ?, category = NULL, '
           'category_id = NULL, category_rule_id = NULL WHERE id = ?',
           [out.accountId, into.accountId, keep.id],

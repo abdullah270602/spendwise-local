@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/subscriptions.dart';
 import '../../domain/subscriptions/subscription.dart';
 import '../shell/spendwise_view_model.dart';
-import '../transactions/transaction_details_screen.dart' show changeReceipt;
+import '../transactions/entry_sheets.dart' show changeReceipt;
 import 'renewals.dart';
 
 /// Takes the owner's word that [item] is over, and offers the way back.

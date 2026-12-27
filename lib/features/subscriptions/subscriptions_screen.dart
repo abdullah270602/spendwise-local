@@ -11,7 +11,7 @@ import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
 import '../transactions/entry_parts.dart';
-import '../transactions/transaction_details_screen.dart' show changeReceipt;
+import '../transactions/entry_sheets.dart' show changeReceipt;
 import 'renewal_tray.dart';
 import 'renewals.dart';
 import 'subscription_answers.dart';

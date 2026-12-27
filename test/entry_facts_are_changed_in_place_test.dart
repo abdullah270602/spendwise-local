@@ -7,6 +7,8 @@ import 'package:spendwise/domain/domain.dart' as domain;
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
 import 'package:spendwise/features/transactions/transaction_details_screen.dart';
 
+import 'support/money.dart';
+
 /// Correcting an entry used to mean an edit icon and a form restating
 /// everything on the screen underneath it. Each fact is its own control now:
 /// touching it asks for that one thing, keeps it at once, and can be undone.
@@ -244,18 +246,32 @@ void main() {
     tester,
   ) async {
     await open(tester, currency: 'USD');
-    await tap(tester, find.text('Enter what it cost in PKR'));
+    expect(find.textContaining('Not counted yet.'), findsOneWidget);
+    expect(find.text('Balance'), findsNothing, reason: 'it moved none');
+    await tap(tester, find.text('Add cost'));
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
       isEmpty,
       reason: 'the dollar figure offered as rupees is a wrong answer',
     );
     await tester.enterText(find.byType(TextField), '42,000');
-    await tap(tester, find.text('Change the amount'));
+    await tester.pumpAndSettle();
+    await tap(tester, find.text(joined('Count PKR 42,000')));
 
     expect(now().amount.currency, 'PKR');
     expect(now().amount.minorUnits, -4200000);
-    expect(find.textContaining('Charged in'), findsNothing);
+    expect(find.textContaining('Not counted yet.'), findsNothing);
+
+    // Both figures stay, and each is the way to put itself right.
+    expect(find.text(joined('−PKR 42,000')), findsOneWidget);
+    await tap(tester, find.text(joined('USD 15,000')));
+    await tester.enterText(find.byType(TextField), '150');
+    await tap(tester, find.text('Change the amount'));
+    expect(now().amount.minorUnits, -4200000);
+    expect(now().other!.minorUnits, 15000);
+    await undo(tester);
+    expect(now().amount.minorUnits, -4200000);
+    expect(now().other!.minorUnits, 1500000);
   });
 
   for (final kind in domain.TransactionKind.values) {

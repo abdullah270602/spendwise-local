@@ -210,9 +210,34 @@ void main() {
       spend(560001, 3);
       spend(560000, 36);
       spend(560000, -2);
-      expect(ledger.previewCost(id, cost).matchId, isNull);
+      expect(ledger.previewCost(id, cost).matchIds, isEmpty);
       final match = spend(560000, 35);
-      expect(ledger.previewCost(id, cost).matchId, match);
+      expect(ledger.previewCost(id, cost).matchIds, [match]);
+      // Newest first, and never more than somebody can choose between.
+      final more = [for (var day = 1; day <= 3; day++) spend(560000, day)];
+      expect(ledger.previewCost(id, cost).matchIds, [match, more[2], more[1]]);
+    });
+
+    test('and is joined even after a guess was given for it', () {
+      final (:ledger, :card, wallet: _) = book();
+      final id = chargeOn(ledger);
+      ledger.priceTransaction(id, const Money(minorUnits: 550000));
+      final bank = ledger.addManualTransaction(
+        kind: TransactionKind.expense,
+        amountMinor: 560000,
+        occurredAt: day.add(const Duration(days: 1)),
+        accountId: card,
+        description: 'Card settlement',
+        categoryId: 'other',
+      );
+      expect(ledger.previewCost(id, cost).matchIds, [bank]);
+      final undo = ledger.joinTransactions(id, bank);
+      final entry = ledger.snapshot().transactions.single;
+      expect((entry.id, entry.amount, entry.other), (bank, cost, usd20));
+      expect(ledger.snapshot().accountBalanceMinor(card), 9440000);
+      undo();
+      expect(ledger.snapshot().transactions, hasLength(2));
+      expect(find(ledger, id).amount, const Money(minorUnits: 550000));
     });
 
     test('and becomes one entry that neither alert can undo', () {
@@ -221,7 +246,7 @@ void main() {
       const settled = 'PKR 5,600.00 debited at A SHOP A/C xxx9001';
       final later = day.add(const Duration(days: 3));
       alert(ledger, 'north', settled, later);
-      final bank = ledger.previewCost(id, cost).matchId!;
+      final bank = ledger.previewCost(id, cost).matchIds.single;
 
       final undo = ledger.joinTransactions(id, bank);
       void one() {
@@ -330,7 +355,7 @@ void main() {
         accountId: card,
       );
       const arrived = Money(minorUnits: 13750000);
-      expect(ledger.previewCost(id, arrived).matchId, income);
+      expect(ledger.previewCost(id, arrived).matchIds, [income]);
       ledger.joinTransactions(id, income);
       final now = ledger.snapshot();
       expect(now.transactions.single.id, id);
