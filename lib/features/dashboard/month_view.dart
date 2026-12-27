@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import '../../core/debt_kind.dart';
+import '../../app/money_words.dart';
 import '../shell/spendwise_view_model.dart';
 import 'home_savings.dart';
 import 'month_trail.dart';
@@ -25,6 +25,8 @@ class MonthView {
     required this.height,
     this.loans = const {},
     this.memory,
+    this.named = false,
+    this.marked = false,
   });
 
   final HomeFigures figures;
@@ -45,6 +47,19 @@ class MonthView {
   /// Whose month this is. A picture that comes back to the same one goes on
   /// from what it last showed.
   final Object? memory;
+
+  /// Whether the figure at the top says which currency it is, because there is
+  /// more than one it could be; and whether every other does too, because this
+  /// is not the one that goes without saying.
+  final bool named, marked;
+
+  /// An amount in this month's currency, as it is written in a sentence.
+  String words(int minor, {bool cents = false}) => marked
+      ? formatMoney(money(minor), cents: cents)
+      : formatMinor(minor, cents: cents);
+
+  MoneyViewData money(int minor) =>
+      MoneyViewData(minor, currency: figures.currency);
 
   /// Every evening, added up.
   late final List<MonthSum> evenings = () {
@@ -86,6 +101,13 @@ class MonthView {
   /// Turned into another currency: still the owner's, and no longer this.
   int exchangedOf(MonthSum at) => at.exchanged < 0 ? 0 : at.exchanged;
 
+  /// Turned into this one out of another. It did not come in, but there is as
+  /// much more to divide.
+  int arrivedOf(MonthSum at) => at.exchanged < 0 ? -at.exchanged : 0;
+
+  /// All there was, which the coins are.
+  int wholeOf(MonthSum at) => at.received + arrivedOf(at);
+
   int asideOf(MonthSum at) => savingOf(at) + loanOf(at) + exchangedOf(at);
   int leftOf(MonthSum at) => at.kept - savingOf(at);
 
@@ -94,14 +116,16 @@ class MonthView {
   late final String? asideName = () {
     if (!hasShare) return null;
     final lending = evenings.any((at) => loanOf(at) > 0);
+    final exchanging = evenings.any((at) => exchangedOf(at) > 0);
+    final saving = evenings.any((at) => savingOf(at) > 0);
+    // Three reasons are too many for the room there is under a stack.
+    if (exchanging) return saving || lending ? 'Set aside' : 'Exchanged';
     final names = [
-      if (evenings.any((at) => savingOf(at) > 0))
-        lending || style.namesTheSaving ? 'saved' : 'set aside',
+      if (saving) lending || style.namesTheSaving ? 'saved' : 'set aside',
       if (lending) ...[
         if (loans.contains(DebtKind.lent) || loans.isEmpty) 'lent',
         if (loans.contains(DebtKind.borrowed)) 'paid back',
       ],
-      if (evenings.any((at) => exchangedOf(at) > 0)) 'exchanged',
     ];
     if (names.isEmpty) return null;
     final last = names.removeLast();
@@ -109,6 +133,7 @@ class MonthView {
     return name[0].toUpperCase() + name.substring(1);
   }();
 
-  /// Whether anything has come in. Asked of the period, never of the day.
-  bool get hasShare => figures.received > 0;
+  /// Whether there is anything to divide. Asked of the period, never of the
+  /// day.
+  bool get hasShare => figures.received > 0 || figures.exchanged < 0;
 }

@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../app/currencies.dart';
 import '../../app/category_tones.dart';
+import '../../app/money_words.dart';
 import '../../app/theme.dart';
+import '../../widgets/currency_kit.dart';
 import '../../widgets/entry_mark.dart';
 import '../../widgets/glaze_kit.dart';
+import '../../widgets/money_figure.dart';
 import '../../widgets/shape_kit.dart';
+import '../../widgets/waiting_line.dart';
 import '../accounts/account_mark.dart';
 import '../capture/capture_state.dart';
 import '../settings/home_period_screen.dart';
@@ -14,6 +19,7 @@ import '../shell/spendwise_view_model.dart';
 import '../subscriptions/ways_in.dart';
 import '../tour/spotlight.dart';
 import '../transactions/ledger_screen.dart';
+import 'currency_strip.dart';
 import 'home_categories.dart';
 import 'home_savings.dart';
 import 'coins/home_coins.dart';
@@ -25,7 +31,7 @@ export 'month_trail.dart' show dayName;
 /// Home is one figure and one picture: what is still yours, and the coins it
 /// is counted in. Everything beneath is there because it was asked for or
 /// because it would otherwise look like spending.
-class DashboardScreen extends StatelessWidget {
+class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
     super.key,
     required this.viewModel,
@@ -44,6 +50,25 @@ class DashboardScreen extends StatelessWidget {
   final VoidCallback? onOpenReview;
 
   @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  /// The currency Home has been turned to. Never kept: it always opens on the
+  /// one that leads.
+  String? _turned;
+
+  SpendWiseViewModel get viewModel => widget.viewModel;
+
+  void _turn(String currency) {
+    HapticFeedback.selectionClick();
+    setState(() => _turned = currency);
+  }
+
+  /// Where a figure nobody has given yet is given.
+  void _openWaiting(List<TransactionViewData> entries) => widget.onSeeLedger();
+
+  @override
   Widget build(BuildContext context) {
     // Home resolves a window of its own and asks every question against that
     // one. Figures, coins, categories and moves all read [figures.from] and
@@ -51,14 +76,36 @@ class DashboardScreen extends StatelessWidget {
     final now = DateTime.now();
     final period = viewModel.uiHomePeriod;
     final month = period.label(now);
-    final figures = homeFigures(viewModel, now: now);
-    final anything = figures.received != 0 || figures.spent != 0;
+    final home = viewModel.homeCurrency;
+    final several = viewModel.keepsManyCurrencies;
+    final turns = several && viewModel.homeShowsAllCurrencies;
+    final currency = turns && viewModel.currencies.contains(_turned)
+        ? _turned!
+        : home;
+    final figures = homeFigures(viewModel, now: now, currency: currency);
+    final anything =
+        figures.received != 0 || figures.spent != 0 || figures.exchanged != 0;
+    bool inside(TransactionViewData item) {
+      final local = item.occurredAt.toLocal();
+      return !local.isBefore(figures.from) && local.isBefore(figures.to);
+    }
+
+    // It is this month's figures that leave them out, and only the leading
+    // currency's say so: which other one they will turn out to be in is not
+    // known until they are answered.
+    final waiting = currency == home
+        ? viewModel.waitingEntries().where(inside).toList()
+        : const <TransactionViewData>[];
 
     final categoryStyle = HomeCategories.fromId(
       viewModel.uiViewPreference('home_categories'),
     );
     final categories = categoriesForHome(
-      viewModel.uiCategorySpendingIn(from: figures.from, to: figures.to),
+      viewModel.uiCategorySpendingIn(
+        from: figures.from,
+        to: figures.to,
+        currency: currency,
+      ),
       categoryStyle,
     );
     final tones = viewModel.tonesFor(categories.map((item) => item.category));
@@ -74,13 +121,14 @@ class DashboardScreen extends StatelessWidget {
       viewModel.uiViewPreference('home_savings'),
       legacyOn: viewModel.uiShowSavingsOnHome,
     );
-    final ownMoves = viewModel.transactions.where((item) {
-      final local = item.occurredAt.toLocal();
-      return item.kind == TransactionKind.transfer &&
-          item.countsIn(figures.currency) &&
-          !local.isBefore(figures.from) &&
-          local.isBefore(figures.to);
-    }).toList();
+    final ownMoves = viewModel.transactions
+        .where(
+          (item) =>
+              item.kind == TransactionKind.transfer &&
+              item.countsIn(currency) &&
+              inside(item),
+        )
+        .toList();
 
     // The coins take a share of the screen rather than a number of pixels, and
     // a smaller share when there are rows to make room for.
@@ -93,6 +141,26 @@ class DashboardScreen extends StatelessWidget {
         : (usable * .28).clamp(176.0, 240.0);
 
     const side = EdgeInsets.symmetric(horizontal: SpendWiseTheme.gutter);
+    final strip = !turns
+        ? null
+        : Padding(
+            padding: side,
+            child: CurrencyStrip(
+              viewModel: viewModel,
+              selected: currency,
+              onSelected: _turn,
+            ),
+          );
+    // What is under it follows at the pace the old lines leave, or it would be
+    // read through them.
+    Widget turning(Widget child) {
+      final turned = Turning(turn: currency, child: child);
+      return SliverToBoxAdapter(child: turns ? Growing(child: turned) : turned);
+    }
+
+    final waitingLine = waiting.isEmpty
+        ? null
+        : WaitingLine(waiting: waiting, onTap: () => _openWaiting(waiting));
 
     return SafeArea(
       bottom: false,
@@ -103,14 +171,22 @@ class DashboardScreen extends StatelessWidget {
               viewModel.accounts.isNotEmpty)
             SliverToBoxAdapter(child: _TourOffer(viewModel: viewModel)),
           if (!anything) ...[
-            SliverToBoxAdapter(child: _rest(month)),
-            if (extra == HomeSavingsExtra.balance)
-              SliverToBoxAdapter(child: _savings()),
+            turning(_rest(month, turns ? currency : null)),
+            if (strip != null) SliverToBoxAdapter(child: strip),
+            if (extra == HomeSavingsExtra.balance) turning(_savings(currency)),
+            if (waitingLine != null)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: side.copyWith(top: 12),
+                  child: waitingLine,
+                ),
+              ),
           ] else ...[
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.only(top: 18),
                 child: HomeCoins(
+                  within: turns ? _within(period, month) : null,
                   view: MonthView(
                     figures: figures,
                     trail: monthTrail(viewModel, figures),
@@ -119,10 +195,13 @@ class DashboardScreen extends StatelessWidget {
                     height: height,
                     loans: loansIn(viewModel, figures),
                     memory: viewModel,
+                    named: several,
+                    marked: currency != home,
                   ),
                 ),
               ),
             ),
+            if (strip != null) SliverToBoxAdapter(child: strip),
             if (categories.isNotEmpty)
               SliverPadding(
                 padding: side.copyWith(top: 34),
@@ -143,29 +222,38 @@ class DashboardScreen extends StatelessWidget {
                   ),
                 ),
               ),
-            SliverPadding(
-              padding: side.copyWith(top: categories.isEmpty ? 0 : 8),
-              sliver: SliverList.builder(
-                itemCount: categories.length,
-                itemBuilder: (context, index) => CategoryRow(
-                  key: ValueKey(categories[index].category),
-                  item: categories[index],
-                  color: categoryColor(categories[index], tones),
-                  onTap: () {
-                    ledgerCategoryRequest.value = categories[index].category;
-                    onSeeLedger();
-                  },
+            if (categories.isNotEmpty)
+              turning(
+                Padding(
+                  padding: side.copyWith(top: 8),
+                  child: Column(
+                    children: [
+                      for (final item in categories)
+                        CategoryRow(
+                          key: ValueKey(item.category),
+                          item: item,
+                          color: categoryColor(item, tones),
+                          named: currency != home,
+                          onTap: () {
+                            ledgerCategoryRequest.value = item.category;
+                            widget.onSeeLedger();
+                          },
+                        ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            if (extra == HomeSavingsExtra.balance)
-              SliverToBoxAdapter(child: _savings()),
-            SliverToBoxAdapter(
-              child: _AsideNotes(
+            if (extra == HomeSavingsExtra.balance) turning(_savings(currency)),
+            turning(
+              _AsideNotes(
                 viewModel: viewModel,
+                currency: currency,
                 moves: ownMoves,
+                exchanges: exchangesIn(viewModel, figures),
                 putAway: extra == HomeSavingsExtra.moved ? figures.saved : 0,
-                onTap: onOpenAccounts,
+                waiting: waitingLine,
+                top: turns && categories.isEmpty ? 12 : 30,
+                onTap: widget.onOpenAccounts,
               ),
             ),
           ],
@@ -242,8 +330,8 @@ class DashboardScreen extends StatelessWidget {
             ),
           ),
         ),
-        if (onOpenReview case final open?)
-          ReviewChip(count: decisions, onTap: open),
+        if (widget.onOpenReview case final open?)
+          ReviewChip(count: widget.decisions, onTap: open),
         IconButton(
           onPressed: () => Navigator.push(
             context,
@@ -258,8 +346,19 @@ class DashboardScreen extends StatelessWidget {
     ),
   );
 
-  Widget _rest(String month) => RestState(
-    headline: 'Nothing has moved in $month yet.',
+  /// The stretch of time joined to the words before it: " in December".
+  static String _within(HomePeriod period, String month) =>
+      switch (period.kind) {
+        HomePeriodKind.calendarMonth => ' in $month',
+        HomePeriodKind.dayRange => ', $month',
+        _ => ' in the ${month.toLowerCase()}',
+      };
+
+  /// With one [currency] shown of several, it is only that one that rests.
+  Widget _rest(String month, String? currency) => RestState(
+    headline: currency == null
+        ? 'Nothing has moved in $month yet.'
+        : 'No ${currencyWord(currency)} have moved in $month yet.',
     // The promise is only worth making when something is being read.
     detail: !viewModel.notificationAccessGranted
         ? 'Turn on notification access and SpendWise will start '
@@ -278,8 +377,11 @@ class DashboardScreen extends StatelessWidget {
         : null,
   );
 
-  Widget _savings() =>
-      _SavingsStrip(viewModel: viewModel, onTap: onOpenAccounts);
+  Widget _savings(String currency) => _SavingsStrip(
+    viewModel: viewModel,
+    currency: currency,
+    onTap: widget.onOpenAccounts,
+  );
 }
 
 /// The tone a category is drawn in.
@@ -297,10 +399,14 @@ class CategoryRow extends StatelessWidget {
     required this.item,
     required this.color,
     required this.onTap,
+    this.named = false,
   });
 
   final CategorySpendViewData item;
   final Color color;
+
+  /// Whether it says which currency it is in.
+  final bool named;
   final VoidCallback onTap;
 
   @override
@@ -337,14 +443,20 @@ class CategoryRow extends StatelessWidget {
               constraints: BoxConstraints(
                 maxWidth: MediaQuery.sizeOf(context).width * .4,
               ),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: AnimatedMinor(
-                  item.amount.minorUnits,
-                  cents: false,
-                  style: SpendWiseType.rowStrong,
-                ),
-              ),
+              child: named
+                  ? MoneyFigure(
+                      item.amount,
+                      cents: false,
+                      style: SpendWiseType.rowStrong,
+                    )
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: AnimatedMinor(
+                        item.amount.minorUnits,
+                        cents: false,
+                        style: SpendWiseType.rowStrong,
+                      ),
+                    ),
             ),
           ],
         ),
@@ -356,16 +468,21 @@ class CategoryRow extends StatelessWidget {
 /// The savings balance, when asked for. It sits apart from the coins because
 /// money set aside is neither kept nor spent this month.
 class _SavingsStrip extends StatelessWidget {
-  const _SavingsStrip({required this.viewModel, required this.onTap});
+  const _SavingsStrip({
+    required this.viewModel,
+    required this.currency,
+    required this.onTap,
+  });
 
   final SpendWiseViewModel viewModel;
+  final String currency;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final home = savingsIn(viewModel, viewModel.homeCurrency);
+    final kept = savingsIn(viewModel, currency);
     final savings = viewModel.accounts
-        .where((account) => home.contains(account.id))
+        .where((account) => kept.contains(account.id))
         .toList();
     if (savings.isEmpty) return const SizedBox.shrink();
     final total = savings.fold<int>(
@@ -384,13 +501,7 @@ class _SavingsStrip extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Eyebrow(
-              'Savings',
-              trailing: Text(
-                formatMinor(total, cents: false),
-                style: SpendWiseType.rowStrong,
-              ),
-            ),
+            Eyebrow('Savings', trailing: _figure(total)),
             const SizedBox(height: 8),
             for (final account in savings)
               Padding(
@@ -411,10 +522,7 @@ class _SavingsStrip extends StatelessWidget {
                         style: SpendWiseType.row,
                       ),
                     ),
-                    Text(
-                      formatMinor(account.balance.minorUnits, cents: false),
-                      style: SpendWiseType.rowStrong,
-                    ),
+                    _figure(account.balance.minorUnits),
                   ],
                 ),
               ),
@@ -428,6 +536,16 @@ class _SavingsStrip extends StatelessWidget {
       ),
     );
   }
+
+  Widget _figure(int minor) {
+    final money = MoneyViewData(minor, currency: currency);
+    return currency == viewModel.homeCurrency
+        ? Text(
+            formatAmount(money, cents: false),
+            style: SpendWiseType.rowStrong,
+          )
+        : MoneyFigure(money, cents: false, style: SpendWiseType.rowStrong);
+  }
 }
 
 /// Money that moved without being spending: put away, lent, owed, held, or
@@ -435,23 +553,34 @@ class _SavingsStrip extends StatelessWidget {
 class _AsideNotes extends StatelessWidget {
   const _AsideNotes({
     required this.viewModel,
+    required this.currency,
     required this.moves,
+    required this.exchanges,
     required this.putAway,
+    required this.waiting,
+    required this.top,
     required this.onTap,
   });
 
   final SpendWiseViewModel viewModel;
+  final String currency;
   final List<TransactionViewData> moves;
+  final List<({bool out, int minor, MoneyViewData other})> exchanges;
 
   /// Net into savings this period, or zero when it was not asked for.
   final int putAway;
+
+  /// What the month leaves out, said before anything it holds.
+  final Widget? waiting;
+
+  /// How far under what is above it this begins.
+  final double top;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final home = viewModel.homeCurrency;
     final open = viewModel.uiDebts.where(
-      (item) => !item.isSettled && item.outstanding.currency == home,
+      (item) => !item.isSettled && item.outstanding.currency == currency,
     );
     int owing(DebtKind kind) => open
         .where((item) => item.kind == kind)
@@ -460,51 +589,81 @@ class _AsideNotes extends StatelessWidget {
       0,
       (sum, item) => sum + item.amount.minorUnits.abs(),
     );
+    MoneyViewData money(int minor) => MoneyViewData(minor, currency: currency);
+    final strong = SpendWiseType.rowStrong.copyWith(color: SpendWiseColors.fg);
     final lines = [
-      (
-        putAway.abs(),
-        putAway < 0 ? 'taken back out of savings' : 'put away this period',
-      ),
-      (owing(DebtKind.lent), 'out on loan'),
-      (owing(DebtKind.borrowed), 'you owe'),
-      (owing(DebtKind.holding), 'held for someone else'),
-      (moved, 'moved between your own accounts'),
-    ].where((line) => line.$1 > 0).toList();
-    if (lines.isEmpty) return const SizedBox.shrink();
+      for (final (minor, tail) in [
+        (
+          putAway.abs(),
+          putAway < 0 ? 'taken back out of savings' : 'put away this period',
+        ),
+        (owing(DebtKind.lent), 'out on loan'),
+        (owing(DebtKind.borrowed), 'you owe'),
+        (owing(DebtKind.holding), 'held for someone else'),
+        (moved, 'moved between your own accounts'),
+      ])
+        if (minor > 0)
+          (
+            currency == viewModel.homeCurrency
+                ? TextSpan(
+                    text: formatMinor(minor, cents: false),
+                    style: strong,
+                  )
+                : moneySpan(money(minor), cents: false, style: strong),
+            tail,
+          ),
+      // Both sides are named, the leading currency too.
+      for (final (:out, :minor, :other) in exchanges)
+        (
+          moneySpan(money(minor), cents: false, style: strong),
+          'exchanged ${out ? 'for' : 'from'} '
+              '${formatMoney(other, cents: false)}',
+        ),
+    ];
+    if (lines.isEmpty && waiting == null) return const SizedBox.shrink();
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         SpendWiseTheme.gutter,
-        30,
+        top,
         SpendWiseTheme.gutter,
         0,
       ),
-      child: Pressable(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final (amount, tail) in lines)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: '${formatMinor(amount, cents: false)} ',
-                        style: SpendWiseType.rowStrong.copyWith(
-                          color: SpendWiseColors.fg,
-                        ),
-                      ),
-                      TextSpan(text: tail, style: SpendWiseType.body),
-                    ],
-                  ),
-                ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ?waiting,
+          // On one line it brings its own room, in the height a thumb needs.
+          if (waiting != null && typeStacks(context))
+            const SizedBox(height: 12),
+          if (lines.isNotEmpty)
+            Pressable(
+              onTap: onTap,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final (figure, tail) in lines)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: _line(figure, tail),
+                    ),
+                ],
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
+  }
+
+  static Widget _line(TextSpan figure, String tail) {
+    final said = TextSpan(
+      children: [
+        figure,
+        TextSpan(text: ' ', style: figure.style),
+        TextSpan(text: tail, style: SpendWiseType.body),
+      ],
+    );
+    return Text.rich(said, semanticsLabel: spoken(said.toPlainText()));
   }
 }
 

@@ -132,9 +132,9 @@ class MonthCoins {
   final ends = <int>[];
 
   static List<Evening> _count(MonthView view) {
-    var most = math.max(1, view.figures.received);
+    var most = math.max(1, view.wholeOf(view.on(null)));
     for (final at in view.evenings) {
-      most = math.max(most, math.max(at.received, at.spent));
+      most = math.max(most, math.max(view.wholeOf(at), at.spent));
     }
     // Rounding may not empty a place that has something in it.
     int coins(int minor) =>
@@ -143,7 +143,7 @@ class MonthCoins {
       for (final at in view.evenings)
         () {
           final kept = view.leftOf(at);
-          final came = coins(at.received);
+          final came = coins(view.wholeOf(at));
           var aside = coins(view.asideOf(at)), gone = coins(at.spent);
           var left = 0;
           if (kept >= 0) {

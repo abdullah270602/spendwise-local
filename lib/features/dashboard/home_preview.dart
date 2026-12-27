@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/currencies.dart';
 import '../../app/category_tones.dart';
 import '../../app/theme.dart';
 import '../../widgets/shape_kit.dart';
@@ -57,6 +58,7 @@ class HomePreview extends StatelessWidget {
             style: style,
             height: 132,
             loans: loansIn(viewModel, figures),
+            named: viewModel.keepsManyCurrencies,
           ),
           gutter: 0,
           figure: SpendWiseType.figure,

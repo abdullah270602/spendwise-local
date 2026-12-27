@@ -5,8 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../widgets/steady_drag.dart';
+import '../../../app/money_words.dart';
 import '../../../app/motion.dart';
 import '../../../app/theme.dart';
+import '../../../widgets/currency_kit.dart';
+import '../../../widgets/money_figure.dart';
 import '../../../widgets/shape_kit.dart';
 import '../month_trail.dart';
 import '../month_view.dart';
@@ -22,6 +25,7 @@ class HomeCoins extends StatefulWidget {
     this.gutter = SpendWiseTheme.gutter,
     this.figure = SpendWiseType.hero,
     this.name,
+    this.within,
     this.touch = true,
   });
 
@@ -33,6 +37,11 @@ class HomeCoins extends StatefulWidget {
 
   /// What stretch of time this is, where the screen does not say.
   final String? name;
+
+  /// The same, joined to the words before it: " in December". The figure is
+  /// then only what is left, because something under it says what there is to
+  /// spend.
+  final String? within;
 
   /// Whether a finger can go back through the days. A preview only shows.
   final bool touch;
@@ -61,6 +70,8 @@ class HomeCoinsState extends State<HomeCoins> {
         ? 'Gone'
         : left < 0
         ? 'Overspent'
+        : widget.within != null
+        ? 'Left'
         : view.savingOf(at) > 0
         ? 'Available'
         : 'Still yours';
@@ -71,22 +82,35 @@ class HomeCoinsState extends State<HomeCoins> {
       children: [
         Padding(
           padding: side,
-          child: _Figure(
-            label: on == null ? label : '$label, $on',
-            minor: view.hasShare ? left : at.spent,
-            style: widget.figure.copyWith(
-              color: view.hasShare && left >= 0
-                  ? SpendWiseColors.fg
-                  : SpendWiseColors.spend,
+          child: Turning(
+            turn: view.figures.currency,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _Figure(
+                  label: on == null
+                      ? '$label${widget.within ?? ''}'
+                      : '$label, $on',
+                  view: view,
+                  named: view.named,
+                  minor: view.hasShare ? left : at.spent,
+                  style: widget.figure.copyWith(
+                    color: view.hasShare && left >= 0
+                        ? SpendWiseColors.fg
+                        : SpendWiseColors.spend,
+                  ),
+                  brisk: held,
+                ),
+                const SizedBox(height: 4),
+                view.hasShare
+                    ? _CameIn(view, at, brisk: held)
+                    : Text(
+                        'Nothing has come in yet',
+                        style: SpendWiseType.eyebrow,
+                      ),
+              ],
             ),
-            brisk: held,
           ),
-        ),
-        Padding(
-          padding: side.copyWith(top: 4),
-          child: view.hasShare
-              ? _CameIn(at.received, brisk: held)
-              : Text('Nothing has come in yet', style: SpendWiseType.eyebrow),
         ),
         CoinTable(
           view: view,
@@ -94,29 +118,41 @@ class HomeCoinsState extends State<HomeCoins> {
           onDay: widget.touch ? (day) => setState(() => _day = day) : null,
           captions: Padding(
             padding: side,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _caption(view.hasShare && left <= 0 ? 'Nothing left' : 'Left'),
-                if (aside != null)
-                  view.style.namesTheSaving && view.savingOf(view.on(null)) > 0
+            child: Turning(
+              turn: view.figures.currency,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _caption(
+                    view.hasShare && left <= 0 ? 'Nothing left' : 'Left',
+                  ),
+                  if (aside != null)
+                    view.style.namesTheSaving &&
+                            view.savingOf(view.on(null)) > 0
+                        ? _caption(
+                            'Saved',
+                            minor: view.savingOf(at),
+                            color: SpendWiseColors.mine,
+                            brisk: held,
+                            more: [
+                              if (view.loanOf(at) case final lent when lent > 0)
+                                'and ${view.words(lent)} lent',
+                              if (view.exchangedOf(at) case final sold
+                                  when sold > 0)
+                                'and ${view.words(sold)} exchanged',
+                            ],
+                          )
+                        : _caption(aside),
+                  view.hasShare && view.figures.spent > 0
                       ? _caption(
-                          'Saved',
-                          minor: view.savingOf(at),
-                          color: SpendWiseColors.mine,
+                          'Gone',
+                          minor: at.spent,
+                          color: SpendWiseColors.spend,
                           brisk: held,
-                          more: view.loanOf(at),
                         )
-                      : _caption(aside),
-                view.hasShare && view.figures.spent > 0
-                    ? _caption(
-                        'Gone',
-                        minor: at.spent,
-                        color: SpendWiseColors.spend,
-                        brisk: held,
-                      )
-                    : _caption(view.hasShare ? 'Nothing gone' : 'Gone'),
-              ],
+                      : _caption(view.hasShare ? 'Nothing gone' : 'Gone'),
+                ],
+              ),
             ),
           ),
         ),
@@ -131,28 +167,43 @@ class HomeCoinsState extends State<HomeCoins> {
     int? minor,
     Color? color,
     bool brisk = false,
-    int more = 0,
+    List<String> more = const [],
   }) => Expanded(
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: minor == null
-          ? Text(
-              label,
-              textAlign: TextAlign.center,
-              style: SpendWiseType.eyebrow,
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: SpendWiseType.eyebrow,
+                ),
+                // Another currency may have an amount here, and turning to it
+                // must not move what is touched to do so.
+                if (widget.within != null) ...[
+                  const SizedBox(height: 1),
+                  const ExcludeSemantics(
+                    child: Text('', style: SpendWiseType.amount),
+                  ),
+                ],
+              ],
             )
           : Column(
               children: [
                 _Figure(
                   label: label,
+                  view: widget.view,
+                  named: widget.view.marked,
                   minor: minor,
                   style: SpendWiseType.amount.copyWith(color: color),
                   brisk: brisk,
                   centred: true,
                 ),
-                if (more > 0)
+                for (final line in more)
                   Text(
-                    'and ${formatMinor(more, cents: false)} lent',
+                    line,
                     textAlign: TextAlign.center,
                     style: SpendWiseType.eyebrow,
                   ),
@@ -168,26 +219,37 @@ Duration _travel(bool brisk) =>
 
 /// A figure inside a quiet line of words.
 class _CameIn extends StatelessWidget {
-  const _CameIn(this.minor, {required this.brisk});
+  const _CameIn(this.view, this.at, {required this.brisk});
 
-  final int minor;
+  final MonthView view;
+  final MonthSum at;
   final bool brisk;
 
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<int>(
-    tween: IntTween(end: minor),
+    tween: IntTween(end: at.received),
     duration: Motion.of(context, _travel(brisk)),
     curve: Curves.easeOutQuint,
-    builder: (context, value, _) => Text(
-      '${formatMinor(value, cents: false)} came in',
-      style: SpendWiseType.eyebrow,
-    ),
+    builder: (context, value, _) {
+      final arrived = view.arrivedOf(at);
+      final said = [
+        if (at.received > 0 || arrived == 0) '${view.words(value)} came in',
+        if (arrived > 0) '${view.words(arrived)} exchanged',
+      ].join(', ');
+      return Text(
+        said,
+        style: SpendWiseType.eyebrow,
+        semanticsLabel: view.marked ? spoken(said) : null,
+      );
+    },
   );
 }
 
 class _Figure extends StatelessWidget {
   const _Figure({
     required this.label,
+    required this.view,
+    required this.named,
     required this.minor,
     required this.style,
     required this.brisk,
@@ -195,6 +257,10 @@ class _Figure extends StatelessWidget {
   });
 
   final String label;
+  final MonthView view;
+
+  /// Whether it says which currency it is.
+  final bool named;
   final int minor;
   final TextStyle style;
   final bool brisk;
@@ -208,15 +274,24 @@ class _Figure extends StatelessWidget {
     children: [
       Eyebrow(label),
       SizedBox(height: centred ? 1 : 4),
-      FittedBox(
-        fit: BoxFit.scaleDown,
-        child: AnimatedMinor(
-          minor,
+      if (named)
+        MoneyFigure(
+          // What it is called says which side of nothing it is on.
+          view.money(minor.abs()),
           cents: false,
-          duration: _travel(brisk),
+          travel: _travel(brisk),
           style: style,
+        )
+      else
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: AnimatedMinor(
+            minor,
+            cents: false,
+            duration: _travel(brisk),
+            style: style,
+          ),
         ),
-      ),
     ],
   );
 }
@@ -248,7 +323,9 @@ class CoinTableState extends State<CoinTable>
     with SingleTickerProviderStateMixin {
   /// How each month stood when it was last on screen, so that coming back
   /// moves only what has changed since.
-  static final _seen = Expando<Evening>();
+  static final _seen = Expando<Map<Object, Evening>>();
+
+  Object get _which => (widget.view.figures.currency, widget.view.figures.from);
 
   late final _clock = CoinClock(this, _step);
   late MonthCoins _whole = MonthCoins(widget.view);
@@ -262,6 +339,9 @@ class CoinTableState extends State<CoinTable>
   /// A finger, or newer figures, are waiting for the telling to be over.
   bool _hurried = false;
   MonthCoins? _pending;
+
+  /// They are of another currency, which was asked for and is waited on.
+  bool _turned = false;
   int _toldDay = 0;
   Evening _stands = nothing;
 
@@ -356,7 +436,7 @@ class CoinTableState extends State<CoinTable>
     } else if (CoinShaders.ready.value != null) {
       _started = true;
       final memory = widget.view.memory;
-      final seen = memory == null ? null : _seen[memory];
+      final seen = memory == null ? null : _seen[memory]?[_which];
       _tell(seen ?? nothing);
       if (seen != null) {
         // Nothing need have changed: the light crosses the coins, and that is
@@ -376,8 +456,12 @@ class CoinTableState extends State<CoinTable>
     if (identical(oldWidget.view, widget.view)) return;
     final next = MonthCoins(widget.view);
     // Home is rebuilt for many reasons that are not about money.
-    if (listEquals(next.evenings, (_pending ?? _whole).evenings)) return;
+    if (listEquals(next.evenings, (_pending ?? _whole).evenings)) {
+      // Two currencies can stand alike, but not on the same days.
+      return _clock.redraw();
+    }
     _pending = next;
+    _turned |= oldWidget.view.figures.currency != widget.view.figures.currency;
     if (!_started) {
       _whole = _month = _pending!;
       _pending = null;
@@ -402,7 +486,7 @@ class CoinTableState extends State<CoinTable>
 
   void _remember() {
     if (widget.view.memory case final memory? when _whole.evenings.isNotEmpty) {
-      _seen[memory] = _whole.evenings.last;
+      (_seen[memory] ??= {})[_which] = _whole.evenings.last;
     }
   }
 
@@ -464,6 +548,7 @@ class CoinTableState extends State<CoinTable>
   void _settle() {
     if (_pending case final next?) _whole = next;
     _pending = null;
+    _turned = false;
     if (_day != null && _day! > _last) _day = null;
     _toldDay = _day ?? _last;
     _stand();
@@ -485,8 +570,9 @@ class CoinTableState extends State<CoinTable>
       _pending = null;
       _whole = next;
       if (_day != null && _day! > _last) _day = null;
-      _pace = .7;
-      _hold = .2;
+      _pace = _turned ? .3 : .7;
+      _hold = _turned ? 0 : .2;
+      _turned = false;
       _tell(_stands);
       return true;
     }
@@ -721,11 +807,13 @@ class CoinTableState extends State<CoinTable>
       ),
     );
     final now = view.on(null);
+    String say(int minor, {bool cents = true}) =>
+        spoken(view.words(minor, cents: cents));
     final summary = view.hasShare
-        ? 'Of ${formatMinor(now.received)} received, '
-              '${formatMinor(view.leftOf(now))} is still yours and '
-              '${formatMinor(now.spent)} was spent.'
-        : '${formatMinor(now.spent)} has gone out and nothing has come in.';
+        ? 'Of ${[if (now.received > 0) '${say(now.received)} received', if (view.arrivedOf(now) > 0) '${say(view.arrivedOf(now))} exchanged'].join(' and ')}, '
+              '${say(view.leftOf(now))} is still yours and '
+              '${say(now.spent)} was spent.'
+        : '${say(now.spent)} has gone out and nothing has come in.';
     if (view.trail.isEmpty || widget.onDay == null) {
       return Column(
         children: [
@@ -738,7 +826,7 @@ class CoinTableState extends State<CoinTable>
     String? describe(int i) => i < 0 || i > _last
         ? null
         : '${dayName(view.trail[i].day)}, '
-              '${formatMinor(view.leftOf(view.evenings[i]), cents: false)} '
+              '${say(view.leftOf(view.evenings[i]), cents: false)} '
               'still yours';
     final shown = math.min(_day ?? _last, _last);
     return LayoutBuilder(
