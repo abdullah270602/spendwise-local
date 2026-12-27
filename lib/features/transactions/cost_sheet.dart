@@ -280,7 +280,7 @@ class _CostSheetState extends State<CostSheet> {
       final far? =>
         'That is ${formatMoney(far.now)} per ${far.unit}. Last time it was '
             '${formatMoney(far.last)}. '
-            'Is a zero ${far.low ? 'missing' : 'extra'}?',
+            '${far.low ? 'Is a zero missing?' : 'Is there a zero too many?'}',
       null => null,
     };
     return EntrySheet(

@@ -97,7 +97,7 @@ void main() {
     );
     expect(tester.getTopLeft(find.byType(PrimaryAction)), top);
     await type(tester, '56000');
-    expect(says('Is a zero extra?'), findsOneWidget);
+    expect(says('Is there a zero too many?'), findsOneWidget);
     await tester.touch(says('Count PKR 56,000'));
     expect(balance(model), 9850000 - 280000 - 5600000);
   });

@@ -141,9 +141,14 @@ void main() {
           '20 US dollars is not counted yet. Add cost',
         ),
         (
-          [waiting(2000), waiting(1500), waiting(900, move: true)],
-          '3 payments are not counted yet',
-          '3 payments are not counted yet. Add cost',
+          [waiting(2000), waiting(1500)],
+          '2 payments are not counted yet',
+          '2 payments are not counted yet. Add cost',
+        ),
+        (
+          [waiting(2000), waiting(900, move: true)],
+          '2 entries are not counted yet',
+          '2 entries are not counted yet. Add amount',
         ),
         (
           [waiting(1234567890, move: true)],
@@ -165,7 +170,7 @@ void main() {
         expect(box.height, greaterThanOrEqualTo(48));
         await tester.tap(find.byType(WaitingLine));
       }
-      expect(taps, 3);
+      expect(taps, 4);
     }
     handle.dispose();
   });

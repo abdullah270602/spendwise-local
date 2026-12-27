@@ -31,13 +31,17 @@ class WaitingLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final strong = SpendWiseType.rowStrong.copyWith(color: SpendWiseColors.fg);
     final one = waiting.length == 1;
-    final action = waiting.every((it) => it.kind == TransactionKind.transfer)
-        ? 'Add amount'
-        : 'Add cost';
+    final kinds = {for (final entry in waiting) addWords(entry)};
+    // A move that waits is not a payment, and has no cost to give.
+    final action = kinds.length == 1 ? kinds.first : 'Add amount';
     final money = waiting.first.amount.absolute;
     final many =
         '${waiting.length} '
-        '${action == 'Add amount' ? 'amounts' : 'payments'}';
+        '${kinds.length > 1
+            ? 'entries'
+            : action == 'Add cost'
+            ? 'payments'
+            : 'amounts'}';
     final tail = one ? ' is not counted yet' : ' are not counted yet';
     final said = Text.rich(
       TextSpan(
