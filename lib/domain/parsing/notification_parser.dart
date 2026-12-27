@@ -503,6 +503,18 @@ final class NotificationParser {
     }
 
     final amountMatches = _transactionAmounts(text);
+    if (_paymentIsUnread(text, amountMatches)) {
+      return const ParserResult(
+        status: ParseStatus.ambiguous,
+        parserId: 'pk.prescreen',
+        parserVersion: 1,
+        confidence: 0,
+        reasons: [
+          'The payment is in a currency SpendWise could not read here. The '
+              'other figure is a balance or a fee, not what you paid.',
+        ],
+      );
+    }
     if (amountMatches.length != 1) {
       return ParserResult(
         status: amountMatches.isEmpty
@@ -880,6 +892,37 @@ final class NotificationParser {
     r'^\s*(?:\+|or\s+more|(?:and|or)\s+above|or\s+over)',
     caseSensitive: false,
   );
+
+  /// Money written with a symbol or code beside the number, readable or not.
+  static final RegExp _anyMoney = RegExp(
+    r'(?:\p{Sc}|\b(?:CAD|AUD|NZD|CHF|SGD|HKD|SEK|NOK|DKK)\b)\s*\d'
+    r'|\d\s*(?:\p{Sc}|(?:CAD|AUD|NZD|CHF|SGD|HKD|SEK|NOK|DKK)\b)',
+    unicode: true,
+  );
+
+  /// Whether what is left after reading is only the balance or a fee, beside
+  /// a figure that could not be read.
+  ///
+  /// "You spent \$20.00 at A SHOP. Your available balance is PKR 41,300.00",
+  /// to somebody with no dollar account, holds one amount the reader knows,
+  /// and it is not the payment. It was posted as one, for the whole balance.
+  bool _paymentIsUnread(String text, List<MoneyMatch> amounts) {
+    if (amounts.isEmpty) return false;
+    final labelled = amounts.every((match) {
+      final before = text.substring(0, match.start);
+      return _balanceLabelBefore.hasMatch(before) ||
+          _chargeLabelBefore.hasMatch(before);
+    });
+    if (!labelled) return false;
+    final read = _money.findAll(text);
+    return _anyMoney
+        .allMatches(text)
+        .any(
+          (money) => !read.any(
+            (match) => money.start < match.end && match.start < money.end,
+          ),
+        );
+  }
 
   List<MoneyMatch> _transactionAmounts(String text) {
     final all = _money
