@@ -25,7 +25,8 @@ import 'support/three_currencies.dart';
 /// a second currency: every line of text on these screens, how it was set and
 /// where it stood. Nothing here may differ from it. A deliberate change to one
 /// of these screens writes it again with `--update-goldens`; a change about
-/// currencies never does.
+/// currencies never does. The Ledger's six were written again when its balance
+/// was taken off and In and Out took its place; nothing else was.
 void main() {
   final kept = File('test/support/one_currency.txt');
   final now = <String>[];

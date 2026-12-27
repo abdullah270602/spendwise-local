@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/spendwise_controller.dart';
 import 'package:spendwise/app/currencies.dart';
+import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/data/local_ledger.dart';
 import 'package:spendwise/domain/domain.dart';
 import 'package:spendwise/features/shell/spendwise_shell.dart';
@@ -10,6 +11,7 @@ import 'package:spendwise/features/shell/spendwise_view_model.dart'
 import 'package:spendwise/features/transactions/cost_sheet.dart';
 import 'package:spendwise/features/transactions/ledger_screen.dart';
 import 'package:spendwise/features/transactions/transaction_details_screen.dart';
+import 'package:spendwise/widgets/currency_kit.dart';
 import 'package:spendwise/widgets/shape_kit.dart';
 
 import 'support/foreign.dart';
@@ -50,9 +52,9 @@ void main() {
     charge(ledger, bank, 170000, currency: 'PKR', at: now(2));
     charge(ledger, bank, 2000, at: now(1));
     final model = await open(tester, ledger);
-    expect(find.text('95,350'), findsOneWidget);
     expect(says('PKR'), findsNothing, reason: 'every account is in rupees');
-    expect(find.text('Out  3,150'), findsOneWidget);
+    expect(find.text('Out'), findsOneWidget);
+    expect(find.text('3,150'), findsOneWidget);
     expect(find.text('−3,150'), findsOneWidget, reason: 'the day');
     expect(find.text(joined('−USD 20')), findsOneWidget);
     expect(find.text('Add cost'), findsOneWidget);
@@ -65,7 +67,7 @@ void main() {
     await tester.touch(says('Count PKR 5,600'));
     expect(find.text('−5,600'), findsOneWidget);
     expect(find.text(joined('USD 20')), findsOneWidget);
-    expect(find.text('Out  8,750'), findsOneWidget);
+    expect(find.text('8,750'), findsOneWidget);
     expect(find.text('−8,750'), findsOneWidget);
     expect(find.text('Add cost'), findsNothing);
     expect(model.accounts.first.balance.minorUnits, 8975000);
@@ -100,37 +102,129 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('each currency has its own balance, sums and day', (
+  /// Two rupee payments, three things in dollars and two exchanges, today.
+  LocalLedger both() {
+    final (:ledger, :bank, :wallet) = purse(wallet: true);
+    charge(ledger, bank, 800000, currency: 'PKR', at: now(7));
+    charge(ledger, bank, 50000, currency: 'PKR', name: 'A SHOP', at: now(6));
+    charge(ledger, wallet!, 120000, kind: TransactionKind.income, at: now(5));
+    charge(ledger, wallet, 1500, at: now(4));
+    final swapped = charge(ledger, bank, 10000, to: wallet, at: now(3));
+    ledger.priceTransaction(swapped, const Money(minorUnits: 2800000));
+    charge(ledger, wallet, 50000, to: bank, at: now(2));
+    return ledger;
+  }
+
+  Color? ink(WidgetTester tester, String figure) =>
+      tester.widget<Text>(find.text(joined(figure))).textSpan!.style!.color;
+
+  Future<void> read(WidgetTester tester, String code) async {
+    await tester.tap(
+      find.descendant(
+        of: find.byType(CurrencyToggle),
+        matching: find.text(code),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  // The Ledger is about what moved. What there is to spend is the answer on
+  // Home and Accounts, where money held for somebody else comes off it, and is
+  // not said a third time here.
+  testWidgets('the figures and the days are in one currency at a time', (
     tester,
   ) async {
-    final (:ledger, :bank, :wallet) = purse(wallet: true);
-    charge(ledger, bank, 850000, currency: 'PKR', at: now(5));
-    charge(ledger, wallet!, 120000, kind: TransactionKind.income, at: now(4));
-    charge(ledger, wallet, 1500, at: now(3));
-    final swapped = charge(ledger, bank, 10000, to: wallet, at: now(2));
-    ledger.priceTransaction(swapped, const Money(minorUnits: 2800000));
-    charge(ledger, wallet, 50000, to: bank, at: now(1));
-    await open(tester, ledger);
-
-    // 98,500 − 8,500 − 28,000, and 2,400 + 1,200 − 15 + 100 − 500.
-    expect(find.text(joined('PKR 62,000')), findsOneWidget);
-    expect(find.text(joined('USD 3,185')), findsOneWidget);
-    // An exchange is neither in nor out.
-    expect(find.text(joined('PKR 8,500')), findsOneWidget);
-    expect(find.text(joined('USD 1,200')), findsOneWidget);
-    expect(find.text(joined('USD 15')), findsOneWidget);
-    expect(find.byType(Table), findsOneWidget);
+    final handle = tester.ensureSemantics();
+    await open(tester, both(), height: 900);
+    expect(find.text('Balance now'), findsNothing);
+    expect(find.bySemanticsLabel('In, 0 Pakistani rupees'), findsOneWidget);
     expect(
-      find.text(joined('−PKR 8,500\u2003+USD 1,185')),
+      find.bySemanticsLabel('Out, 8,500 Pakistani rupees'),
       findsOneWidget,
-      reason: 'the day',
+      reason: 'an exchange is neither in nor out',
     );
+    expect(find.text('8,500'), findsOneWidget);
+    expect(find.text('−8,500'), findsOneWidget, reason: 'the day');
+    // What is grey in the list is no part of them.
+    expect(ink(tester, '−8,000'), SpendWiseColors.fg);
+    expect(ink(tester, '−USD 15'), SpendWiseColors.dim);
+    final rows = find.byType(RegisterRow).evaluate().length;
+    expect(rows, 6);
+
+    await read(tester, 'USD');
+    expect(find.bySemanticsLabel('In, 1,200 US dollars'), findsOneWidget);
+    expect(find.bySemanticsLabel('Out, 15 US dollars'), findsOneWidget);
+    expect(find.text(joined('+USD 1,185')), findsOneWidget, reason: 'the day');
+    expect(find.text('−8,500'), findsNothing);
+    expect(ink(tester, '−8,000'), SpendWiseColors.dim);
+    expect(ink(tester, '−USD 15'), SpendWiseColors.fg);
+    expect(ink(tester, '+USD 1,200'), SpendWiseColors.keep);
+    expect(
+      find.byType(RegisterRow),
+      findsNWidgets(rows),
+      reason: 'turning changes what is added up, never what is listed',
+    );
+    // A grey row still says which way its money went.
+    expect(find.bySemanticsLabel(RegExp('A SHOP. 500 out')), findsOneWidget);
 
     expect(find.text('Exchange'), findsNWidgets(2));
     expect(find.text('28,000'), findsOneWidget);
     expect(find.text(joined('→ USD 100')), findsOneWidget);
     expect(find.text(joined('USD 500')), findsOneWidget);
     expect(find.text('Add amount'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('it offers only what moved, and a month or search can differ', (
+    tester,
+  ) async {
+    final ledger = both();
+    await open(tester, ledger, height: 900);
+    await read(tester, 'USD');
+
+    // One currency among the matches: nothing to choose, and its own figures.
+    await tester.tap(find.byTooltip('Search the ledger'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'a shop');
+    await tester.pumpAndSettle();
+    expect(find.byType(CurrencyToggle), findsNothing);
+    expect(find.text('500'), findsOneWidget);
+    expect(ink(tester, '−500'), SpendWiseColors.fg);
+    await tester.enterText(find.byType(TextField), 'nothing like it');
+    await tester.pumpAndSettle();
+    expect(find.text('Out'), findsNothing);
+
+    // A month with nothing in it has no figures, and coming back is still in
+    // the currency asked for.
+    await tester.tap(find.byTooltip('Close search'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Previous month'));
+    await tester.pumpAndSettle();
+    expect(find.text('Out'), findsNothing);
+    expect(find.byType(CurrencyToggle), findsNothing);
+    await tester.tap(find.byTooltip('Next month'));
+    await tester.pumpAndSettle();
+    expect(find.text(joined('+USD 1,185')), findsOneWidget);
+  });
+
+  testWidgets('with less motion it turns at once', (tester) async {
+    await pumpScreen(
+      tester,
+      both(),
+      (model) => LedgerScreen(viewModel: model),
+      still: true,
+    );
+    await tester.tap(
+      find.descendant(
+        of: find.byType(CurrencyToggle),
+        matching: find.text('USD'),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(tester.hasRunningAnimations, isFalse);
+    expect(ink(tester, '−USD 15'), SpendWiseColors.fg);
+    expect(find.text('8,500'), findsNothing);
   });
 
   testWidgets('everything waiting can be seen together, and searched for', (
@@ -222,6 +316,8 @@ void main() {
       await open(tester, ledger, text: text, height: 2400);
       expect(tester.takeException(), isNull, reason: 'at $text');
       expect(find.byType(RegisterRow), findsNWidgets(6));
+      await read(tester, 'USD');
+      expect(tester.takeException(), isNull, reason: 'dollars at $text');
       await tester.pumpWidget(const SizedBox());
     }
   });

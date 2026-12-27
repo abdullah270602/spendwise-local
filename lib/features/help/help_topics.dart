@@ -152,14 +152,14 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'currency; the large figure then reads "Left in" the month, because '
         'the strip already says what is available. They are never added '
         'together and nothing is converted. Money you turned from one '
-        'currency into another is not spending and did not come in: it has '
-        'a line of its own, such as "USD 100 exchanged from PKR 28,000". '
+        'currency into another is not spending and did not come in: its '
+        'coins stand apart, marked "Exchanged". '
         'Settings, Appearance, All currencies turns the strip off and leaves '
         'the home currency alone. Which one leads is Home currency in '
         'Settings; it changes the order, never an amount.\n\n'
         'A payment made in a currency its account does not keep is in no '
-        'figure until you say what it cost. Home says so in one line, "USD '
-        '20 is not counted yet", with "Add cost" beside it.\n\n'
+        'figure on Home until you say what it cost. It is counted in "to '
+        'review" at the top, which asks for it.\n\n'
         'Which stretch of time is '
         'yours to choose. A calendar month holds nearly nothing on the 1st '
         'and is full after payday; if you are paid on the 3rd, then on the '
@@ -252,8 +252,8 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'A payment in another currency is a question too: "What did this USD '
         '20 cost?", because the alert does not say what it took from your '
         'account. "Add cost" asks for the amount. "I don\'t know yet" takes '
-        'it out of Review for good, and it goes on waiting in Ledger, on its '
-        'account and on Home.\n\n'
+        'it out of Review for good, and it goes on waiting in Ledger and on '
+        'its account.\n\n'
         'Dropping offers Undo for a few seconds. Nothing is erased either '
         'way: a dropped alert is set aside, not deleted.\n\n'
         'What the answer reports is counted, not assumed. If some of the '
@@ -273,7 +273,7 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       const HelpHeading('In another currency'),
       const HelpProse(
         'It asks what the payment took from your account. Not sure yet? It '
-        'waits, uncounted, in Ledger and on Home.',
+        'waits, uncounted, in Ledger and on its account.',
       ),
       const HelpHeading('Entry by entry'),
       const HelpExample(
@@ -308,7 +308,10 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'Ledger is the register: one list of every entry, newest first, '
         'grouped by day. The month is named at the top. The arrows beside '
         'it step to the month before or after, and tapping the month itself '
-        'chooses one, or all of them. Search looks through names, accounts '
+        'chooses one, or all of them. Under it are two figures, what came '
+        'in and what went out across the entries listed; what you have to '
+        'spend is on Home and Accounts. A day with several entries has its '
+        'own total. Search looks through names, accounts '
         'and categories. The filter button opens one sheet with every '
         'filter in it, and a filter that is on shows above the list, where '
         'a tap takes it off.\n\n'
@@ -336,9 +339,11 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'filter sheet has "Not counted yet".\n\n'
         'A move between accounts in two currencies is an Exchange: neither '
         'spending nor income. The entry has what left and what arrived, and '
-        'you give the one the alert did not. With accounts in several '
-        'currencies, Ledger gives each its own balance and its own money in '
-        'and out, and never a sum of them.\n\n'
+        'you give the one the alert did not. When entries in several '
+        'currencies are listed, a switch under the figures chooses which one '
+        'they and the day totals are in, home currency first. It changes '
+        'what is added up, never what is listed: an amount in grey is not '
+        'part of the figures above.\n\n'
         'An entry SpendWise was unsure of asks to be confirmed at the top. '
         'It already counts in the month while it waits.\n\n'
         'Filing a person or shop under a category files the next one from '
@@ -380,6 +385,11 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       const HelpProse(
         'Give what your bank took, fees and tax too. SpendWise has no '
         'exchange rates and will not guess one.',
+      ),
+      const HelpHeading('In and out'),
+      const HelpProse(
+        'The two figures at the top add up the entries below them, in one '
+        'currency at a time. An amount in grey is not part of them.',
       ),
       const HelpHeading('Finding one'),
       const HelpProse(

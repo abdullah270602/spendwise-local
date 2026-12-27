@@ -52,7 +52,7 @@ void main() {
 
   void expectHeaderOnScreen(WidgetTester tester) {
     expect(tester.takeException(), isNull, reason: 'the header overflowed');
-    for (final label in ['Balance now', 'Grocer']) {
+    for (final label in ['In', 'Out', 'Grocer']) {
       final rect = tester.getRect(find.text(label).first);
       expect(rect.right, lessThanOrEqualTo(width), reason: '$label ran off');
       expect(rect.left, greaterThanOrEqualTo(0), reason: '$label ran off left');
@@ -96,7 +96,7 @@ void main() {
     }
   });
 
-  testWidgets('decisions waiting are offered beside the balance', (
+  testWidgets('decisions waiting are offered beside the figures', (
     tester,
   ) async {
     var opened = 0;

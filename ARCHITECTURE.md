@@ -69,7 +69,7 @@ Spending is not the only way money leaves. A loan made, a borrowing repaid and a
 
 An account keeps one currency: PKR, USD or SAR. Every total is asked for in one of them. The home currency leads, and `lib/app/currencies.dart` answers what each screen needs to know about the rest.
 
-**An entry can hold two figures.** `amount` is what the account moved by. `other` is the same money in a second currency: what was charged, or what arrived at the far end of a move. A balance takes whichever is in the account's own currency (`amountIn`). With neither, the entry is *waiting*: it is in no balance and no total, and it says so.
+**An entry can hold two figures.** `amount` is what the account moved by. `other` is the same money in a second currency: what was charged, or what arrived at the far end of a move. A balance takes whichever is in the account's own currency (`amountIn`). With neither, the entry is *waiting*: it is in no balance and no total. It says so on its row and its account, and Review asks about it; Home does not mention it.
 
 **Only the owner says what something cost.** `priceTransaction` writes the figure and locks the entry, so a repeated alert cannot undo it. `previewCost` first looks for the two ways that would count the money twice: a later balance correction that already holds it, and the bank's own entry for the same amount. A rate is only ever read back from two given figures.
 
@@ -83,7 +83,7 @@ A move with one side unknown already counts on the side that is known.
 
 **Changing an account's currency relabels it.** It is allowed only when every entry on the account already has a figure in the new one.
 
-**One currency at a time on screen.** Home, Insights and Accounts each hold which one they are showing. It is not saved, so they open on home, or on everything in the wallet's case. All of it appears only when accounts keep two currencies (`keepsManyCurrencies`); one foreign charge doesn't count. With one, the screens draw exactly what they drew before, and `test/one_currency_looks_as_it_did_test.dart` holds them to a recording of it. Never record that fixture again to make a change pass.
+**One currency at a time on screen.** Home, Ledger, Insights and Accounts each hold which one they are showing. In the Ledger it chooses what is added up and never what is listed: every row stays, and one outside the sums has a grey figure. It is not saved, so they open on home, or on everything in the wallet's case. All of it appears only when accounts keep two currencies (`keepsManyCurrencies`); one foreign charge doesn't count. With one, Home, Insights and Accounts draw what they drew before, and `test/one_currency_looks_as_it_did_test.dart` holds them to a recording of it, less the lines since taken out for everybody. Never record that fixture again to make a change pass.
 
 **A figure never counts from one currency to another.** No amount of one is on the way to an amount of the other. Figures crossfade (`Turning` in `lib/widgets/currency_kit.dart`); only things with no currency of their own, the coins, the columns and the pill, travel.
 

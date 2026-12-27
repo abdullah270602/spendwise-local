@@ -83,6 +83,10 @@ class _LedgerScreenState extends State<LedgerScreen> {
   /// earlier, 0 neither.
   int _direction = 0;
 
+  /// The currency asked for. Never kept: the Ledger opens on the one that
+  /// leads.
+  String? _turned;
+
   @override
   void initState() {
     super.initState();
@@ -359,6 +363,8 @@ class _LedgerScreenState extends State<LedgerScreen> {
     );
     if (narrowed) return Semantics(header: true, child: box);
     return Semantics(
+      // A place of its own, or it becomes the name of the whole page.
+      container: true,
       button: true,
       label: 'Showing $words. Choose a month, or all of them',
       excludeSemantics: true,
@@ -457,6 +463,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
           .add(item);
     }
     final flows = _flows(visible);
+    final reading = _reading(flows);
     final dayList = days.entries.toList();
     final tones = widget.viewModel.tonesFor(
       visible.map((item) => item.category),
@@ -466,7 +473,12 @@ class _LedgerScreenState extends State<LedgerScreen> {
 
     Widget row(TransactionViewData item) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: SpendWiseTheme.gutter),
-      child: _row(item, tone: tones.of(item.category), marks: marks),
+      child: _row(
+        item,
+        tone: tones.of(item.category),
+        marks: marks,
+        reading: reading,
+      ),
     );
 
     return CustomScrollView(
@@ -478,19 +490,12 @@ class _LedgerScreenState extends State<LedgerScreen> {
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
         if (narrowed)
-          SliverToBoxAdapter(child: _matchCount(visible, flows))
+          SliverToBoxAdapter(child: _matchCount(visible, flows, reading))
         else
           SliverToBoxAdapter(
-            child: LedgerSummary(
-              balances: [
-                MoneyViewData(
-                  _currentBalance,
-                  currency: widget.viewModel.homeCurrency,
-                ),
-                for (final it in widget.viewModel.balances.skip(1))
-                  MoneyViewData(it.available, currency: it.currency),
-              ],
-              flows: flows,
+            child: _summary(
+              flows,
+              reading,
               review: widget.onOpenReview == null
                   ? null
                   : ReviewChip(
@@ -507,7 +512,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
           for (final MapEntry(key: day, value: rows) in dayList)
             SliverMainAxisGroup(
               slivers: [
-                PinnedHeaderSliver(child: _dayHeader(day, rows)),
+                PinnedHeaderSliver(child: _dayHeader(day, rows, reading)),
                 SliverList.builder(
                   itemCount: rows.length,
                   itemBuilder: (context, index) => row(rows[index]),
@@ -521,7 +526,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
               final MapEntry(key: day, value: rows) = dayList[index];
               return Column(
                 children: [
-                  _dayHeader(day, rows),
+                  _dayHeader(day, rows, reading),
                   for (final item in rows) row(item),
                 ],
               );
@@ -537,17 +542,18 @@ class _LedgerScreenState extends State<LedgerScreen> {
   Widget _matchCount(
     List<TransactionViewData> visible,
     List<CurrencyFlow> flows,
-  ) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      SpendWiseTheme.gutter,
-      6,
-      SpendWiseTheme.gutter,
-      0,
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+    String reading,
+  ) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+          SpendWiseTheme.gutter,
+          6,
+          SpendWiseTheme.gutter,
+          0,
+        ),
+        child: Row(
           children: [
             Expanded(
               child: Eyebrow(
@@ -573,10 +579,19 @@ class _LedgerScreenState extends State<LedgerScreen> {
             ),
           ],
         ),
-        if (visible.isNotEmpty) LedgerFlows(flows: flows, named: _several),
-      ],
-    ),
+      ),
+      if (flows.isNotEmpty) _summary(flows, reading),
+    ],
   );
+
+  Widget _summary(List<CurrencyFlow> flows, String reading, {Widget? review}) =>
+      LedgerSummary(
+        viewModel: widget.viewModel,
+        flows: flows,
+        reading: reading,
+        onTurn: (currency) => setState(() => _turned = currency),
+        review: review,
+      );
 
   Widget _nothing(bool ledgerEmpty) {
     final before = DateTime(month.year, month.month - 1);
@@ -610,11 +625,13 @@ class _LedgerScreenState extends State<LedgerScreen> {
     );
   }
 
-  Widget _dayHeader(DateTime day, List<TransactionViewData> rows) {
-    final moved = [
-      for (final it in widget.viewModel.flowOf(rows))
-        MoneyViewData(it.inMinor - it.outMinor, currency: it.currency),
-    ];
+  Widget _dayHeader(
+    DateTime day,
+    List<TransactionViewData> rows,
+    String reading,
+  ) {
+    final counted = rows.where((item) => _counts(item, reading)).toList();
+    final sum = widget.viewModel.flowOf(counted).firstOrNull;
     return ColoredBox(
       color: SpendWiseColors.bg,
       child: Padding(
@@ -622,16 +639,14 @@ class _LedgerScreenState extends State<LedgerScreen> {
         child: RegisterDay(
           // Out of the month scope no month is named anywhere else on screen.
           label: DateFormat(scoped ? 'EEE d' : 'EEE d MMM yyyy').format(day),
-          total: switch (moved) {
-            // A day of one entry is already its own total.
-            _ when rows.length == 1 => '',
-            // Nothing moved that can be added up yet, which is not nothing.
-            [] when rows.any((item) => item.uncounted) => '',
-            [] => formatMinor(0, signed: true),
-            [final one] => widget.viewModel.wordsFor(one, signed: true),
-            _ =>
-              moved.map((it) => formatMoney(it, signed: true)).join('\u2003'),
-          },
+          // One figure on its own is already the day's total.
+          total: sum == null || counted.length < 2
+              ? ''
+              : widget.viewModel.wordsFor(
+                  MoneyViewData(sum.inMinor - sum.outMinor, currency: reading),
+                  signed: true,
+                ),
+          turn: reading,
         ),
       ),
     );
@@ -641,6 +656,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
     TransactionViewData item, {
     required Color tone,
     required EntryMarks marks,
+    required String reading,
   }) {
     return EntryRow(
       // By name, so that a row keeps its own figures when others leave.
@@ -649,6 +665,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
       entry: item,
       marks: marks,
       tone: tone,
+      quiet: !_counts(item, reading),
       meta: item.kind == TransactionKind.transfer
           // Where it left and where it landed.
           ? item.subtitle
@@ -666,43 +683,23 @@ class _LedgerScreenState extends State<LedgerScreen> {
     return month.year == now.year && month.month == now.month;
   }
 
-  /// What the owner can actually spend right now.
-  ///
-  /// Money held for somebody else landed in an account and looks exactly like
-  /// their own money, so an account total overstates it: a balance is not a
-  /// permission to spend. Accounts already takes it off the top for
-  /// "Available to spend" (`accounts_screen.dart`), and "Balance now" is the
-  /// same idea under a different name -- so it comes off here too. Without
-  /// it, one everyday account holding nothing but a relative's 100,000 reads
-  /// as 0 on Accounts and 100,000 on the Ledger, about the same money on the
-  /// same day.
-  ///
-  /// It is derived from `uiDebts` rather than from a figure of its own
-  /// because `uiDebts` is where Accounts derives it, and a second derivation
-  /// of one number is a second chance for two screens to disagree.
-  /// `LocalLedger.heldOutstandingMinor()` computes the same total, but it is
-  /// not reachable from a view model, so nothing on screen can ask it.
-  int get _currentBalance {
-    final dashboard = widget.viewModel.dashboard;
-    final balance =
-        (dashboard.spendableBalance ?? dashboard.netWorth).minorUnits;
-    return balance - _heldForOthers;
+  /// The currency the figures are in: the one asked for or the home one, when
+  /// anything here moved in it.
+  String _reading(List<CurrencyFlow> flows) {
+    final moved = [for (final it in flows) it.currency];
+    return [
+          _turned,
+          widget.viewModel.homeCurrency,
+        ].nonNulls.where(moved.contains).firstOrNull ??
+        moved.firstOrNull ??
+        widget.viewModel.homeCurrency;
   }
 
-  /// The money sitting in the everyday accounts that belongs to somebody
-  /// else.
-  ///
-  /// Only what landed in an everyday account. A relative's funds paid
-  /// straight into savings are not in this figure to begin with, so taking
-  /// them off it would show the owner less of their own money than they
-  /// have. A holding whose opening entry reached no account at all is
-  /// counted, because the alternative is losing it entirely and a balance
-  /// that is too high is the more dangerous of the two mistakes.
-  int get _heldForOthers =>
-      widget.viewModel.balanceIn(widget.viewModel.homeCurrency).held;
-
-  /// Whether figures here have to say which currency they are in.
-  bool get _several => widget.viewModel.currencies.length > 1;
+  /// Whether [item] is part of the sums in [currency].
+  static bool _counts(TransactionViewData item, String currency) =>
+      !item.uncounted &&
+      item.kind != TransactionKind.transfer &&
+      item.amount.currency == currency;
 
   bool get _allCounted =>
       query.isEmpty &&
@@ -714,7 +711,9 @@ class _LedgerScreenState extends State<LedgerScreen> {
     for (final it in widget.viewModel.flowOf(rows))
       // Everything in one currency, so nothing here says which. A figure in
       // another cannot be shown as though it were in it.
-      if (_several || it.currency == widget.viewModel.homeCurrency) it,
+      if (widget.viewModel.currencies.length > 1 ||
+          it.currency == widget.viewModel.homeCurrency)
+        it,
   ];
 
   bool _matches(TransactionViewData item, LedgerFilter by) {
@@ -810,8 +809,10 @@ class _Action extends StatelessWidget {
     icon: Icon(
       icon,
       size: 21,
+      // The month after this one is not there to be stepped to. Its place is
+      // kept, so that the arrow before it never moves under the thumb.
       color: onPressed == null
-          ? SpendWiseColors.edge
+          ? Colors.transparent
           : active
           ? SpendWiseColors.fg
           : SpendWiseColors.dim,

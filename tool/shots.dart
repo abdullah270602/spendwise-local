@@ -1289,6 +1289,48 @@ void main() {
     });
   }
 
+  // The tops of Home and the Ledger, with one currency and with three.
+  for (final several in [true, false]) {
+    shot(
+      'tops-${several ? 'three' : 'one'}',
+      (tester, shot) async {
+        Future<void> turn(String home, String to) async {
+          final said = find.bySemanticsLabel(RegExp(home));
+          final switched = find.text(to);
+          await tap(tester, said.evaluate().isNotEmpty ? said : switched);
+        }
+
+        await shot.save('-home');
+        if (several) {
+          await turn('Shows dollars on Home', 'USD');
+          await shot.save('-home-usd');
+        }
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
+        await tester.pumpAndSettle();
+        await shot.save('-home-foot');
+        await tap(tester, find.byTooltip('Ledger'));
+        await shot.save('-ledger');
+        if (several && find.text('USD').evaluate().isNotEmpty) {
+          await turn('^US dollars', 'USD');
+          await shot.save('-ledger-usd');
+        }
+        await tap(tester, find.byTooltip('Previous month'));
+        await tap(tester, find.byTooltip('Previous month'));
+        await tap(tester, find.byTooltip('Previous month'));
+        await shot.save('-ledger-empty');
+        await tap(tester, find.bySemanticsLabel(RegExp('^Showing ')));
+        await tap(tester, find.text('All months'));
+        await shot.save('-ledger-all');
+        await tap(tester, find.byTooltip('Search the ledger'));
+        await tester.enterText(find.byType(TextField), 'o');
+        await tester.pumpAndSettle();
+        await shot.save('-ledger-search');
+      },
+      size: const Size(411, 923),
+      fresh: (ledger) => _currencies(ledger, several: several),
+    );
+  }
+
   shot('entry-loan', (tester, shot) async {
     await shot.save();
     await _tapText(tester, 'Open the loan');

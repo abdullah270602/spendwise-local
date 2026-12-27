@@ -27,6 +27,7 @@ class EntryRow extends StatelessWidget {
     this.name,
     required this.meta,
     this.account,
+    this.quiet = false,
     this.onOpen,
   });
 
@@ -44,6 +45,9 @@ class EntryRow extends StatelessWidget {
   /// The account whose own page this is on, where a move between two of them
   /// has a direction.
   final AccountViewData? account;
+
+  /// Whether the figures over the list leave this one out.
+  final bool quiet;
 
   /// Told before the entry opens.
   final VoidCallback? onOpen;
@@ -64,6 +68,7 @@ class EntryRow extends StatelessWidget {
               TransactionKind.expense => SpendWiseColors.spend,
             },
       ownTransfer: own && !waiting,
+      quiet: quiet,
       // One that is waiting already says so, and asks for more than a yes.
       pending: !entry.isReviewed && !waiting,
       aside: aside,

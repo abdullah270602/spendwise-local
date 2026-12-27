@@ -40,10 +40,18 @@ offers it; nothing is stored to undo it later.
 Two switches decide what a screen shows: `keepsManyCurrencies` (accounts in two
 currencies) and the owner's `home_currencies` preference. A ledger in one
 currency must look as it always did: `test/one_currency_looks_as_it_did_test.dart`
-holds Home, Accounts and Insights to a recording made before this work.
+holds Home, Accounts and Insights to a recording made before this work, and
+`test/one_currency_sees_todays_app_test.dart` does so for the rest.
+
+Then Home and the Ledger were cleared for every currency alike, on the owner's
+word. Home lost its lines for what is waiting, exchanged and moved between own
+accounts. The Ledger no longer repeats the balance: it has In and Out in one
+currency, and a day has a total only when it adds two or more. Both recordings
+were changed for that and nothing else.
+
 Onboarding asks which currency leads; its word budget is still held by
-`test/onboarding_test.dart`. The README screenshots show a ledger in one
-currency, which this work leaves as it was.
+`test/onboarding_test.dart`. The README screenshots of Home and the
+Ledger are from before this and have to be taken again.
 
 ## Known reliability issues
 

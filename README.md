@@ -98,7 +98,7 @@ This is something I wanted to get right.
 
 ## More than one currency
 
-Bank, savings and cash accounts can each be kept in PKR, USD or SAR. You choose which one leads. Home and Insights show one currency at a time and Accounts gives each its own total, because adding rupees to dollars gives a number that means nothing.
+Bank, savings and cash accounts can each be kept in PKR, USD or SAR. You choose which one leads. Home, Ledger and Insights add up one currency at a time and Accounts gives each its own total, because adding rupees to dollars gives a number that means nothing.
 
 If you pay USD 20 with a rupee card and the alert doesn't say what it cost, SpendWise doesn't guess. It has no internet access and so no exchange rates. It asks you what the bank took, and until you answer, the payment isn't counted and says so.
 

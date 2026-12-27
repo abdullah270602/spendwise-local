@@ -193,6 +193,7 @@ class ReviewChip extends StatelessWidget {
             label: count == 1
                 ? 'Review, 1 decision waiting'
                 : 'Review, $count decisions waiting',
+            onTap: onTap,
             child: ExcludeSemantics(
               child: Pressable(
                 onTap: onTap,

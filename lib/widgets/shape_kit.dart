@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../app/money_words.dart';
 import '../app/motion.dart';
 import '../app/theme.dart';
+import 'currency_kit.dart';
 import 'glaze_kit.dart';
 import 'money_figure.dart';
 
@@ -332,10 +333,18 @@ class SegmentBar extends StatelessWidget {
 
 /// The mono day header inside the register: weekday, day number, day net.
 class RegisterDay extends StatelessWidget {
-  const RegisterDay({super.key, required this.label, required this.total});
+  const RegisterDay({
+    super.key,
+    required this.label,
+    required this.total,
+    this.turn = '',
+  });
 
   final String label;
   final String total;
+
+  /// What the total is in: it crossfades when this changes.
+  final String turn;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -359,14 +368,21 @@ class RegisterDay extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              total,
-              semanticsLabel: spoken(total),
-              textAlign: TextAlign.end,
-              // Two currencies in one day may need a line each.
-              maxLines: total.contains('\u2003') ? 3 : 1,
-              overflow: TextOverflow.ellipsis,
-              style: SpendWiseType.eyebrow,
+            child: Turning(
+              turn: turn,
+              rise: 0,
+              child: total.isEmpty
+                  ? const SizedBox.shrink()
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        total,
+                        semanticsLabel: spoken(total),
+                        maxLines: 1,
+                        style: SpendWiseType.eyebrow,
+                      ),
+                    ),
             ),
           ),
         ],
@@ -421,6 +437,7 @@ class RegisterRow extends StatelessWidget {
     required this.amount,
     required this.amountColor,
     this.ownTransfer = false,
+    this.quiet = false,
     this.onTap,
     this.pending = false,
     this.mark,
@@ -437,6 +454,9 @@ class RegisterRow extends StatelessWidget {
   final String amount;
   final Color amountColor;
   final bool ownTransfer;
+
+  /// Drawn grey, as a move is: no part of the sums over the list.
+  final bool quiet;
   final bool pending;
   final VoidCallback? onTap;
 
@@ -530,6 +550,7 @@ class RegisterRow extends StatelessWidget {
       // Most of a ledger is money going out, so going out is plain ink and the
       // sign carries it. Only what arrived is coloured.
       color: switch (_direction) {
+        _ when quiet => SpendWiseColors.dim,
         RegisterDirection.outgoing => SpendWiseColors.fg,
         RegisterDirection.ownTransfer => SpendWiseColors.dim,
         _ => amountColor,
@@ -749,13 +770,17 @@ class _FiguresState extends State<_Figures>
 
   @override
   Widget build(BuildContext context) {
-    final figure = Text.rich(
-      figureSpan(
-        widget.amount,
-        style: SpendWiseType.rowStrong.copyWith(color: widget.color),
+    final figure = TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: widget.color),
+      duration: Motion.of(context, Motion.base),
+      builder: (context, color, _) => Text.rich(
+        figureSpan(
+          widget.amount,
+          style: SpendWiseType.rowStrong.copyWith(color: color),
+        ),
+        maxLines: 1,
+        softWrap: false,
       ),
-      maxLines: 1,
-      softWrap: false,
     );
     if (widget.stacked) {
       return FittedBox(

@@ -16,7 +16,8 @@ has chosen another leather, and both are closed by a strap. A new screen is made
 - **Colour means money.** `keep` stayed, `spend` left, `mine` moved between
   your own accounts, the category ramp names categories. Nothing else is
   coloured. In a list, money going out is plain ink with a minus sign; only
-  what arrived is coloured.
+  what arrived is coloured. Grey is a figure that is no part of the sums over
+  the list: a move, one that is waiting, or one in another currency.
 - **Two widths of one family.** Glaze Sans Wide (`hero`, `figure`, `amount`) is
   for money only. Glaze Sans carries words. Sentence case everywhere: no
   capitals, no letter-spaced labels, no monospace. The one exception is what is
