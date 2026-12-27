@@ -38,6 +38,7 @@ TextSpan faceBalance(
           TextSpan(
             text: '${account.currency}\u00A0',
             style: TextStyle(
+              fontFamily: SpendWiseType.sans,
               fontSize: style.fontSize! * .7,
               fontWeight: FontWeight.w500,
               letterSpacing: 0,
@@ -75,7 +76,7 @@ class AccountFace extends StatefulWidget {
     required this.account,
     required this.strip,
     this.out = const AlwaysStoppedAnimation(1),
-    this.thin = const AlwaysStoppedAnimation(0),
+    this.up = const AlwaysStoppedAnimation(1),
     this.light,
     this.glint,
     this.step = 0,
@@ -91,8 +92,8 @@ class AccountFace extends StatefulWidget {
   /// 0 while only the strip shows, 1 for the whole face.
   final ValueListenable<double> out;
 
-  /// 1 while only its edge shows, and nothing is said on it.
-  final ValueListenable<double> thin;
+  /// 0 while it is down in a closed wallet, and nothing is said on it.
+  final ValueListenable<double> up;
 
   /// Where along the face the light falls, asked again whenever [light] says.
   final Listenable? light;
@@ -222,9 +223,9 @@ class _AccountFaceState extends State<AccountFace> {
           top: 0,
           height: strip,
           child: ValueListenableBuilder(
-            valueListenable: widget.thin,
-            builder: (_, thin, child) =>
-                Opacity(opacity: _said(thin), child: child),
+            valueListenable: widget.up,
+            builder: (_, up, child) =>
+                Opacity(opacity: _said(up), child: child),
             child: Row(
               children: [
                 AccountMark(
@@ -250,7 +251,7 @@ class _AccountFaceState extends State<AccountFace> {
             clipBehavior: Clip.none,
             delegate: _Landing(
               widget.out,
-              widget.thin,
+              widget.up,
               strip: strip,
               small: small,
               left: stacked ? left + mark + gap : null,
@@ -285,7 +286,7 @@ class _AccountFaceState extends State<AccountFace> {
           MediaQuery.devicePixelRatioOf(context),
           currency: account.currency,
           empty: minor <= 0,
-          fan: widget.behind ? widget.out : const AlwaysStoppedAnimation(1),
+          fan: widget.behind ? widget.out : widget.up,
         ),
         child: face,
       );
@@ -319,23 +320,23 @@ class _AccountFaceState extends State<AccountFace> {
   }
 }
 
-/// How plainly a card says anything while it is pushed down. The words are
-/// gone before the card in front would cut across them.
-double _said(double thin) => (1 - thin * 2.4).clamp(0.0, 1.0);
+/// How plainly a card says anything on its way out of a closed wallet. It is
+/// all there before the card is clear of the leather.
+double _said(double up) => (up * 5).clamp(0.0, 1.0);
 
 /// The figure on its way between the end of the strip and the foot of the
 /// face.
 class _Landing extends FlowDelegate {
   _Landing(
     this.out,
-    this.thin, {
+    this.up, {
     required this.strip,
     required this.small,
     required this.left,
-  }) : super(repaint: Listenable.merge([out, thin]));
+  }) : super(repaint: Listenable.merge([out, up]));
 
   final ValueListenable<double> out;
-  final ValueListenable<double> thin;
+  final ValueListenable<double> up;
   final double strip;
 
   /// Its scale in the strip.
@@ -372,7 +373,7 @@ class _Landing extends FlowDelegate {
       0,
       transform: Matrix4.translationValues(at.dx, at.dy, 0)
         ..scaleByDouble(scale, scale, 1, 1),
-      opacity: _said(thin.value),
+      opacity: _said(up.value),
     );
     // What it is and which one, once the figure has landed under it.
     final told = ((out.value - .65) / .35).clamp(0.0, 1.0);
@@ -392,7 +393,7 @@ class _Landing extends FlowDelegate {
   @override
   bool shouldRepaint(_Landing old) =>
       old.out != out ||
-      old.thin != thin ||
+      old.up != up ||
       old.strip != strip ||
       old.small != small ||
       old.left != left;

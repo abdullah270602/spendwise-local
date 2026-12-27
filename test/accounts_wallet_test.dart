@@ -1,7 +1,6 @@
-import 'dart:typed_data';
-
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/ground.dart';
 import 'package:spendwise/app/palette.dart';
@@ -17,6 +16,7 @@ import 'package:spendwise/features/accounts/wallet/accounts_wallet.dart';
 import 'package:spendwise/features/accounts/wallet/banknote.dart';
 import 'package:spendwise/features/accounts/wallet/card_pocket.dart';
 import 'package:spendwise/features/accounts/wallet/card_tint.dart';
+import 'package:spendwise/features/accounts/wallet/leather.dart';
 import 'package:spendwise/features/accounts/wallet/wallet_kit.dart';
 import 'package:spendwise/widgets/waiting_line.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
@@ -70,6 +70,13 @@ void main() {
       tester.state<CardPocketState>(find.byType(CardPocket).first);
   Finder card(AccountViewData account) => find.byKey(ValueKey(account.id));
 
+  /// The front of a wallet, which is what opens and closes it.
+  final leather = find.byWidgetPredicate(
+    (widget) => widget is CustomPaint && widget.painter is WalletFront,
+  );
+  final takeOut = find.byTooltip(RegExp('^Take cards? out\$'));
+  final putBack = find.byTooltip(RegExp('^Put cards? back\$'));
+
   /// Brings a card up out of the leather, where it can be touched.
   Future<void> reveal(WidgetTester tester, Finder name) async {
     final page = find.byType(SingleChildScrollView);
@@ -78,7 +85,7 @@ void main() {
     await tester.pumpAndSettle();
     for (var i = 0; i < 60; i++) {
       final box = tester.renderObject(face);
-      final at = tester.getTopLeft(face) + const Offset(60, 24);
+      final at = tester.getCenter(name);
       if (tester
           .hitTestOnBinding(at)
           .path
@@ -123,11 +130,15 @@ void main() {
           // Out and in, whichever way round it begins.
           for (var turn = 0; turn < 2; turn++) {
             final was = pocket(tester).out;
-            await tester.tap(
-              find.textContaining(was == 1 ? ' back' : ' out').first,
-            );
+            await tester.tap(was == 1 ? putBack : takeOut);
             await tester.pumpAndSettle();
             expect(pocket(tester).out, 1 - was);
+          }
+          // Closed and open.
+          for (final shut in [true, false]) {
+            await tester.tap(leather.first);
+            await tester.pumpAndSettle();
+            expect(pocket(tester).flap, shut ? 0 : 1);
           }
           expect(tester.takeException(), isNull);
         }
@@ -223,9 +234,17 @@ void main() {
     await open(tester, still: true);
     await tester.pump();
     expect(tester.hasRunningAnimations, isFalse);
-    await tester.tap(find.text('Take cards out').first);
+    await tester.tap(takeOut);
     await tester.pump();
     expect(pocket(tester).out, 1);
+    // One tap and one frame, either way.
+    for (final at in [0.0, 1.0]) {
+      await tester.tap(leather.first);
+      await tester.pump();
+      expect((pocket(tester).flap, pocket(tester).up), (at, at));
+      expect(pocket(tester).out, 0);
+      expect(tester.hasRunningAnimations, isFalse);
+    }
   });
 
   testWidgets('every account opens with its own card at the head of its page', (
@@ -314,66 +333,82 @@ void main() {
     await open(tester, seed: (ledger) => cards(ledger, 12));
     await tester.pumpAndSettle();
     final page = find.byType(SingleChildScrollView);
-    void seen(String words) => expect(
-      tester.getRect(find.text(words).first).bottom,
+    // Down past its notch, which is enough to know it by and to touch.
+    void seen() => expect(
+      tester.getTopLeft(leather.first).dy + 60,
       lessThan(740 - 88),
       reason: 'clear of the bar',
     );
-    seen('Take cards out');
-    await tester.tap(find.text('Take cards out').first);
+    seen();
+    await tester.tap(takeOut);
     await tester.pumpAndSettle();
-    seen('Put cards back');
+    seen();
     await tester.drag(page, const Offset(0, -600));
     await tester.pumpAndSettle();
-    seen('Put cards back');
-
-    await tester.tap(find.text('Put cards back').first);
+    seen();
+    await tester.tapAt(tester.getTopLeft(leather.first) + const Offset(60, 40));
     await tester.pumpAndSettle();
-    expect(pocket(tester).out, 0);
-    seen('Take cards out');
+    expect((pocket(tester).out, pocket(tester).flap), (0, 0));
+    seen();
   });
 
-  testWidgets('the cards can be turned back half way, and pulled by hand', (
-    tester,
-  ) async {
+  testWidgets('cards on their way out can be turned back', (tester) async {
     await open(tester);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Take cards out').first);
+    await tester.tap(takeOut);
     for (var i = 0; i < 9; i++) {
       await tester.pump(const Duration(milliseconds: 16));
     }
     expect(pocket(tester).out, inExclusiveRange(.1, .9));
-    await tester.tap(find.text('Put cards back').first);
+    await tester.tap(putBack);
     await tester.pumpAndSettle();
     expect(pocket(tester).out, 0);
-
-    await tester.drag(find.text('Take cards out').first, const Offset(0, 120));
-    await tester.pumpAndSettle();
-    expect(pocket(tester).out, 1);
   });
 
-  group('a hand on the wallet', () {
-    for (final text in [1.0, 2.0]) {
-      testWidgets('tucks the cards down to edges that say nothing, at $text', (
-        tester,
-      ) async {
+  group('the strap', () {
+    const frame = Duration(milliseconds: 8);
+
+    /// What was felt, in order.
+    List<String> feel(WidgetTester tester) {
+      final felt = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'HapticFeedback.vibrate') {
+            felt.add('${call.arguments}'.split('.').last);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      return felt;
+    }
+
+    for (final (width, text) in [(360.0, 1.0), (360.0, 2.0), (411.0, 1.0)]) {
+      testWidgets('closes over cards that then say nothing, at $width and '
+          '${text}x', (tester) async {
         final handle = tester.ensureSemantics();
-        final model = await open(tester, text: text);
+        await open(tester, text: text);
+        tester.view.physicalSize = Size(width, 740);
         await tester.pumpAndSettle();
         final pack = find.byType(CardPocket).first;
         final before = tester.getSize(pack).height;
-        await tester.tap(find.byTooltip('Tuck cards in'));
+        await tester.tap(leather.first);
         await tester.pumpAndSettle();
-        expect(pocket(tester).tuck, 1);
+        expect((pocket(tester).flap, pocket(tester).up), (0, 0));
         expect(tester.getSize(pack).height, lessThan(before - 150));
 
-        final shown = tester.widget<CardPocket>(pack).accounts;
-        for (final (i, account) in shown.indexed) {
-          // Its edge is there, and its words are not.
-          final front = i + 1 < shown.length
-              ? tester.getTopLeft(card(shown[i + 1])).dy
-              : tester.getTopLeft(find.text('Show cards').first).dy;
-          expect(front - tester.getTopLeft(card(account)).dy, greaterThan(8));
+        final lip = tester.getTopLeft(leather.first).dy;
+        final edges = <double>[];
+        for (final account in tester.widget<CardPocket>(pack).accounts) {
+          // A sliver of it is out, in front of the lining, and its words are
+          // not there to be read.
+          edges.add(lip - tester.getTopLeft(card(account)).dy);
           final faded = tester.widget<Opacity>(
             find
                 .ancestor(
@@ -387,9 +422,139 @@ void main() {
           );
           expect(faded.opacity, 0);
         }
+        expect(edges.last, greaterThan(1));
+        expect(edges.first, lessThan(WalletCut(width - 48).rim));
+        expect(edges, [...edges]..sort((a, b) => b.compareTo(a)));
         expect(find.semantics.byLabel(RegExp('Meezan Current')), findsNothing);
 
-        // Somewhere else and back.
+        await tester.tap(leather.first);
+        await tester.pumpAndSettle();
+        expect(tester.getSize(pack).height, closeTo(before, .5));
+        expect(find.semantics.byLabel(RegExp('Meezan Current')), findsOne);
+        expect(tester.takeException(), isNull);
+        handle.dispose();
+      });
+    }
+
+    testWidgets('is off before the cards rise, and they are in before it is '
+        'down', (tester) async {
+      await open(tester);
+      await tester.pumpAndSettle();
+      Future<int> film(bool Function() until) async {
+        await tester.tap(leather.first);
+        await tester.pump();
+        var ms = 0;
+        while (tester.hasRunningAnimations) {
+          final from = (pocket(tester).flap, pocket(tester).up);
+          await tester.pump(frame);
+          ms += 8;
+          final to = (pocket(tester).flap, pocket(tester).up);
+          // Nothing appears somewhere else.
+          expect((to.$1 - from.$1).abs(), lessThan(.2));
+          expect((to.$2 - from.$2).abs(), lessThan(.2));
+          // A strap over the front and cards standing are never both true.
+          expect(to.$1 < .7 && to.$2 > .15, isFalse, reason: '$ms ms: $to');
+          if (until()) return ms;
+        }
+        fail('never got there');
+      }
+
+      final shut = await film(() => pocket(tester).flap == 0);
+      expect(shut, inInclusiveRange(500, 850));
+      await tester.pumpAndSettle();
+      final opened = await film(() => pocket(tester).up > .97);
+      expect(opened, inInclusiveRange(400, 750));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('turns round wherever it is, and nothing jumps', (
+      tester,
+    ) async {
+      await open(tester, height: 860);
+      await tester.pumpAndSettle();
+      final pack = find.byType(CardPocket).first;
+      final first = card(tester.widget<CardPocket>(pack).accounts.first);
+      final top = tester.getTopLeft(first).dy;
+      final under = find.text('Savings');
+      // Called back at every tenth of a second on the way shut.
+      for (var wait = 0; wait < 8; wait++) {
+        await tester.tap(leather.first);
+        await tester.pump();
+        for (var i = 0; i < 90; i++) {
+          if (i == wait * 12) await tester.tap(leather.first);
+          final was = (
+            tester.getTopLeft(leather.first).dy,
+            tester.getTopLeft(under).dy,
+          );
+          await tester.pump(frame);
+          final now = (
+            tester.getTopLeft(leather.first).dy,
+            tester.getTopLeft(under).dy,
+          );
+          expect((now.$1 - was.$1).abs(), lessThan(14));
+          expect((now.$2 - was.$2).abs(), lessThan(14));
+          expect(
+            tester.getTopLeft(first).dy,
+            greaterThan(top - 6),
+            reason: 'never up over the total',
+          );
+        }
+        await tester.pumpAndSettle();
+        expect((pocket(tester).flap, pocket(tester).up), (1, 1));
+        expect(tester.getTopLeft(first).dy, closeTo(top, .5));
+      }
+    });
+
+    testWidgets('hears every tap, however fast', (tester) async {
+      final model = await open(tester);
+      await tester.pumpAndSettle();
+      for (var taps = 1; taps <= 7; taps++) {
+        await tester.tapAt(tester.getCenter(leather.first));
+        await tester.pump(const Duration(milliseconds: 45));
+      }
+      await tester.pumpAndSettle();
+      expect((pocket(tester).flap, pocket(tester).up), (0, 0));
+      expect(model.viewPreference('wallet_tucked'), 'on');
+      expect(find.byType(AccountScreen), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('is felt once as it opens and once as it lands', (
+      tester,
+    ) async {
+      await open(tester);
+      await tester.pumpAndSettle();
+      final felt = feel(tester);
+      await tester.tap(leather.first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(felt, isEmpty, reason: 'it has not landed yet');
+      await tester.pumpAndSettle();
+      expect(felt, ['lightImpact']);
+      await tester.tap(leather.first);
+      await tester.pumpAndSettle();
+      expect(felt, ['lightImpact', 'lightImpact']);
+      // Called back before it was down, it never landed.
+      await tester.tap(leather.first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(leather.first);
+      await tester.pumpAndSettle();
+      expect(felt, hasLength(2));
+    });
+
+    testWidgets('each wallet has its own, and is left as it was', (
+      tester,
+    ) async {
+      final model = await open(tester, height: 1100);
+      await tester.pumpAndSettle();
+      List<double> flaps() => [
+        for (final state in tester.stateList<CardPocketState>(
+          find.byType(CardPocket),
+        ))
+          state.flap,
+      ];
+      Future<void> comeBack() async {
         await tester.pumpWidget(const SizedBox());
         await tester.pumpWidget(
           MaterialApp(
@@ -397,44 +562,168 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(pocket(tester).tuck, 1);
-        await tester.tap(find.byTooltip('Show cards'));
-        await tester.pumpAndSettle();
-        expect(tester.getSize(pack).height, closeTo(before, .5));
-        expect(tester.takeException(), isNull);
-        handle.dispose();
-      });
-    }
+      }
 
-    testWidgets('brings them back by the edges or by the leather', (
+      await tester.tap(leather.last);
+      await tester.pumpAndSettle();
+      expect(flaps(), [1, 0]);
+      await comeBack();
+      expect(flaps(), [1, 0]);
+      await tester.tap(leather.first);
+      await tester.pumpAndSettle();
+      await tester.tap(leather.last);
+      await tester.pumpAndSettle();
+      expect(flaps(), [0, 1]);
+      await comeBack();
+      expect(flaps(), [0, 1]);
+    });
+
+    testWidgets('cards left tucked in before there was one are closed', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        height: 1100,
+        seed: (ledger) => ledger
+          ..seedDemoData()
+          ..setViewPreference('wallet_tucked', 'on'),
+      );
+      await tester.pumpAndSettle();
+      for (final state in tester.stateList<CardPocketState>(
+        find.byType(CardPocket),
+      )) {
+        expect((state.flap, state.up), (0, 0));
+      }
+      // Opening one does not open the other the next time.
+      await tester.tap(leather.first);
+      await tester.pumpAndSettle();
+      expect(pocket(tester).flap, 1);
+      final model = tester
+          .widget<AccountsWallet>(find.byType(AccountsWallet))
+          .viewModel;
+      expect(model.uiViewPreference('pouch_closed'), 'on');
+    });
+
+    testWidgets('is opened by any part of a closed wallet, and closed by the '
+        'leather alone', (tester) async {
+      await open(tester, height: 1100);
+      await tester.pumpAndSettle();
+      final pack = find.byType(CardPocket).first;
+      for (final at in [
+        const Alignment(0, .1),
+        const Alignment(-.8, .6),
+        const Alignment(.8, -.8),
+        const Alignment(0, -.85),
+      ]) {
+        await tester.tap(leather.first);
+        await tester.pumpAndSettle();
+        expect(pocket(tester).flap, 0);
+        final box = tester.getRect(pack);
+        expect(box.height, greaterThan(150));
+        await tester.tapAt(at.withinRect(box));
+        await tester.pumpAndSettle();
+        expect((pocket(tester).flap, pocket(tester).out), (1, 0));
+        expect(find.byType(AccountScreen), findsNothing);
+      }
+    });
+
+    testWidgets('says how it is, how many are inside, and what a tap does', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await open(
+        tester,
+        height: 1100,
+        seed: (ledger) {
+          cards(ledger, 3);
+          ledger.addAccount(name: 'Put by', type: domain.AccountType.savings);
+        },
+      );
+      await tester.pumpAndSettle();
+      for (final (said, does) in [
+        ('open', 'close it'),
+        ('closed', 'open it'),
+        ('open', 'close it'),
+      ]) {
+        final node = tester.getSemantics(leather.first);
+        expect(node.label, 'Everyday wallet, $said, 4 accounts');
+        expect(node.flagsCollection.isButton, isTrue);
+        expect(node.hintOverrides?.onTapHint, does);
+        expect(
+          tester.getSemantics(leather.last).label,
+          'Savings wallet, open, 1 account',
+        );
+        tester.semantics.tap(
+          find.semantics.byLabel(RegExp('^Everyday wallet')),
+        );
+        await tester.pumpAndSettle();
+      }
+      handle.dispose();
+    });
+
+    testWidgets('gives under a finger, and a scroll is not a tap', (
       tester,
     ) async {
       await open(tester);
       await tester.pumpAndSettle();
-      final edges = tester.getTopLeft(find.byType(CardPocket).first);
-      for (final touch in [
-        () => tester.tapAt(edges + const Offset(80, 24)),
-        () => tester.tap(find.text('Show cards').first),
-      ]) {
-        await tester.tap(find.byTooltip('Tuck cards in'));
-        await tester.pumpAndSettle();
-        expect(pocket(tester).tuck, 1);
-        await touch();
-        await tester.pumpAndSettle();
-        expect((pocket(tester).tuck, pocket(tester).out), (0, 0));
-        expect(find.byType(AccountScreen), findsNothing);
+      final wide = tester.getRect(leather.first).width;
+      final page = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      final finger = await tester.startGesture(tester.getCenter(leather.first));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(tester.getRect(leather.first).width, lessThan(wide - 1));
+      for (var i = 0; i < 6; i++) {
+        await finger.moveBy(const Offset(0, -12));
+        await tester.pump(const Duration(milliseconds: 16));
       }
-      // From laid out whole, and turned back half way.
-      await tester.tap(find.text('Take cards out').first);
+      await finger.up();
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Tuck cards in'));
-      await tester.pump(const Duration(milliseconds: 16));
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.tap(find.byTooltip('Show cards'));
+      expect(page.pixels, greaterThan(20));
+      expect(pocket(tester).flap, 1);
+      expect(tester.getRect(leather.first).width, closeTo(wide, .1));
+      // Pulling down on it at the top of the page moves nothing at all.
+      page.jumpTo(0);
+      await tester.pump();
+      await tester.drag(leather.first, const Offset(0, 120));
       await tester.pumpAndSettle();
-      expect((pocket(tester).tuck, pocket(tester).out), (0, 0));
+      expect((pocket(tester).flap, pocket(tester).out), (1, 0));
     });
 
+    testWidgets('comes off on the way to taking the cards out, and closing '
+        'puts them back', (tester) async {
+      await open(tester, height: 1100);
+      await tester.pumpAndSettle();
+      for (final one in [leather.last, leather.first]) {
+        await tester.tap(one);
+        await tester.pumpAndSettle();
+      }
+      expect(pocket(tester).flap, 0);
+      await tester.tap(takeOut);
+      await tester.pump();
+      while (tester.hasRunningAnimations) {
+        await tester.pump(frame);
+        expect(pocket(tester).out > .02 && pocket(tester).flap < .9, isFalse);
+      }
+      expect((pocket(tester).flap, pocket(tester).out), (1, 1));
+      await tester.ensureVisible(leather.first);
+      await tester.pumpAndSettle();
+      await tester.tap(leather.first);
+      await tester.pumpAndSettle();
+      expect((pocket(tester).flap, pocket(tester).out), (0, 0));
+      // The other wallet still has its own out, and the button says so.
+      expect(putBack, findsOneWidget);
+      await tester.ensureVisible(putBack);
+      await tester.pumpAndSettle();
+      await tester.tap(putBack);
+      await tester.pumpAndSettle();
+      expect(takeOut, findsOneWidget);
+      expect(pocket(tester).flap, 0, reason: 'putting back opens nothing');
+    });
+  });
+
+  group('a hand on the wallet', () {
     testWidgets('goes through the cards without turning or opening one', (
       tester,
     ) async {
@@ -523,9 +812,6 @@ void main() {
       await tester.pump();
       expect(pocket(tester).under, isNull);
       await finger.cancel();
-      await tester.tap(find.byTooltip('Tuck cards in'));
-      await tester.pump();
-      expect(pocket(tester).tuck, 1);
     });
   });
 
@@ -533,27 +819,39 @@ void main() {
     await open(tester, height: 860);
     await tester.pumpAndSettle();
     double lip() =>
-        tester.getTopLeft(find.text('Take cards out').last).dy -
+        tester.getTopLeft(leather.last).dy -
         tester.getTopLeft(find.byType(CardPocket).last).dy;
     final before = lip();
-    await tester.tap(find.text('Take cards out').first);
+    await tester.tap(takeOut);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Put cards back').first);
+    await tester.tap(putBack);
     await tester.pumpAndSettle();
     expect(lip(), closeTo(before, .5));
   });
 
-  testWidgets('one card is out from the start, and many are not', (
-    tester,
-  ) async {
-    await open(tester, height: 900, seed: (ledger) => cards(ledger, 1));
+  testWidgets('a wallet of one card opens as any other does', (tester) async {
+    await open(
+      tester,
+      height: 900,
+      seed: (ledger) {
+        cards(ledger, 1);
+        final cash = ledger.snapshot().accounts.firstWhere(
+          (item) => item.type == domain.AccountType.cash,
+        );
+        ledger.archiveAccount(cash.id);
+      },
+    );
     await tester.pumpAndSettle();
-    expect(pocket(tester).out, 1);
-    expect(find.text('Put cards back'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox());
-    await open(tester, height: 900, seed: (ledger) => cards(ledger, 4));
+    expect((pocket(tester).out, pocket(tester).up), (0, 1));
+    expect(find.byTooltip('Take card out'), findsOneWidget);
+    await tester.tap(leather);
     await tester.pumpAndSettle();
-    expect(pocket(tester).out, 0);
+    await tester.tap(leather);
+    await tester.pumpAndSettle();
+    expect((pocket(tester).out, pocket(tester).up), (0, 1));
+    await tester.tap(find.text('Account 0'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AccountScreen), findsOneWidget);
   });
 
   testWidgets('larger type makes room for itself while the pocket is up', (
@@ -713,6 +1011,18 @@ void main() {
     expect(said(120000, 'PKR'), joined('USD 1,200'));
     expect(said(-120000, 'PKR'), joined('−USD 1,200'));
     expect(said(120000, 'USD'), '1,200');
+    // The code is small and quiet, in the face that carries words.
+    final code = faceBalance(
+      account,
+      120000,
+      'PKR',
+      style: SpendWiseType.figure.copyWith(color: walletInk),
+    ).children!.cast<TextSpan>().firstWhere((s) => s.text!.startsWith('USD'));
+    expect(code.style!.fontFamily, SpendWiseType.sans);
+    expect(
+      code.style!.fontSize,
+      lessThan(SpendWiseType.figure.fontSize! * .75),
+    );
   });
 
   test('a yellow bank is not olive, and red with yellow is red', () {
@@ -748,7 +1058,21 @@ void main() {
     SpendWiseColors.apply(SpendWisePalette.sage);
   });
 
-  test('ink reads on every card, disc, note and leather', () {
+  test('the two leathers are told apart, and stand off the ground', () {
+    for (final ground in Ground.all) {
+      ground.isLight ? SpendWiseTheme.light : SpendWiseTheme.dark;
+      final cream = HSLColor.fromColor(walletLeather);
+      final tan = HSLColor.fromColor(savingsLeather);
+      expect(cream.lightness - tan.lightness, greaterThan(.15));
+      expect(contrastRatio(savingsLeather, ground.bg), greaterThan(2));
+      if (!ground.isLight) {
+        expect(contrastRatio(walletLeather, ground.bg), greaterThan(3));
+      }
+    }
+    SpendWiseTheme.dark;
+  });
+
+  test('ink reads on every card, disc and note', () {
     for (final ground in Ground.all) {
       ground.isLight ? SpendWiseTheme.light : SpendWiseTheme.dark;
       for (var hue = 0.0; hue < 360; hue += 15) {
@@ -764,9 +1088,6 @@ void main() {
       }
       for (final palette in SpendWisePalette.all) {
         SpendWiseColors.apply(palette);
-        for (final leather in [walletLeather, savingsLeather]) {
-          expect(contrastRatio(walletInk, leather), greaterThan(4.5));
-        }
         for (final tone in palette.ramp) {
           // A letter is large and bold for its disc, so 3:1 is its floor.
           final disc = cardColor(tone, depth: .17);

@@ -10,13 +10,12 @@ import '../../../widgets/shape_kit.dart';
 import '../../shell/spendwise_view_model.dart';
 import '../account_sheets.dart';
 import '../accounts_shared.dart';
-import 'account_face.dart';
 import 'account_totals.dart';
 import 'card_pocket.dart';
-import 'tuck_button.dart';
+import 'take_out_button.dart';
 
 /// Accounts as what is in a wallet: banknotes at the back, then the cards,
-/// largest first. Savings are in a zipped pouch of another leather.
+/// largest first. Savings are in a wallet of their own, of another leather.
 class AccountsWallet extends StatefulWidget {
   const AccountsWallet({super.key, required this.viewModel});
 
@@ -32,15 +31,47 @@ class _AccountsWalletState extends State<AccountsWallet> {
 
   SpendWiseViewModel get viewModel => widget.viewModel;
 
-  /// The cards pushed down until they say nothing. Kept, because whoever does
-  /// that on a bus means them to stay down.
-  static const _key = 'wallet_tucked';
-  late bool _tucked = viewModel.uiViewPreference(_key) == 'on';
+  /// The wallets that are closed, by the preference that keeps each: whoever
+  /// closes one on a bus means it to stay closed. The first was named for
+  /// cards that were tucked in, and still answers for a pouch never touched.
+  static const _wallet = 'wallet_tucked', _pouch = 'pouch_closed';
+  late final _closed = {
+    if (viewModel.uiViewPreference(_wallet) == 'on') _wallet,
+    if ((viewModel.uiViewPreference(_pouch) ??
+            viewModel.uiViewPreference(_wallet)) ==
+        'on')
+      _pouch,
+  };
 
-  void _tuck(bool tucked) {
-    HapticFeedback.lightImpact();
-    setState(() => _tucked = tucked);
-    viewModel.uiSetViewPreference(_key, tucked ? 'on' : 'off');
+  /// Those with their cards laid out.
+  final _out = <String>{};
+
+  void _close(String which, bool closed) {
+    if (closed == _closed.contains(which)) return;
+    closed ? _closed.add(which) : _closed.remove(which);
+    viewModel.uiSetViewPreference(which, closed ? 'on' : 'off');
+  }
+
+  /// The leather was touched. Closing it puts its cards back on the way.
+  void _toggle(String which) => setState(() {
+    _out.remove(which);
+    // An older choice covered both, and must not follow this one.
+    viewModel.uiSetViewPreference(
+      _pouch,
+      _closed.contains(_pouch) ? 'on' : 'off',
+    );
+    _close(which, !_closed.contains(which));
+  });
+
+  void _takeOut(List<String> from) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (from.any(_out.contains)) return _out.clear();
+      for (final which in from) {
+        _close(which, false);
+        _out.add(which);
+      }
+    });
   }
 
   /// Shows one currency's cards alone, or all of them again.
@@ -85,32 +116,26 @@ class _AccountsWalletState extends State<AccountsWallet> {
     final figures = AccountsFigures(viewModel);
     return SafeArea(
       bottom: false,
-      child: LayoutBuilder(
-        // Not a lazy list: a pocket scrolled away has to stay open.
-        builder: (context, page) => SingleChildScrollView(
-          controller: _page,
-          padding: EdgeInsets.only(bottom: SpendWiseTheme.footer(context)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (figures.isEmpty)
-                NoAccounts(viewModel: viewModel)
-              else
-                ..._wallet(context, figures, page.maxHeight),
-              if (figures.removed case final account?)
-                RemovedAccount(viewModel: viewModel, account: account),
-            ],
-          ),
+      // Not a lazy list: a wallet scrolled away has to stay as it was.
+      child: SingleChildScrollView(
+        controller: _page,
+        padding: EdgeInsets.only(bottom: SpendWiseTheme.footer(context)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (figures.isEmpty)
+              NoAccounts(viewModel: viewModel)
+            else
+              ..._wallets(context, figures),
+            if (figures.removed case final account?)
+              RemovedAccount(viewModel: viewModel, account: account),
+          ],
         ),
       ),
     );
   }
 
-  List<Widget> _wallet(
-    BuildContext context,
-    AccountsFigures figures,
-    double page,
-  ) {
+  List<Widget> _wallets(BuildContext context, AccountsFigures figures) {
     final AccountsFigures(:everyday, :savings, :held) = figures;
     const side = EdgeInsets.symmetric(horizontal: SpendWiseTheme.gutter);
     final several = viewModel.keepsManyCurrencies;
@@ -120,13 +145,7 @@ class _AccountsWalletState extends State<AccountsWallet> {
     final up = everyday.where(shows).length;
     final saved = savings.where(shows).length;
     final both = up > 0 && saved > 0;
-    // Everything here but the strips is of one height, so they take up what is
-    // left: the leather is in sight, and the first of the savings under it.
-    final rest = page - 158 - 106 - SpendWiseTheme.footer(context) + 20;
-    final strip = (rest - (both ? 146 : 0)) / up.clamp(1, 99);
-    final width = MediaQuery.sizeOf(context).width - side.horizontal - 28;
-    final each = faceHeight(context, width) + 14;
-    final few = !both && (up + saved) * each <= rest;
+    final seen = [if (up > 0) _wallet, if (saved > 0) _pouch];
     final pocket = Padding(
       // A total takes as much more to touch as is left out here.
       padding: side.copyWith(top: several ? 9 : 24),
@@ -135,10 +154,10 @@ class _AccountsWalletState extends State<AccountsWallet> {
         height: _everyday,
         viewModel: viewModel,
         only: only,
-        strip: several ? _strip(up) : strip.clamp(50, 62),
-        startsOut: few,
-        tucked: _tucked,
-        onUntuck: () => _tuck(false),
+        strip: _strip(up),
+        closed: _closed.contains(_wallet),
+        out: _out.contains(_wallet),
+        onToggle: () => _toggle(_wallet),
         accounts: [
           ...everyday.where((account) => account.isCash),
           ...everyday.where((account) => !account.isCash),
@@ -174,9 +193,9 @@ class _AccountsWalletState extends State<AccountsWallet> {
             viewModel: viewModel,
             only: only,
             strip: 52,
-            startsOut: few,
-            tucked: _tucked,
-            onUntuck: () => _tuck(false),
+            closed: _closed.contains(_pouch),
+            out: _out.contains(_pouch),
+            onToggle: () => _toggle(_pouch),
             accounts: savings,
             savings: true,
           ),
@@ -187,7 +206,11 @@ class _AccountsWalletState extends State<AccountsWallet> {
       AccountsHeader(
         viewModel: viewModel,
         currency: only,
-        action: TuckButton(tucked: _tucked, onPressed: () => _tuck(!_tucked)),
+        action: TakeOutButton(
+          out: seen.any(_out.contains),
+          cards: up + saved,
+          onPressed: () => _takeOut(seen),
+        ),
       ),
       Padding(
         padding: side.copyWith(top: several ? 0 : 16),

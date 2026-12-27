@@ -7,6 +7,7 @@ import 'package:spendwise/domain/domain.dart' show AccountType;
 import 'package:spendwise/features/accounts/wallet/account_totals.dart';
 import 'package:spendwise/features/accounts/wallet/accounts_wallet.dart';
 import 'package:spendwise/features/accounts/wallet/card_pocket.dart';
+import 'package:spendwise/features/accounts/wallet/leather.dart';
 import 'package:spendwise/widgets/currency_kit.dart';
 
 import 'support/fonts.dart';
@@ -132,28 +133,48 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('tucked cards stay tucked, and cards that are out stay out', (
+  testWidgets('a closed wallet stays closed, and cards that are out stay out', (
     tester,
   ) async {
     final handle = tester.ensureSemantics();
     await open(tester, threeCurrencies());
     CardPocketState wallet() =>
         tester.state(find.byKey(const ValueKey('everyday')));
-    await tester.tap(find.byTooltip('Tuck cards in'));
+    final leather = find.byWidgetPredicate(
+      (widget) => widget is CustomPaint && widget.painter is WalletFront,
+    );
+    await tester.tapAt(tester.getTopLeft(leather.first) + const Offset(60, 40));
     await tester.pumpAndSettle();
+    expect(wallet().flap, 0);
+    // Choosing does not open it, but what is left in sight is the ones chosen.
     await tester.tap(only('dollars'));
     await tester.pumpAndSettle();
-    expect(wallet().tuck, 1);
-    expect(find.text('Show cards'), findsOneWidget);
-    expect(find.text('Show card'), findsOneWidget);
-    await tester.tap(find.byTooltip('Show cards'));
+    expect((wallet().flap, wallet().up), (0, 0));
+    expect(
+      find.semantics.byLabel('Everyday wallet, closed, 6 accounts, 2 showing'),
+      findsOne,
+    );
+    expect(cards(tester), ['USD Savings'], reason: 'the pouch is still open');
+    await tester.tap(leather.first);
     await tester.pumpAndSettle();
-    await tapOn(tester, find.text('Take cards out'));
+    expect(cards(tester), ['USD Bank', 'USD Cash', 'USD Savings']);
+    // And closes while only some of them are in sight.
+    await tester.tap(leather.first);
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.tap(only('riyals'));
+    await tester.pumpAndSettle();
+    expect((wallet().flap, wallet().up), (0, 0));
+    await tester.tap(leather.first);
+    await tester.pumpAndSettle();
+    expect(cards(tester), ['SAR Bank', 'SAR Cash', 'SAR Savings']);
+    await tester.tap(find.byTooltip('Take cards out'));
+    await tester.pumpAndSettle();
     expect(wallet().out, 1);
-    await tapOn(tester, only('riyals'));
+    await tapOn(tester, only('dollars'));
     expect(wallet().out, 1);
     await tapOn(tester, all);
     expect(wallet().out, 1);
+    expect(tester.takeException(), isNull);
     handle.dispose();
   });
 
@@ -185,7 +206,7 @@ void main() {
     await tester.tap(only('dollars'));
     await tester.pumpAndSettle();
     expect((shows('everyday'), shows('savings')), (true, false));
-    expect(find.text('Take card out').hitTestable(), findsOneWidget);
+    expect(find.byTooltip('Take card out'), findsOneWidget);
     // Nothing to spend, and it says so rather than being left out.
     expect(
       find.bySemanticsLabel('0 Saudi riyals available. Show only riyals'),

@@ -44,32 +44,6 @@ Accounts, 393.0 wide, text at 1.0
   24,74 13.5 ff8a9a9c Available to spend
   24,96 38.0 ffedf3f2 8,996
   24,140 13.0 ff8a9a9c Without 680 held for someone else
-  96,221 15.5 ff203034 PKR Cash
-  287,222 30.0 ff203034 189
-  62,286 14.399999999999999 ffffffff P
-  95,283 15.5 ffedf3f2 PKR Bank
-  254,284 30.0 ffedf3f2 9,487
-  89,365 13.5 ffedf3f2 Take cards out
-  285,364 19.0 ffedf3f2 
-  24,456 13.5 ff8a9a9c Savings
-  292,455 15.5 ffedf3f2 1,310
-  62,508 14.399999999999999 ffffffff P
-  95,496 15.5 ffedf3f2 PKR Savings
-  254,506 30.0 ffedf3f2 1,310
-  96,582 13.5 ffedf3f2 Take card out
-  278,581 19.0 ffedf3f2 
-  24,682 14.5 ffedf3f2 2 accounts have no last digits saved. Alerts cannot be matched to them until they are added.
-  24,795 15.5 ffedf3f2 Owed to you
-  24,815 13.0 ff8a9a9c Sample Friend PKR · 250 of 600 back
-  323,813 15.5 ffedf3f2 350
-  24,865 15.5 ffedf3f2 You owe
-  24,885 13.0 ff8a9a9c Sample Cousin PKR · 50 of 300 back
-  323,883 15.5 ffedf3f2 250
-  24,935 15.5 ffedf3f2 Holding for someone
-  24,975 13.0 ff8a9a9c Sample Neighbour PKR · 120 of 800 back
-  323,963 15.5 ffedf3f2 680
-  192,1350 13.0 ffedf3f2 Accounts
-  337,1346 26.0 ff0b1113 
 Home, 360.0 wide, text at 1.0
   314,24 21.0 ff8a9a9c 󰉘
   24,76 13.5 ff8a9a9c Available
@@ -116,32 +90,6 @@ Accounts, 360.0 wide, text at 1.0
   24,74 13.5 ff8a9a9c Available to spend
   24,96 38.0 ffedf3f2 8,996
   24,140 13.0 ff8a9a9c Without 680 held for someone else
-  96,221 15.5 ff203034 PKR Cash
-  254,222 30.0 ff203034 189
-  62,286 14.399999999999999 ffffffff P
-  95,274 15.5 ffedf3f2 PKR Bank
-  221,284 30.0 ffedf3f2 9,487
-  73,365 13.5 ffedf3f2 Take cards out
-  268,364 19.0 ffedf3f2 
-  24,456 13.5 ff8a9a9c Savings
-  259,455 15.5 ffedf3f2 1,310
-  62,508 14.399999999999999 ffffffff P
-  95,496 15.5 ffedf3f2 PKR Savings
-  221,506 30.0 ffedf3f2 1,310
-  80,582 13.5 ffedf3f2 Take card out
-  261,581 19.0 ffedf3f2 
-  24,682 14.5 ffedf3f2 2 accounts have no last digits saved. Alerts cannot be matched to them until they are added.
-  24,813 15.5 ffedf3f2 Owed to you
-  24,833 13.0 ff8a9a9c Sample Friend PKR · 250 of 600 back
-  290,831 15.5 ffedf3f2 350
-  24,883 15.5 ffedf3f2 You owe
-  24,903 13.0 ff8a9a9c Sample Cousin PKR · 50 of 300 back
-  290,901 15.5 ffedf3f2 250
-  24,953 15.5 ffedf3f2 Holding for someone
-  24,993 13.0 ff8a9a9c Sample Neighbour PKR · 120 of 800 back
-  290,990 15.5 ffedf3f2 680
-  187,1352 13.0 ffedf3f2 Accounts
-  304,1346 26.0 ff0b1113 
 Home, 360.0 wide, text at 2.0
   314,24 21.0 ff8a9a9c 󰉘
   24,76 13.5 ff8a9a9c Available
@@ -184,19 +132,3 @@ Accounts, 360.0 wide, text at 2.0
   24,146 13.5 ff8a9a9c Available to spend
   24,222 38.0 ffedf3f2 8,996
   24,293 13.0 ff8a9a9c Without 680 held for someone else
-  104,478 15.5 ff203034 PKR Cash
-  104,517 30.0 ff203034 189
-  64,605 18.24 ffffffff P
-  103,580 15.5 ffedf3f2 PKR Bank
-  103,620 30.0 ffedf3f2 9,487
-  50,705 13.5 ffedf3f2 Take cards out
-  291,713 19.0 ffedf3f2 
-  24,818 13.5 ff8a9a9c Savings
-  192,815 15.5 ffedf3f2 1,310
-  64,946 18.24 ffffffff P
-  103,923 15.5 ffedf3f2 PKR Savings
-  103,961 30.0 ffedf3f2 1,310
-  50,1046 13.5 ffedf3f2 Take card out
-  291,1054 19.0 ffedf3f2 
-  187,1352 13.0 ffedf3f2 Accounts
-  304,1346 26.0 ff0b1113 

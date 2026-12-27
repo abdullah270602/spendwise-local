@@ -358,7 +358,7 @@ class _Loosely extends CustomClipper<Rect> {
     0,
     -math.min(60.0, size.height),
     size.width,
-    size.height + math.min(24.0, size.height),
+    size.height + math.min(48.0, size.height),
   );
 
   @override
