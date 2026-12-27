@@ -114,7 +114,7 @@ void main() {
   (int, int, int) figures(WidgetTester tester) {
     final printed = tester
         .widgetList<Text>(find.byType(Text))
-        .map((text) => text.data ?? '')
+        .map((text) => text.data ?? text.textSpan!.toPlainText())
         .toList();
     int read(String text) => int.parse(text.replaceAll(RegExp('[^0-9]'), ''));
     final back = printed
