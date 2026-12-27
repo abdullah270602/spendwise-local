@@ -44,83 +44,94 @@ class ViewToggle extends StatelessWidget {
     required this.options,
     required this.selected,
     required this.onSelected,
+    this.spoken,
+    this.wide = false,
+    this.snug = false,
   });
 
   final List<String> options;
   final int selected;
   final ValueChanged<int> onSelected;
 
+  /// What each is called aloud, where that is not what is written.
+  final List<String>? spoken;
+
+  /// As wide as it is allowed to be, rather than as its words need.
+  final bool wide;
+
+  /// Each segment as wide as its own words. For two answers of very different
+  /// length, where equal halves would shrink both.
+  final bool snug;
+
   @override
-  Widget build(BuildContext context) => FittedBox(
-    fit: BoxFit.scaleDown,
-    child: IntrinsicWidth(
-      child: Stack(
-        children: [
-          // Drawn 34 tall inside a 48 tall touch area: at 48 drawn it read
-          // on the phone as a slab rather than a switch.
-          Positioned.fill(
-            top: 7,
-            bottom: 7,
-            child: DecoratedBox(
-              key: const ValueKey('view-toggle-track'),
-              decoration: ShapeDecoration(
-                color: SpendWiseColors.fg.withValues(alpha: .06),
-                shape: const StadiumBorder(),
-              ),
+  Widget build(BuildContext context) {
+    final style = SpendWiseType.eyebrow.copyWith(fontWeight: FontWeight.w600);
+    final shares = snug
+        ? [
+            for (final width in wordWidths(context, options, style))
+              width.ceil() + 24,
+          ]
+        : List.filled(options.length, 1);
+    final segments = Stack(
+      children: [
+        // Drawn 34 tall inside a 48 tall touch area: at 48 drawn it read
+        // on the phone as a slab rather than a switch.
+        Positioned.fill(
+          top: 7,
+          bottom: 7,
+          child: DecoratedBox(
+            key: const ValueKey('view-toggle-track'),
+            decoration: ShapeDecoration(
+              color: SpendWiseColors.fg.withValues(alpha: .06),
+              shape: const StadiumBorder(),
             ),
           ),
-          // One pill that travels, rather than one per option taking turns.
-          Positioned.fill(
-            left: 3,
-            right: 3,
-            top: 10,
-            bottom: 10,
-            child: AnimatedAlign(
-              duration: Motion.of(context, Motion.base),
-              curve: Motion.curve,
-              alignment: Alignment(
-                options.length < 2
-                    ? 0
-                    : -1 + 2 * selected / (options.length - 1),
-                0,
-              ),
-              child: FractionallySizedBox(
-                widthFactor: 1 / options.length,
-                heightFactor: 1,
-                child: DecoratedBox(
-                  decoration: ShapeDecoration(
-                    color: SpendWiseColors.fg,
-                    shape: const StadiumBorder(),
-                  ),
-                ),
-              ),
-            ),
+        ),
+        // One pill that travels, rather than one per option taking turns.
+        Positioned.fill(
+          left: 3,
+          right: 3,
+          top: 10,
+          bottom: 10,
+          child: TravellingPill(
+            shares: shares,
+            selected: selected,
+            color: SpendWiseColors.fg,
           ),
-          Row(
-            children: [
-              for (var i = 0; i < options.length; i++)
-                Expanded(
-                  child: Semantics(
-                    selected: i == selected,
-                    button: true,
-                    child: InkWell(
-                      customBorder: const StadiumBorder(),
-                      onTap: i == selected ? null : () => onSelected(i),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 48),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: Center(
-                            widthFactor: 1,
+        ),
+        Row(
+          children: [
+            for (var i = 0; i < options.length; i++)
+              Expanded(
+                flex: shares[i],
+                child: Semantics(
+                  selected: i == selected,
+                  button: true,
+                  child: InkWell(
+                    customBorder: const StadiumBorder(),
+                    onTap: i == selected ? null : () => onSelected(i),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: snug || wide ? 11 : 16,
+                        ),
+                        child: Center(
+                          widthFactor: 1,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
                             child: AnimatedDefaultTextStyle(
                               duration: Motion.of(context, Motion.quick),
-                              style: SpendWiseType.eyebrow.copyWith(
-                                fontWeight: FontWeight.w600,
+                              style: style.copyWith(
                                 color: i == selected
                                     ? SpendWiseColors.bg
                                     : SpendWiseColors.dim,
                               ),
-                              child: Text(options[i], maxLines: 1),
+                              child: Text(
+                                options[i],
+                                maxLines: 1,
+                                semanticsLabel: spoken?[i],
+                              ),
                             ),
                           ),
                         ),
@@ -128,12 +139,79 @@ class ViewToggle extends StatelessWidget {
                     ),
                   ),
                 ),
-            ],
-          ),
-        ],
+              ),
+          ],
+        ),
+      ],
+    );
+    if (wide) return segments;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: snug
+          ? SizedBox(
+              width: shares.fold<double>(0, (sum, width) => sum + width),
+              child: segments,
+            )
+          : IntrinsicWidth(child: segments),
+    );
+  }
+}
+
+/// How wide each of [words] is, set in [style] at the phone's type size.
+List<double> wordWidths(
+  BuildContext context,
+  List<String> words,
+  TextStyle style,
+) => [
+  for (final word in words)
+    () {
+      final ruler = TextPainter(
+        text: TextSpan(text: word, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      final width = ruler.width;
+      ruler.dispose();
+      return width;
+    }(),
+];
+
+/// The pill under the chosen one of several segments, which slides to the next
+/// and takes its size on the way. [shares] is how the length is divided.
+class TravellingPill extends StatelessWidget {
+  const TravellingPill({
+    super.key,
+    required this.shares,
+    required this.selected,
+    required this.color,
+    this.axis = Axis.horizontal,
+    this.shape = const StadiumBorder(),
+  });
+
+  final List<int> shares;
+  final int selected;
+  final Color color;
+  final Axis axis;
+  final ShapeBorder shape;
+
+  @override
+  Widget build(BuildContext context) {
+    final whole = shares.fold(0, (sum, share) => sum + share);
+    final own = shares[selected];
+    final before = shares.take(selected).fold(0, (sum, share) => sum + share);
+    final at = whole == own ? 0.0 : 2 * before / (whole - own) - 1;
+    final across = axis == Axis.horizontal;
+    return AnimatedFractionallySizedBox(
+      duration: Motion.of(context, Motion.base),
+      curve: Motion.curve,
+      alignment: across ? Alignment(at, 0) : Alignment(0, at),
+      widthFactor: across ? own / whole : 1,
+      heightFactor: across ? 1 : own / whole,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(color: color, shape: shape),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// A figure that travels to its new value, and never counts up from nothing.

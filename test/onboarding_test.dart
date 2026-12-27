@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:spendwise/app/currencies.dart';
+import 'package:spendwise/app/spendwise_controller.dart';
 import 'package:spendwise/app/theme.dart';
+import 'package:spendwise/data/local_ledger.dart';
 import 'package:spendwise/features/onboarding/onboarding_figures.dart';
 import 'package:spendwise/features/onboarding/onboarding_screen.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
+
+import 'support/fonts.dart';
+import 'support/money.dart';
 
 /// First run is the only screen every single person sees, and the only one
 /// they see before they trust the app with anything. It is also the easiest
@@ -30,6 +36,8 @@ void main() {
   }
 
   Future<void> tapOn(WidgetTester tester, String label) async {
+    // The last card is longer than the smallest phone.
+    await tester.ensureVisible(find.text(label));
     await tester.tap(find.text(label));
     await tester.pumpAndSettle();
   }
@@ -47,7 +55,7 @@ void main() {
     expect(find.textContaining('cannot go online'), findsNothing);
   });
 
-  testWidgets('it is five cards, and each one changes something', (
+  testWidgets('it is six cards, and each one changes something', (
     tester,
   ) async {
     await pump(tester);
@@ -69,9 +77,12 @@ void main() {
     // completing something.
     expect(find.text('Skip for now'), findsOneWidget);
     await tapOn(tester, 'Skip for now');
+    expect(find.text('What is your home currency?'), findsOneWidget);
+    // Both answers are given already, so going on is enough.
+    await tapOn(tester, 'Next');
     expect(find.text('Add as many as you like.'), findsOneWidget);
 
-    // Five cards and then out: nothing further to page to.
+    // Six cards and then out: nothing further to page to.
     expect(find.text('Next'), findsNothing);
     expect(find.text('Open SpendWise'), findsOneWidget);
   });
@@ -129,7 +140,7 @@ void main() {
 
   testWidgets('it ends on a result, not on a list of chores', (tester) async {
     final model = await pump(tester);
-    for (final label in ['Set it up', 'Next', 'Next', 'Skip for now']) {
+    for (final label in ['Set it up', 'Next', 'Next', 'Skip for now', 'Next']) {
       await tapOn(tester, label);
     }
 
@@ -161,7 +172,7 @@ void main() {
       size: const Size(390, 1400),
       model: _Recorder(accounts: const []),
     );
-    for (final label in ['Set it up', 'Next', 'Next', 'Skip for now']) {
+    for (final label in ['Set it up', 'Next', 'Next', 'Skip for now', 'Next']) {
       await tapOn(tester, label);
     }
     await tester.enterText(
@@ -188,7 +199,7 @@ void main() {
       size: const Size(390, 1400),
       model: _Recorder(accounts: const []),
     );
-    for (final label in ['Set it up', 'Next', 'Next', 'Skip for now']) {
+    for (final label in ['Set it up', 'Next', 'Next', 'Skip for now', 'Next']) {
       await tapOn(tester, label);
     }
     await tester.enterText(find.widgetWithText(TextField, 'Name'), '');
@@ -204,7 +215,7 @@ void main() {
 
   testWidgets('nothing off the golden path is asked for', (tester) async {
     await pump(tester);
-    for (final label in ['Set it up', 'Next', 'Next', 'Skip for now']) {
+    for (final label in ['Set it up', 'Next', 'Next', 'Skip for now', 'Next']) {
       await tapOn(tester, label);
     }
     // A PIN and your own name matter, but not before the app has done
@@ -219,7 +230,7 @@ void main() {
     // The half of setup that decides whether an alert ever finds its way
     // home. It used to be three screens deep in Settings.
     await pump(tester, model: _Recorder(accounts: const []));
-    for (final label in ['Set it up', 'Next', 'Next', 'Skip for now']) {
+    for (final label in ['Set it up', 'Next', 'Next', 'Skip for now', 'Next']) {
       await tapOn(tester, label);
     }
     expect(find.text('Which app tells you about it?'), findsOneWidget);
@@ -230,7 +241,7 @@ void main() {
 
   testWidgets('you can keep adding accounts, not just the one', (tester) async {
     await pump(tester);
-    for (final label in ['Set it up', 'Next', 'Next', 'Skip for now']) {
+    for (final label in ['Set it up', 'Next', 'Next', 'Skip for now', 'Next']) {
       await tapOn(tester, label);
     }
     // One already exists, so the form is folded away behind an offer.
@@ -247,7 +258,7 @@ void main() {
 
   testWidgets('an account with nothing watching it says so', (tester) async {
     await pump(tester);
-    for (final label in ['Set it up', 'Next', 'Next', 'Skip for now']) {
+    for (final label in ['Set it up', 'Next', 'Next', 'Skip for now', 'Next']) {
       await tapOn(tester, label);
     }
     // Silently listing an account that can never receive an alert is how
@@ -262,6 +273,144 @@ void main() {
       await tapOn(tester, label);
     }
     expect(tester.takeException(), isNull);
+  });
+
+  group('the home currency', () {
+    const walk = ['Set it up', 'Next', 'Next', 'Skip for now'];
+
+    Future<SpendWiseController> open(
+      WidgetTester tester, {
+      Size size = const Size(360, 1100),
+      double text = 1,
+      bool still = false,
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = text;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      final model = SpendWiseController.forTests(
+        LocalLedger.openInMemoryForTests(),
+      );
+      addTearDown(model.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: SpendWiseTheme.dark,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: still),
+            child: child!,
+          ),
+          home: ListenableBuilder(
+            listenable: model,
+            builder: (_, _) =>
+                OnboardingScreen(viewModel: model, onDone: () {}),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return model;
+    }
+
+    /// Android has not been asked yet, so the second card is skipped too.
+    Future<void> to(WidgetTester tester, int card) async {
+      for (var i = 0; i < card; i++) {
+        await tester.tap(find.byKey(const ValueKey('onboarding-next')));
+        await tester.pumpAndSettle();
+      }
+    }
+
+    testWidgets('going on keeps rupees and shows every currency', (
+      tester,
+    ) async {
+      final model = await open(tester);
+      await to(tester, walk.length + 1);
+      expect(model.uiViewPreference('home_currency'), 'PKR');
+      expect(model.homeShowsAllCurrencies, isTrue);
+    });
+
+    testWidgets('both answers show at once, and survive going back', (
+      tester,
+    ) async {
+      final model = await open(tester);
+      await to(tester, walk.length);
+      expect(find.text(joined('PKR 134,200')), findsOneWidget);
+      await tapOn(tester, 'USD');
+      expect(find.text('Only USD'), findsOneWidget);
+      double size(String words) =>
+          tester.getSize(find.text(joined(words))).height;
+      expect(size('USD 2,740'), greaterThan(size('PKR 134,200')));
+      await tapOn(tester, 'Only USD');
+      expect(find.text(joined('PKR 134,200')), findsNothing);
+      expect(model.homeCurrency, 'PKR', reason: 'nothing until it is left');
+
+      await tapOn(tester, 'Next');
+      expect(
+        (model.homeCurrency, model.homeShowsAllCurrencies),
+        ('USD', false),
+      );
+      await tester.drag(find.byType(PageView), const Offset(320, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('What is your home currency?'), findsOneWidget);
+      expect(find.text(joined('USD 2,740')), findsOneWidget);
+      expect(find.text(joined('PKR 134,200')), findsNothing);
+    });
+
+    testWidgets('the first account follows it until told otherwise', (
+      tester,
+    ) async {
+      final model = await open(tester);
+      await to(tester, walk.length + 1);
+      String prefix() => tester
+          .widget<TextField>(find.widgetWithText(TextField, 'Balance now'))
+          .decoration!
+          .prefixText!;
+      Future<void> home(String code) async {
+        await tester.drag(find.byType(PageView), const Offset(320, 0));
+        await tester.pumpAndSettle();
+        await tapOn(tester, code);
+        await tapOn(tester, 'Next');
+      }
+
+      expect(prefix(), 'PKR ');
+      await home('SAR');
+      expect(prefix(), 'SAR ');
+      expect(find.textContaining('SAR 2,450.00 debited'), findsOneWidget);
+      await tapOn(tester, 'USD');
+      expect(prefix(), 'USD ');
+      expect(model.homeCurrency, 'SAR', reason: 'one account is not a home');
+      await home('PKR');
+      expect(prefix(), 'USD ');
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Balance now'),
+        '2400',
+      );
+      await tapOn(tester, 'Add it');
+      final account = model.accounts.firstWhere((it) => !it.isCash);
+      expect((account.currency, account.balance.currency), ('USD', 'USD'));
+      expect(account.balance.minorUnits, 240000);
+      expect(model.homeCurrency, 'PKR');
+    });
+
+    for (final still in [false, true]) {
+      testWidgets('it fits at twice the text, ${still ? 'still' : 'moving'}', (
+        tester,
+      ) async {
+        await tester.runAsync(loadGlaze);
+        await open(tester, size: const Size(360, 640), text: 2, still: still);
+        await to(tester, walk.length);
+        for (final code in ['USD', 'SAR', 'PKR', 'USD']) {
+          await tester.ensureVisible(find.text(code).first);
+          await tester.tap(find.text(code).first);
+          await tester.pump(const Duration(milliseconds: 40));
+        }
+        await tester.pumpAndSettle();
+        expect(find.text('Only USD'), findsOneWidget);
+        await to(tester, 1);
+        expect(find.text('Where should it all land?'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   group('attaching an app to an account', () {
@@ -342,7 +491,7 @@ void main() {
   });
 }
 
-/// Every headline and sentence the five cards can show, kept here so the
+/// Every headline and sentence the six cards can show, kept here so the
 /// budget is checkable. Labels on buttons and fields are not prose.
 const _onboardingCopy = [
   'What name is on your alerts?',
@@ -357,11 +506,14 @@ const _onboardingCopy = [
       'settings.',
   'Done. It can see your alerts.',
   'Which apps talk about money?',
-  'Everything else on your phone stays invisible.',
+  'Everything else stays invisible.',
+  'What is your home currency?',
+  'Your main number, everywhere. Other currencies stay separate and are never '
+      'converted.',
   'Where should it all land?',
-  'The last digits are how an alert finds the right account.',
+  'Last digits match an alert to its account.',
   'Which app tells you about it?',
-  'Greyed apps carry every bank, so their alerts route by what they say.',
+  'Greyed apps carry every bank. Their alerts route themselves.',
   'No app attached yet',
   'Add as many as you like.',
   'Nothing waiting yet. The next alert lands on its own.',
@@ -457,6 +609,13 @@ class _NameRecorder extends _Recorder implements SpendWiseAdvancedViewModel {
 
   @override
   Future<void> setOwnNames(List<String> names) async => ownNamesSet = names;
+
+  final _choices = <String, String>{};
+
+  @override
+  String? viewPreference(String key) => _choices[key];
+  @override
+  void setViewPreference(String key, String value) => _choices[key] = value;
 
   /// What the plain interface fell back to, kept identical so this fake
   /// differs from [_Recorder] in exactly one respect.

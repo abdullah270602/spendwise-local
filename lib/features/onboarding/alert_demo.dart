@@ -60,11 +60,11 @@ class AlertExample {
   static AlertExample get purchase => AlertExample(
     sourceLabel: 'Bank alert',
     body:
-        'Rs 2,450.00 debited from A/C ****4821 at VALLEY MART on 06-SEP. '
-        'Avl Bal Rs 61,300.00',
+        'PKR 2,450.00 debited from A/C ****4821 at VALLEY MART on 06-SEP. '
+        'Avl Bal PKR 61,300.00',
     marks: [
       AlertMark(
-        text: 'Rs 2,450.00',
+        text: 'PKR 2,450.00',
         reads: 'the amount',
         tone: SpendWiseColors.spend,
       ),
@@ -79,7 +79,7 @@ class AlertExample {
         tone: SpendWiseColors.mine,
       ),
     ],
-    ignored: 'Avl Bal Rs 61,300.00 is your balance, not what you spent.',
+    ignored: 'Avl Bal PKR 61,300.00 is your balance, not what you spent.',
     name: 'Valley Mart',
     meta: 'Groceries · Everyday account',
     amount: '−2,450.00',
@@ -90,11 +90,11 @@ class AlertExample {
   static AlertExample get received => AlertExample(
     sourceLabel: 'Bank alert',
     body:
-        'Rs 85,000.00 credited to your account ****4821 from ACME TRADING CO '
+        'PKR 85,000.00 credited to your account ****4821 from ACME TRADING CO '
         'via IBFT. Ref 918273645.',
     marks: [
       AlertMark(
-        text: 'Rs 85,000.00',
+        text: 'PKR 85,000.00',
         reads: 'the amount',
         tone: SpendWiseColors.keep,
       ),
@@ -119,7 +119,7 @@ class AlertExample {
   static AlertExample get ownTransfer => AlertExample(
     sourceLabel: 'Bank alert',
     body:
-        'Rs 20,000.00 transferred from A/C ****4821 to YOUR OWN NAME '
+        'PKR 20,000.00 transferred from A/C ****4821 to YOUR OWN NAME '
         'A/C ****9036. Ref 552310889.',
     marks: [
       AlertMark(

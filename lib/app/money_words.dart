@@ -83,29 +83,32 @@ double? rateBetween(MoneyViewData a, MoneyViewData b) =>
 String spoken(String words) => words
     .replaceAllMapped(_named, (match) {
       final [sign, code, figure] = match.groups([1, 2, 3]);
-      final said = _spokenCurrency(code!, one: figure == '1');
+      final said = currencyName(code!, one: figure == '1');
       return '${sign == '−' ? 'minus ' : ''}$figure $said';
     })
     .replaceAllMapped(
       RegExp(r'\bper (PKR|USD|SAR)\b'),
-      (match) => 'per ${_spokenCurrency(match[1]!, one: true)}',
+      (match) => 'per ${currencyName(match[1]!, one: true)}',
     );
-
-/// The plain word for money in [code], as it is said in a sentence: "dollars".
-String currencyWord(String code) => switch (code) {
-  'PKR' => 'rupees',
-  'USD' => 'dollars',
-  'SAR' => 'riyals',
-  _ => code,
-};
 
 final _named = RegExp(r'([−+])?\b(PKR|USD|SAR)[ \u00A0](\d(?:[\d,.]*\d)?)');
 
-String _spokenCurrency(String code, {required bool one}) {
+/// A currency in words, "US dollars": for a screen reader, and wherever one is
+/// chosen by somebody who may not know its code.
+String currencyName(String code, {bool one = false}) {
   final name = switch (code) {
     'PKR' => 'Pakistani rupee',
     'USD' => 'US dollar',
-    _ => 'Saudi riyal',
+    'SAR' => 'Saudi riyal',
+    _ => null,
   };
-  return one ? name : '${name}s';
+  return name == null
+      ? code
+      : one
+      ? name
+      : '${name}s';
 }
+
+/// The same in one word, "dollars", for when which country's goes without
+/// saying.
+String currencyWord(String code) => currencyName(code).split(' ').last;

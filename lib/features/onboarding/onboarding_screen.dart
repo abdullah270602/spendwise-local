@@ -6,14 +6,17 @@ import '../../app/currencies.dart';
 import '../../app/failure_text.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
+import '../../app/money_words.dart';
 import '../../core/money.dart';
+import '../../widgets/currency_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../settings/source_selection_screen.dart';
 import '../shell/spendwise_view_model.dart';
+import '../transactions/entry_parts.dart' show Reveal;
 import 'alert_demo.dart';
 import 'onboarding_figures.dart';
 
-/// First run: four cards, and every one of them changes something.
+/// First run: six cards, and every one of them changes something.
 ///
 /// The earlier version was nine pages and six hundred words, three of which
 /// explained the app without advancing anything. The measured advice is
@@ -29,7 +32,7 @@ import 'onboarding_figures.dart';
 /// accounts and everything else are reachable later and are not on the path.
 ///
 /// Cutting the words is not the same as leaving the screen empty. One set of
-/// discs stands above all five cards and rearranges into what each is about,
+/// discs stands above all six cards and rearranges into what each is about,
 /// so moving between them is one thing changing rather than five posters.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key, required this.viewModel, this.onDone});
@@ -55,6 +58,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final names = TextEditingController();
   int page = 0;
 
+  /// Both already answered, so going on is enough. Written when the card is
+  /// left, as the name is.
+  late String home = viewModel.homeCurrency;
+  late bool all = viewModel.homeShowsAllCurrencies;
+
   /// Where the pager is between cards, which is what the discs follow.
   double get _at =>
       controller.hasClients && controller.position.hasContentDimensions
@@ -63,11 +71,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   bool finishing = false;
 
-  static const _cards = 5;
+  static const _cards = 6;
 
   /// Which card asks for the name. Named because two places need it and a
   /// bare 3 in a switch is the kind of thing that survives a reorder.
   static const _nameCard = 3;
+  static const _currencyCard = 4;
 
   SpendWiseViewModel get viewModel => widget.viewModel;
 
@@ -95,6 +104,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (typed.join('\u0000') == viewModel.uiOwnNames.join('\u0000')) return;
     await viewModel.uiSetOwnNames(typed);
   }
+
+  void _saveCurrency() => viewModel
+    ..setHomeCurrency(home)
+    ..setHomeShowsAllCurrencies(all);
 
   void _go(int next) {
     if (next < 0 || next >= _cards) return;
@@ -132,7 +145,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _Access(viewModel: viewModel),
       _Sources(viewModel: viewModel),
       _Name(controller: names, onChanged: () => setState(() {})),
-      _Landing(viewModel: viewModel, onFinish: _finish, finishing: finishing),
+      _Currency(
+        home: home,
+        all: all,
+        onHome: (code) => setState(() => home = code),
+        onAll: (every) => setState(() => all = every),
+      ),
+      _Landing(
+        viewModel: viewModel,
+        home: home,
+        onFinish: _finish,
+        finishing: finishing,
+      ),
     ];
 
     return Scaffold(
@@ -153,6 +177,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     // direction: someone who types a name and swipes back has
                     // still answered the question.
                     if (page == _nameCard && value != _nameCard) _saveNames();
+                    if (page == _currencyCard && value != _currencyCard) {
+                      _saveCurrency();
+                    }
                     setState(() => page = value);
                   },
                   children: [
@@ -212,7 +239,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final spare = available - 640 * words;
     // Under this the pile is a speck, and a speck looks like a mistake.
     final last = spare < 48 ? 0.0 : math.min(spare, 110.0);
-    final toLast = (_at - (_cards - 2)).clamp(0.0, 1.0);
+    // Both of the last two have a form's worth to show.
+    final toLast = (_at - _nameCard).clamp(0.0, 1.0);
     final height = full + (last - full) * toLast;
     return height + math.min(12, height);
   }
@@ -283,11 +311,9 @@ class _Foot extends StatelessWidget {
             ],
           ),
         ),
-        AnimatedSize(
-          duration: Motion.of(context, Motion.base),
-          curve: Motion.curve,
+        Reveal(
           child: action == null
-              ? const SizedBox(width: double.infinity)
+              ? null
               : Padding(padding: const EdgeInsets.only(top: 14), child: action),
         ),
       ],
@@ -297,10 +323,13 @@ class _Foot extends StatelessWidget {
 
 /// A headline and, at most, one short line under it.
 class _Say extends StatelessWidget {
-  const _Say(this.headline, {this.detail});
+  const _Say(this.headline, {this.detail, this.gap = 22});
 
   final String headline;
   final String? detail;
+
+  /// To whatever it is about.
+  final double gap;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -311,7 +340,7 @@ class _Say extends StatelessWidget {
         const SizedBox(height: 10),
         Text(text, style: SpendWiseType.body),
       ],
-      const SizedBox(height: 22),
+      SizedBox(height: gap),
     ],
   );
 }
@@ -432,7 +461,7 @@ class _Sources extends StatelessWidget {
       children: [
         const _Say(
           'Which apps talk about money?',
-          detail: 'Everything else on your phone stays invisible.',
+          detail: 'Everything else stays invisible.',
         ),
         if (chosen.isNotEmpty) ...[
           SourceGrid(sources: chosen),
@@ -505,7 +534,73 @@ class _Name extends StatelessWidget {
   );
 }
 
-// ---- 5. Where it lands, and the first win --------------------------------
+// ---- 5. Which currency leads ---------------------------------------------
+
+/// What everything is counted in, and whether Home shows the rest.
+///
+/// Asked of everyone, before the first account, because that account is opened
+/// in it and because a total changing its currency later is a surprise. It
+/// shows what the answers do rather than explaining them, and both are already
+/// given, so somebody with one currency only has to go on.
+class _Currency extends StatelessWidget {
+  const _Currency({
+    required this.home,
+    required this.all,
+    required this.onHome,
+    required this.onAll,
+  });
+
+  final String home;
+  final bool all;
+  final ValueChanged<String> onHome;
+  final ValueChanged<bool> onAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final stacked = typeStacks(context);
+    final label = Eyebrow('On Home, show', color: SpendWiseColors.fg);
+    final choice = ViewToggle(
+      options: ['All currencies', 'Only $home'],
+      spoken: ['All currencies', 'Only ${currencyName(home)}'],
+      selected: all ? 0 : 1,
+      onSelected: (i) => onAll(i == 0),
+      snug: true,
+      wide: stacked,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _Say(
+          'What is your home currency?',
+          detail:
+              'Your main number, everywhere. Other currencies stay separate '
+              'and are never converted.',
+          // The control keeps seven of its own above and below.
+          gap: 11,
+        ),
+        CurrencyToggle(selected: home, onSelected: onHome, wide: true),
+        const SizedBox(height: 5),
+        HomeCurrencyFigure(home: home, all: all),
+        const SizedBox(height: 12),
+        if (stacked) ...[
+          label,
+          choice,
+        ] else
+          Row(
+            children: [
+              label,
+              const SizedBox(width: 8),
+              Expanded(
+                child: Align(alignment: Alignment.centerRight, child: choice),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+// ---- 6. Where it lands, and the first win --------------------------------
 
 /// One account, then a look in the notification tray.
 ///
@@ -516,11 +611,16 @@ class _Name extends StatelessWidget {
 class _Landing extends StatefulWidget {
   const _Landing({
     required this.viewModel,
+    required this.home,
     required this.onFinish,
     required this.finishing,
   });
 
   final SpendWiseViewModel viewModel;
+
+  /// As just chosen, and so before it is written down: this card is on its way
+  /// in while the one that asks is still leaving.
+  final String home;
   final VoidCallback onFinish;
   final bool finishing;
 
@@ -528,7 +628,7 @@ class _Landing extends StatefulWidget {
   State<_Landing> createState() => _LandingState();
 }
 
-class _LandingState extends State<_Landing> {
+class _LandingState extends State<_Landing> with AutomaticKeepAliveClientMixin {
   final name = TextEditingController(text: 'Everyday');
   final suffix = TextEditingController();
   final balance = TextEditingController();
@@ -547,9 +647,14 @@ class _LandingState extends State<_Landing> {
 
   SpendWiseViewModel get viewModel => widget.viewModel;
 
-  /// The currency this account is opened in: the one that leads, which is the
-  /// first account's until somebody chooses.
-  String get _openingCurrency => viewModel.homeCurrency;
+  /// Going back to change the home currency must not lose what is typed here.
+  @override
+  bool get wantKeepAlive => true;
+
+  /// The currency this account is opened in: the one that leads, even when
+  /// that is changed by going back, until another is chosen for this one.
+  String? _chosen;
+  String get _openingCurrency => _chosen ?? widget.home;
 
   @override
   void dispose() {
@@ -574,9 +679,6 @@ class _LandingState extends State<_Landing> {
 
   Future<bool> _add() async {
     if (!formKey.currentState!.validate()) return false;
-    // Onboarding has no account yet, so the ledger's own currency stands
-    // in. It is PKR today; it is a setting the moment a second country is
-    // supported, and this reads it rather than assuming it.
     final opening = Money.tryParseTyped(
       balance.text.trim(),
       currency: _openingCurrency,
@@ -605,6 +707,7 @@ class _LandingState extends State<_Landing> {
         balance.clear();
         attached.clear();
         type = 'Bank';
+        _chosen = null;
       });
       return true;
     } catch (error) {
@@ -644,6 +747,7 @@ class _LandingState extends State<_Landing> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final accounts = viewModel.accounts;
     final enabled = viewModel.sources.where((item) => item.enabled).toList();
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
@@ -659,11 +763,11 @@ class _LandingState extends State<_Landing> {
                 ? 'Where should it all land?'
                 : 'Add as many as you like.',
             detail: accounts.isEmpty
-                ? 'The last digits are how an alert finds the right account.'
+                ? 'Last digits match an alert to its account.'
                 : null,
           ),
           if (accounts.isEmpty) ...[
-            RoutingFigure(suffix: suffix.text.trim()),
+            RoutingFigure(suffix: suffix.text.trim(), currency: widget.home),
             const SizedBox(height: 22),
           ],
           for (final account in accounts)
@@ -725,7 +829,10 @@ class _LandingState extends State<_Landing> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            CurrencyField(
+              currency: _openingCurrency,
+              onChanged: (code) => setState(() => _chosen = code),
+            ),
             TextFormField(
               controller: balance,
               keyboardType: const TextInputType.numberWithOptions(

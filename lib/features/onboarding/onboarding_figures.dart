@@ -2,10 +2,16 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../app/money_words.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
+import '../../core/currency.dart';
+import '../../widgets/currency_kit.dart';
 import '../../widgets/glaze_kit.dart';
+import '../../widgets/money_figure.dart';
+import '../../widgets/shape_kit.dart' show Eyebrow;
 import '../shell/spendwise_view_model.dart';
+import '../transactions/entry_parts.dart' show Reveal;
 
 /// Seven discs that stand for whatever the card in front of them is about,
 /// and rearrange as the cards change.
@@ -18,7 +24,8 @@ import '../shell/spendwise_view_model.dart';
 ///  1. Alerts on their way in, and one pile they all end in.
 ///  2. Three apps out of everything on the phone.
 ///  3. Two accounts of yours, and the money that only went between them.
-///  4. Laid flat: the plate it all lands on.
+///  4. One that leads, and two that keep to themselves.
+///  5. Laid flat: the plate it all lands on.
 class DiscStage extends StatelessWidget {
   const DiscStage({super.key, required this.page, required this.height});
 
@@ -117,6 +124,16 @@ class _StagePainter extends CustomPainter with GroundAware {
         turn: 0,
         color: _glaze(mine, .55),
       ),
+      // Five of them stand as one, and part again into the plate.
+      4 when i < 5 => (x: .37, y: .5, r: .42, tilt: .38, turn: 0, color: keep),
+      4 => (
+        x: i == 5 ? .57 : .71,
+        y: .5,
+        r: i == 5 ? .27 : .2,
+        tilt: .38,
+        turn: 0,
+        color: clay,
+      ),
       _ => (
         x: .5,
         y: .82 - .1 * i,
@@ -131,9 +148,9 @@ class _StagePainter extends CustomPainter with GroundAware {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.height < 8) return;
-    final at = page.clamp(0.0, 4.0);
+    final at = page.clamp(0.0, 5.0);
     final from = at.floor();
-    final to = math.min(from + 1, 4);
+    final to = math.min(from + 1, 5);
     for (var i = 0; i < _count; i++) {
       final late = _lag * i / (_count - 1);
       final t = Curves.easeInOutCubic.transform(
@@ -223,10 +240,15 @@ class _AppIcon extends StatelessWidget {
 
 /// How an alert finds its way to the right account.
 class RoutingFigure extends StatelessWidget {
-  const RoutingFigure({super.key, required this.suffix});
+  const RoutingFigure({
+    super.key,
+    required this.suffix,
+    required this.currency,
+  });
 
   /// What the person has typed so far, so the figure is about their account.
   final String suffix;
+  final String currency;
 
   @override
   Widget build(BuildContext context) {
@@ -238,7 +260,7 @@ class RoutingFigure extends StatelessWidget {
           TextSpan(
             style: SpendWiseType.body,
             children: [
-              const TextSpan(text: 'Rs 2,450.00 debited from A/C '),
+              TextSpan(text: '$currency 2,450.00 debited from A/C '),
               TextSpan(
                 text: '****$digits',
                 style: TextStyle(
@@ -279,7 +301,7 @@ class SourceChips extends StatelessWidget {
   Widget build(BuildContext context) {
     if (sources.isEmpty) {
       return Text(
-        'No apps chosen yet. Go back a step to pick some.',
+        'No apps chosen yet. Go back to pick some.',
         style: SpendWiseType.body,
       );
     }
@@ -303,8 +325,7 @@ class SourceChips extends StatelessWidget {
         if (anyShared) ...[
           const SizedBox(height: 10),
           Text(
-            'Greyed apps carry every bank, so their alerts route by what they '
-            'say.',
+            'Greyed apps carry every bank. Their alerts route themselves.',
             style: SpendWiseType.meta,
           ),
         ],
@@ -354,6 +375,78 @@ class _Chip extends StatelessWidget {
                     source.label,
                     style: SpendWiseType.eyebrow.copyWith(color: ink),
                   ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What the two answers about currency do, on figures nobody has: the one that
+/// leads, and the others under it or not at all.
+class HomeCurrencyFigure extends StatelessWidget {
+  const HomeCurrencyFigure({super.key, required this.home, required this.all});
+
+  final String home;
+  final bool all;
+
+  static const _held = {
+    'PKR': MoneyViewData(13420000),
+    'USD': MoneyViewData(274000, currency: 'USD'),
+    'SAR': MoneyViewData(47000, currency: 'SAR'),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final rest = [
+      for (final code in ledgerCurrencies)
+        if (code != home) _held[code]!,
+    ];
+    return Semantics(
+      container: true,
+      label: [
+        'Example',
+        'Available to spend',
+        for (final money in [_held[home]!, if (all) ...rest])
+          spoken(formatMoney(money)),
+      ].join(', '),
+      child: ExcludeSemantics(
+        child: Panel(
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 18),
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Eyebrow('Available to spend'),
+                const SizedBox(height: 4),
+                Turning(
+                  turn: home,
+                  child: MoneyFigure(_held[home]!, style: SpendWiseType.figure),
+                ),
+                Reveal(
+                  child: all
+                      ? Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Turning(
+                            turn: home,
+                            child: Wrap(
+                              spacing: 22,
+                              runSpacing: 4,
+                              children: [
+                                for (final money in rest)
+                                  MoneyFigure(
+                                    money,
+                                    style: SpendWiseType.amount,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        )
+                      : null,
                 ),
               ],
             ),

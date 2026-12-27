@@ -162,10 +162,10 @@ void main() {
   }
 
   List<Duration> durationsOn(WidgetTester tester) => tester
-      .widgetList<AnimatedAlign>(
+      .widgetList<AnimatedFractionallySizedBox>(
         find.descendant(
           of: find.byType(ViewToggle),
-          matching: find.byType(AnimatedAlign),
+          matching: find.byType(AnimatedFractionallySizedBox),
         ),
       )
       .map((pill) => pill.duration)
