@@ -492,9 +492,16 @@ class RegisterRow extends StatelessWidget {
                   Row(
                     children: [
                       ...face,
-                      Expanded(child: _name),
-                      const SizedBox(width: 12),
-                      Flexible(child: figures),
+                      Expanded(
+                        // The figure goes under a name it has no room beside,
+                        // sooner than the name is broken for it.
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 12,
+                          children: [_name(lines: 2), figures],
+                        ),
+                      ),
                     ],
                   ),
                   Padding(
@@ -536,7 +543,7 @@ class RegisterRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _name,
+              _name(),
               if (meta.isNotEmpty) ...[
                 const SizedBox(height: 1),
                 Text(
@@ -574,12 +581,13 @@ class RegisterRow extends StatelessWidget {
     );
   }
 
-  Widget get _name => Row(
+  Widget _name({int lines = 1}) => Row(
+    mainAxisSize: MainAxisSize.min,
     children: [
       Flexible(
         child: Text(
           name,
-          maxLines: 1,
+          maxLines: lines,
           overflow: TextOverflow.ellipsis,
           style: SpendWiseType.row,
         ),

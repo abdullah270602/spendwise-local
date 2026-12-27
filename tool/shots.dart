@@ -20,6 +20,7 @@ import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/data/local_ledger.dart';
 import 'package:spendwise/domain/domain.dart' as domain;
 import 'package:spendwise/domain/domain.dart' show AccountType;
+import 'package:spendwise/features/accounts/account_screen.dart';
 import 'package:spendwise/features/accounts/wallet/card_pocket.dart';
 import 'package:spendwise/features/accounts/wallet/wallet_kit.dart';
 import 'package:spendwise/features/dashboard/coins/coin_kit.dart';
@@ -44,6 +45,7 @@ import 'package:spendwise/features/settings/settings_screen.dart';
 import 'package:spendwise/features/settings/source_selection_screen.dart';
 import 'package:spendwise/features/shell/spendwise_shell.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
+import 'package:spendwise/features/subscriptions/subscriptions_screen.dart';
 import 'package:spendwise/features/tour/spotlight.dart';
 import 'package:spendwise/features/transactions/ledger_screen.dart';
 import 'package:spendwise/features/transactions/transaction_details_screen.dart';
@@ -311,6 +313,135 @@ void _foreign(LocalLedger ledger) {
     accountId: ledger.snapshot().accounts.first.id,
     description: 'Northwind Storage',
     categoryId: 'subscriptions',
+  );
+}
+
+/// Rupees, dollars and riyals: a charge answered and one still waiting, an
+/// exchange, a loan in dollars and a subscription charged in them.
+void _currencies(LocalLedger ledger, {bool several = true}) {
+  ledger
+    ..setViewPreference('home_currency', 'PKR')
+    ..setOwnNames(['Sample Owner'])
+    ..rememberAndroidSources([
+      {
+        'packageName': 'com.example.northbank',
+        'label': 'Northbank',
+        'configured': true,
+      },
+    ]);
+  String account(String name, String currency, int minor, String digits) =>
+      ledger.addAccount(
+        name: name,
+        type: currency == 'USD' ? AccountType.wallet : AccountType.bank,
+        currency: currency,
+        accountSuffix: digits,
+        openingBalanceMinor: minor,
+        sourceIds: [
+          if (currency == 'PKR')
+            ledger
+                .sources()
+                .firstWhere((it) => it.packageName == 'com.example.northbank')
+                .id,
+        ],
+      );
+  final bank = account('Northbank Current', 'PKR', 15000000, '4821');
+  final wallet = several ? account('PocketPay', 'USD', 140000, '') : null;
+  final riyals = several ? account('Najd Bank', 'SAR', 39600, '7730') : null;
+  final now = DateTime.now();
+  String add(
+    String name,
+    int minor,
+    String from, {
+    int daysAgo = 0,
+    int minutes = 0,
+    String? to,
+    String currency = 'PKR',
+    String category = 'subscriptions',
+    bool income = false,
+  }) => ledger.addManualTransaction(
+    kind: to != null
+        ? domain.TransactionKind.transfer
+        : income
+        ? domain.TransactionKind.income
+        : domain.TransactionKind.expense,
+    amountMinor: minor,
+    currency: currency,
+    occurredAt: DateTime(
+      now.year,
+      now.month,
+      now.day - daysAgo,
+      11,
+      59 - minutes,
+    ),
+    accountId: to == null ? from : null,
+    fromAccountId: to == null ? null : from,
+    toAccountId: to,
+    description: to == null ? name : null,
+    categoryId: to == null ? category : 'transfer',
+  );
+  void cost(String id, int minor, [String currency = 'PKR']) =>
+      ledger.priceTransaction(
+        id,
+        domain.Money(minorUnits: minor, currency: currency),
+      );
+  for (final (days, minor) in [(62, 558400), (31, 558800), (1, 560000)]) {
+    cost(add('OpenAI', 2000, bank, daysAgo: days, currency: 'USD'), minor);
+    add('Netflix', 110000, bank, daysAgo: days, minutes: 20);
+  }
+  add(
+    'Studio invoice',
+    4500000,
+    bank,
+    daysAgo: 2,
+    income: true,
+    category: 'income',
+  );
+  add('Corner Grocer', 184000, bank, minutes: 9, category: 'groceries');
+  // As the bank said it, and nothing about what it took.
+  ledger.ingestNotification({
+    'notificationKey': 'waiting',
+    'snapshotHash': 'waiting',
+    'packageName': 'com.example.northbank',
+    'postedAt': now.subtract(const Duration(minutes: 1)).millisecondsSinceEpoch,
+    'title': 'Card used online',
+    'text': 'You spent USD 20.00 at NORTHWIND STORAGE with your card xxx4821.',
+  });
+  if (wallet == null || riyals == null) return;
+  add('Notion', 1500, wallet, daysAgo: 1, minutes: 30, currency: 'USD');
+  add(
+    'Kite Studio',
+    120000,
+    wallet,
+    daysAgo: 2,
+    currency: 'USD',
+    category: 'income',
+    income: true,
+  );
+  add(
+    'HungerStation',
+    4600,
+    riyals,
+    daysAgo: 2,
+    currency: 'SAR',
+    category: 'food',
+  );
+  cost(
+    add('', 2800000, bank, daysAgo: 1, minutes: 40, to: wallet),
+    10000,
+    'USD',
+  );
+  add('', 50000, wallet, minutes: 30, currency: 'USD', to: bank);
+  final lent = add('Sample Friend', 50000, wallet, daysAgo: 3, currency: 'USD');
+  ledger.settleDebt(
+    debtId: ledger
+        .openDebt(
+          transactionId: lent,
+          kind: DebtKind.lent,
+          counterparty: 'Sample Friend',
+        )
+        .id,
+    amountMinor: 12000,
+    currency: 'USD',
   );
 }
 
@@ -951,6 +1082,118 @@ void main() {
     seed: _foreign,
     home: _entry('Northwind Storage'),
   );
+
+  // Several currencies, and one with a single charge in another.
+  for (final (size, text, width) in [
+    ('', 1.0, 360.0),
+    ('-large', 2.0, 360.0),
+  ]) {
+    void money(
+      String name,
+      Steps steps, {
+      Widget Function(SpendWiseController)? home,
+      bool several = true,
+    }) => shot(
+      'money-$name$size',
+      steps,
+      textScale: text,
+      size: Size(width, 800),
+      home: home,
+      fresh: (ledger) => _currencies(ledger, several: several),
+    );
+    AccountScreen account(SpendWiseController model, String name) =>
+        AccountScreen(
+          viewModel: model,
+          account: model.accounts.firstWhere((it) => it.name == name),
+        );
+    TransactionViewData waiting(SpendWiseController model) => model.transactions
+        .firstWhere((it) => it.uncounted && it.evidence.isNotEmpty);
+    Widget entry(
+      SpendWiseController model,
+      bool Function(TransactionViewData) which,
+    ) => TransactionDetailsScreen(
+      viewModel: model,
+      transaction: model.transactions.firstWhere(which),
+    );
+
+    money('ledger', (tester, shot) async {
+      await tap(tester, find.byTooltip('Ledger'));
+      await shot.save();
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -330));
+      await tester.pumpAndSettle();
+      await shot.save('-down');
+      await tap(tester, find.byTooltip('Filter the ledger'));
+      await _tapText(tester, 'Not counted yet');
+      await shot.save('-sheet');
+      await tap(tester, find.byType(FilledButton));
+      await shot.save('-waiting');
+    });
+    money('one', (tester, shot) async {
+      await tap(tester, find.byTooltip('Ledger'));
+      await shot.save();
+    }, several: false);
+    money(
+      'review',
+      (tester, shot) async {
+        await shot.save();
+        await _tapText(tester, 'Add cost');
+        await shot.save('-asked');
+      },
+      home: (model) => ReviewPage(viewModel: model),
+      several: false,
+    );
+    money('entry', (tester, shot) async {
+      await shot.save();
+      await _tapText(tester, 'Add cost');
+      await shot.save('-cost');
+      await tester.enterText(find.byType(TextField), '56000');
+      await tester.pumpAndSettle();
+      await shot.save('-far');
+      await tester.enterText(find.byType(TextField), '5600');
+      await tester.pumpAndSettle();
+      await shot.save('-typed');
+      await tap(tester, find.textContaining('Count PKR'));
+      await shot.save('-answered');
+    }, home: (model) => entry(model, (it) => it.id == waiting(model).id));
+    money(
+      'exchange',
+      (tester, shot) async => shot.save(),
+      home: (model) =>
+          entry(model, (it) => it.between != null && !it.uncounted),
+    );
+    money('loan', (tester, shot) async {
+      await shot.save();
+      await _tapText(tester, 'Open the loan');
+      await shot.save('-sheet');
+    }, home: (model) => entry(model, (it) => it.debtId != null));
+    money(
+      'account',
+      (tester, shot) async => shot.save(),
+      home: (model) => account(model, 'Northbank Current'),
+    );
+    money(
+      'account-usd',
+      (tester, shot) async => shot.save(),
+      home: (model) => account(model, 'PocketPay'),
+    );
+    money('subscriptions', (tester, shot) async {
+      await shot.save();
+      await tester.drag(find.byType(ListView), const Offset(0, -420));
+      await tester.pumpAndSettle();
+      await shot.save('-down');
+      await _tapText(tester, 'OpenAI');
+      await shot.save('-page');
+    }, home: (model) => SubscriptionsScreen(viewModel: model));
+    money('add', (tester, shot) async {
+      await tap(tester, find.byTooltip('Record something by hand'));
+      await tester.enterText(find.byType(TextField).first, '28000');
+      await _tapText(tester, 'Transfer');
+      await _tapText(tester, 'Choose');
+      await shot.save('-to');
+      await _tapText(tester, 'PocketPay');
+      await shot.save();
+    });
+  }
 
   shot('entry-loan', (tester, shot) async {
     await shot.save();

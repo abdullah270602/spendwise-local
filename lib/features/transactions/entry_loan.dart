@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../app/currencies.dart';
 import '../../app/theme.dart';
 import '../../widgets/glaze_kit.dart';
+import '../../widgets/money_figure.dart';
 import '../../widgets/shape_kit.dart';
 import '../debts/debt_matching.dart';
 import '../debts/debt_sheets.dart' as debt_sheets;
@@ -69,10 +70,12 @@ class AttachedLoan extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.end,
               spacing: 7,
               children: [
-                Text(
-                  viewModel.wordsFor(debt.outstanding),
-                  style: SpendWiseType.amount.copyWith(
-                    color: toneForDebtKind(debt.kind),
+                Text.rich(
+                  figureSpan(
+                    viewModel.wordsFor(debt.outstanding),
+                    style: SpendWiseType.amount.copyWith(
+                      color: toneForDebtKind(debt.kind),
+                    ),
                   ),
                 ),
                 Text(openWord(debt.kind), style: SpendWiseType.body),
@@ -180,11 +183,13 @@ class _Payment extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 12),
-        Text(
-          figure,
-          style: SpendWiseType.rowStrong.copyWith(
-            fontSize: 14,
-            color: lit ? SpendWiseColors.fg : SpendWiseColors.dim,
+        Text.rich(
+          figureSpan(
+            figure,
+            style: SpendWiseType.rowStrong.copyWith(
+              fontSize: 14,
+              color: lit ? SpendWiseColors.fg : SpendWiseColors.dim,
+            ),
           ),
         ),
       ],

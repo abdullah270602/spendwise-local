@@ -169,11 +169,20 @@ class LedgerFlows extends StatelessWidget {
     }
     return LayoutBuilder(
       builder: (context, space) => width > space.maxWidth || _large(context)
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final flow in flows) _line(flow, name: flow.currency),
-              ],
+          // A line for each, all of them shrinking together if one has to.
+          ? FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final flow in flows)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: _oneLine(flow),
+                    ),
+                ],
+              ),
             )
           : Table(
               defaultColumnWidth: const IntrinsicColumnWidth(),
@@ -204,28 +213,45 @@ class LedgerFlows extends StatelessWidget {
     );
   }
 
-  Widget _line(CurrencyFlow flow, {String? name}) => Wrap(
-    spacing: name == null ? 22 : 14,
-    runSpacing: 2,
+  static Iterable<(String, int, Color)> _ways(CurrencyFlow flow) => [
+    ('In', flow.inMinor, SpendWiseColors.keep),
+    ('Out', flow.outMinor, SpendWiseColors.fg),
+  ].where((it) => it.$2 != 0);
+
+  static TextSpan _way((String, int, Color) way) => TextSpan(
+    text: '${way.$1}  ',
+    style: SpendWiseType.eyebrow,
     children: [
-      if (name != null) Text(name, style: SpendWiseType.eyebrow),
-      for (final (word, minor, color) in [
-        ('In', flow.inMinor, SpendWiseColors.keep),
-        ('Out', flow.outMinor, SpendWiseColors.fg),
-      ])
-        if (minor != 0)
-          Text.rich(
-            TextSpan(
-              text: '$word  ',
-              style: SpendWiseType.eyebrow,
-              children: [
-                TextSpan(
-                  text: formatMinor(minor),
-                  style: SpendWiseType.rowStrong.copyWith(color: color),
-                ),
-              ],
-            ),
-          ),
+      TextSpan(
+        text: formatMinor(way.$2),
+        style: SpendWiseType.rowStrong.copyWith(color: way.$3),
+      ),
     ],
+  );
+
+  /// "PKR  In 162,600  Out 75,969".
+  Widget _oneLine(CurrencyFlow flow) => Text.rich(
+    TextSpan(
+      text: flow.currency,
+      style: SpendWiseType.eyebrow,
+      children: [
+        for (final way in _ways(flow)) ...[
+          const TextSpan(text: '\u2003'),
+          _way(way),
+        ],
+      ],
+    ),
+    maxLines: 1,
+    softWrap: false,
+    semanticsLabel: [
+      for (final (word, minor, _) in _ways(flow))
+        '$word ${spoken(formatMoney(MoneyViewData(minor, currency: flow.currency)))}',
+    ].join(', '),
+  );
+
+  Widget _line(CurrencyFlow flow) => Wrap(
+    spacing: 22,
+    runSpacing: 2,
+    children: [for (final way in _ways(flow)) Text.rich(_way(way))],
   );
 }

@@ -58,7 +58,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Arrived in USD'), findsOneWidget);
     if (arrived != null) {
-      await tester.enterText(field('If you know it'), arrived);
+      await tester.enterText(field('If known'), arrived);
     }
     await tester.enterText(field('Who or what for'), 'Top-up');
     await tester.pumpAndSettle();
@@ -72,11 +72,11 @@ void main() {
     final (:ledger, bank: _, wallet: _) = purse(wallet: true);
     final model = await open(tester, ledger);
     TextField amount() => tester.widget(field('0'));
-    expect(amount().decoration!.prefixText, 'PKR ');
+    expect(amount().decoration!.prefixText, 'PKR  ');
     await tester.touch(find.text('Everyday Bank'));
     await tester.tap(find.text('Sample Wallet'));
     await tester.pumpAndSettle();
-    expect(amount().decoration!.prefixText, 'USD ');
+    expect(amount().decoration!.prefixText, 'USD  ');
     await tester.enterText(field('0'), '12.50');
     await tester.enterText(field('Who or what for'), 'Sample Cloud');
     await tester.touch(find.text('Add expense'));
@@ -126,7 +126,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.touch(find.text('Choose'));
       await tester.touch(find.text('Sample Wallet'));
-      await tester.enterText(field('If you know it'), '1234567890.50');
+      await tester.enterText(field('If known'), '1234567890.50');
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: 'at $text');
       await tester.pumpWidget(const SizedBox());

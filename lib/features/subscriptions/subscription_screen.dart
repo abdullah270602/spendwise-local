@@ -281,39 +281,48 @@ class _Fact extends StatelessWidget {
   final String? note;
 
   @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(child: Text(label, style: SpendWiseType.body)),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text.rich(
-                  figureSpan(
-                    value,
-                    style: SpendWiseType.rowStrong.copyWith(
-                      color: SpendWiseColors.fg,
-                    ),
-                  ),
-                  semanticsLabel: spoken(value),
-                  textAlign: TextAlign.end,
-                ),
-                if (note case final note?)
-                  Text(
-                    note,
-                    textAlign: TextAlign.end,
-                    style: SpendWiseType.meta,
-                  ),
-              ],
-            ),
+  Widget build(BuildContext context) {
+    // A figure that names its currency is too long for half a line of large
+    // text, and is never broken in two.
+    final under =
+        value.contains('\u00A0') &&
+        MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final align = under ? TextAlign.start : TextAlign.end;
+    final name = Text(label, style: SpendWiseType.body);
+    final fact = Column(
+      crossAxisAlignment: under
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.end,
+      children: [
+        Text.rich(
+          figureSpan(
+            value,
+            style: SpendWiseType.rowStrong.copyWith(color: SpendWiseColors.fg),
           ),
-        ],
+          semanticsLabel: spoken(value),
+          textAlign: align,
+        ),
+        if (note case final note?)
+          Text(note, textAlign: align, style: SpendWiseType.meta),
+      ],
+    );
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: under
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [name, fact],
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: name),
+                  const SizedBox(width: 16),
+                  Expanded(child: fact),
+                ],
+              ),
       ),
-    ),
-  );
+    );
+  }
 }

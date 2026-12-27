@@ -165,7 +165,7 @@ class _ManualTransactionSheetState extends State<ManualTransactionSheet> {
                             : _Line.typed(
                                 label: 'Arrived',
                                 controller: arrived,
-                                hint: 'If you know it',
+                                hint: 'If known',
                                 currency: _arrivesIn,
                                 validator: () =>
                                     arrived.text.trim().isNotEmpty &&
@@ -486,7 +486,7 @@ class _AmountField extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 76),
             hintText: '0',
             hintStyle: SpendWiseType.hero.copyWith(color: SpendWiseColors.edge),
-            prefixText: named ? '$currency ' : null,
+            prefixText: named ? '$currency  ' : null,
             prefixStyle: SpendWiseType.lead.copyWith(
               color: SpendWiseColors.dim,
             ),
@@ -592,9 +592,15 @@ class _Line extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 50),
         child: Row(
           children: [
-            Text(
-              [label, ?currency].join(' in '),
-              style: SpendWiseType.row.copyWith(color: SpendWiseColors.dim),
+            ConstrainedBox(
+              // Large text folds the label sooner than it hides the figure.
+              constraints: BoxConstraints(
+                maxWidth: currency == null ? double.infinity : 150,
+              ),
+              child: Text(
+                [label, ?currency].join(' in '),
+                style: SpendWiseType.row.copyWith(color: SpendWiseColors.dim),
+              ),
             ),
             const SizedBox(width: 16),
             Expanded(

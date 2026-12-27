@@ -39,6 +39,20 @@ class WaitingLine extends StatelessWidget {
         '${waiting.length} '
         '${action == 'Add amount' ? 'amounts' : 'payments'}';
     final tail = one ? ' is not counted yet' : ' are not counted yet';
+    final said = Text.rich(
+      TextSpan(
+        children: [
+          if (one)
+            moneySpan(money, style: strong)
+          else
+            TextSpan(text: many, style: strong),
+          TextSpan(text: tail),
+        ],
+      ),
+      style: SpendWiseType.body,
+    );
+    // Side by side the sentence would be a column of single words.
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     return Semantics(
       button: true,
       label: spoken('${one ? formatMoney(money) : many}$tail. $action'),
@@ -50,26 +64,22 @@ class WaitingLine extends StatelessWidget {
           constraints: const BoxConstraints(
             minHeight: kMinInteractiveDimension,
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      if (one)
-                        moneySpan(money, style: strong)
-                      else
-                        TextSpan(text: many, style: strong),
-                      TextSpan(text: tail),
-                    ],
-                  ),
-                  style: SpendWiseType.body,
+          child: large
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    said,
+                    Text(action, style: addStyle),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(child: said),
+                    const SizedBox(width: 14),
+                    Text(action, style: addStyle),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 14),
-              Text(action, style: addStyle),
-            ],
-          ),
         ),
       ),
     );

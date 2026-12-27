@@ -287,13 +287,18 @@ class _CostSheetState extends State<CostSheet> {
       title: _title,
       detail: _detail,
       children: [
-        AmountEntry(
-          controller: _amount,
-          currency: widget.currency,
-          hint: '0',
-          onSubmitted: _press,
-          // The balance and the button come up with it.
-          below: (_corrected == null ? 150 : 290) * scale,
+        MediaQuery.withClampedTextScaling(
+          // Doubled, a figure of five digits no longer fits its field.
+          maxScaleFactor: 1.3,
+          child: AmountEntry(
+            controller: _amount,
+            // A second space: before a figure this large one looks like none.
+            currency: '${widget.currency} ',
+            hint: '0',
+            onSubmitted: _press,
+            // The balance and the button come up with it.
+            below: (_corrected == null ? 150 : 290) * scale,
+          ),
         ),
         const SizedBox(height: 14),
         if (_corrected case final on?) ...[
