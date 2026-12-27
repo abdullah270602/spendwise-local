@@ -78,33 +78,6 @@ List<DayClose> monthTrail(SpendWiseViewModel viewModel, HomeFigures figures) {
   return trail;
 }
 
-/// The owner's money turned from one currency into another over the period, as
-/// one sum each way with each other currency. A move with a side nobody has
-/// given yet is no part of it.
-List<({bool out, int minor, MoneyViewData other})> exchangesIn(
-  SpendWiseViewModel viewModel,
-  HomeFigures figures,
-) {
-  final sums = <(bool, String), (int, int)>{};
-  for (final item in viewModel.transactions) {
-    final between = item.between;
-    final at = item.occurredAt.toLocal();
-    if (between == null || at.isBefore(figures.from)) continue;
-    if (!at.isBefore(figures.to)) continue;
-    final out = between.from == figures.currency;
-    if (!out && between.to != figures.currency) continue;
-    final far = out ? between.to : between.from;
-    final mine = item.figureIn(figures.currency), other = item.figureIn(far);
-    if (item.uncounted || mine == null || other == null) continue;
-    final (a, b) = sums[(out, far)] ?? (0, 0);
-    sums[(out, far)] = (a + mine.minorUnits, b + other.minorUnits);
-  }
-  return [
-    for (final MapEntry(key: (out, far), value: (minor, other)) in sums.entries)
-      (out: out, minor: minor, other: MoneyViewData(other, currency: far)),
-  ];
-}
-
 /// What kinds of loan money went out on: lent, or a borrowing handed back.
 Set<DebtKind> loansIn(SpendWiseViewModel viewModel, HomeFigures figures) {
   final kinds = {for (final debt in viewModel.uiDebts) debt.id: debt.kind};

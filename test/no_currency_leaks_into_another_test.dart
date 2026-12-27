@@ -127,7 +127,6 @@ void main() {
         ).transactions)
           '${item.title} ${item.amount.currency} ${item.amount.minorUnits}',
       ],
-      'exchanged with': '${exchangesIn(model, home)}',
       'loans': loans,
       'flow':
           '${model.flowOf(model.transactions).where((it) => it.currency == currency)}',

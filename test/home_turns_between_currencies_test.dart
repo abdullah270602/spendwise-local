@@ -11,8 +11,9 @@ import 'package:spendwise/features/accounts/accounts_shared.dart';
 import 'package:spendwise/features/dashboard/currency_strip.dart';
 import 'package:spendwise/features/dashboard/dashboard_screen.dart';
 import 'package:spendwise/features/dashboard/home_savings.dart';
+import 'package:spendwise/features/review/review_rules.dart';
+import 'package:spendwise/features/shell/spendwise_shell.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
-import 'package:spendwise/widgets/waiting_line.dart';
 
 import 'support/fonts.dart';
 import 'support/money.dart';
@@ -188,16 +189,33 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('an exchange is said once each way, and never came in', (
+  // Home once had a line for each of these. The owner found it cluttered: the
+  // coins already show what was exchanged, a move changes nothing that is his,
+  // and what waits is asked about in Review.
+  testWidgets('what moved or waits has no line, and what is owed keeps its', (
     tester,
   ) async {
     final handle = tester.ensureSemantics();
-    final model = await open(tester, exchanged());
+    final ledger = exchanged();
+    final now = DateTime.now();
+    waits(ledger, DateTime(now.year, now.month, 1, 1));
+    final model = await open(tester, ledger);
     Finder says(String words) =>
         find.textContaining(joined(words), skipOffstage: false);
-    expect(says('PKR 33,600 exchanged for USD 120'), findsOneWidget);
+    void quiet() {
+      expect(says('not counted yet'), findsNothing);
+      expect(says('Add '), findsNothing);
+      expect(says('exchanged for'), findsNothing);
+      expect(says('exchanged from'), findsNothing);
+      expect(says('between your own accounts'), findsNothing);
+      expect(says('out on loan'), findsOneWidget);
+      expect(says('you owe'), findsOneWidget);
+      expect(says('held for someone else'), findsOneWidget);
+    }
+
+    quiet();
     await turnTo(tester, 'dollars');
-    expect(says('USD 120 exchanged from PKR 33,600'), findsOneWidget);
+    quiet();
     final came = homeFigures(model, currency: 'USD').received;
     final line = formatMoney(
       MoneyViewData(came, currency: 'USD'),
@@ -207,28 +225,39 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('what waits is this month’s, and said of the leading currency', (
+  testWidgets('what waits is in the count that leads to Review', (
     tester,
   ) async {
-    final handle = tester.ensureSemantics();
-    final ledger = threeCurrencies();
+    final ledger = threeCurrencies()
+      ..completeOnboarding()
+      ..setViewPreference('tour_seen', 'true');
+    addTearDown(ledger.close);
     final now = DateTime.now();
     waits(ledger, DateTime(now.year, now.month, 1, 1));
+    // Last month's too: the question does not go away with the month.
     waits(ledger, DateTime(now.year, now.month - 1, 1, 1));
-    await open(tester, ledger);
-    final line = find.byType(WaitingLine, skipOffstage: false);
-    expect(tester.widget<WaitingLine>(line).waiting, hasLength(1));
-    await tester.ensureVisible(line);
+    final model = SpendWiseController.forTests(ledger);
+    addTearDown(model.dispose);
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: SpendWiseTheme.dark,
+        home: SpendWiseShell(viewModel: model),
+      ),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(line);
+    expect(model.waitingReviews, hasLength(2));
+    expect(find.textContaining('not counted yet'), findsNothing);
+    final asked = reviewRulesFor(model).length;
+    await tester.tap(find.text('$asked to review'));
     await tester.pumpAndSettle();
     expect(find.textContaining('What did this'), findsOneWidget);
-    await tester.tapAt(const Offset(180, 10));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('What did this'), findsNothing);
-    await turnTo(tester, 'dollars');
-    expect(line, findsNothing);
-    handle.dispose();
+    for (final waiting in model.waitingEntries()) {
+      model.leaveUncounted(waiting.id);
+    }
+    expect(reviewRulesFor(model).length, lessThan(asked));
   });
 
   testWidgets('with only the leading currency asked for, nothing turns', (

@@ -10,7 +10,6 @@ import '../../widgets/entry_mark.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/money_figure.dart';
 import '../../widgets/shape_kit.dart';
-import '../../widgets/waiting_line.dart';
 import '../accounts/account_mark.dart';
 import '../capture/capture_state.dart';
 import '../settings/home_period_screen.dart';
@@ -82,18 +81,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final figures = homeFigures(viewModel, now: now, currency: currency);
     final anything =
         figures.received != 0 || figures.spent != 0 || figures.exchanged != 0;
-    bool inside(TransactionViewData item) {
-      final local = item.occurredAt.toLocal();
-      return !local.isBefore(figures.from) && local.isBefore(figures.to);
-    }
-
-    // It is this month's figures that leave them out, and only the leading
-    // currency's say so: which other one they will turn out to be in is not
-    // known until they are answered.
-    final waiting = currency == home
-        ? viewModel.waitingEntries().where(inside).toList()
-        : const <TransactionViewData>[];
-
     final categoryStyle = HomeCategories.fromId(
       viewModel.uiViewPreference('home_categories'),
     );
@@ -118,15 +105,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       viewModel.uiViewPreference('home_savings'),
       legacyOn: viewModel.uiShowSavingsOnHome,
     );
-    final ownMoves = viewModel.transactions
-        .where(
-          (item) =>
-              item.kind == TransactionKind.transfer &&
-              item.countsIn(currency) &&
-              inside(item),
-        )
-        .toList();
-
     // The coins take a share of the screen rather than a number of pixels, and
     // a smaller share when there are rows to make room for.
     final usable =
@@ -151,12 +129,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     Widget turning(Widget child) => SliverToBoxAdapter(
       child: turns ? TurningList(turn: currency, child: child) : child,
     );
-    final waitingLine = waiting.isEmpty
-        ? null
-        : WaitingLine(
-            waiting: waiting,
-            onTap: () => openWaiting(context, viewModel, waiting),
-          );
 
     return SafeArea(
       bottom: false,
@@ -170,13 +142,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             turning(_rest(month, turns ? currency : null)),
             if (strip != null) SliverToBoxAdapter(child: strip),
             if (extra == HomeSavingsExtra.balance) turning(_savings(currency)),
-            if (waitingLine != null)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: side.copyWith(top: 12),
-                  child: waitingLine,
-                ),
-              ),
           ] else ...[
             SliverToBoxAdapter(
               child: Padding(
@@ -244,10 +209,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               _AsideNotes(
                 viewModel: viewModel,
                 currency: currency,
-                moves: ownMoves,
-                exchanges: exchangesIn(viewModel, figures),
                 putAway: extra == HomeSavingsExtra.moved ? figures.saved : 0,
-                waiting: waitingLine,
                 top: turns && categories.isEmpty ? 12 : 30,
                 onTap: widget.onOpenAccounts,
               ),
@@ -544,30 +506,22 @@ class _SavingsStrip extends StatelessWidget {
   }
 }
 
-/// Money that moved without being spending: put away, lent, owed, held, or
-/// shifted between your own accounts. One block, one grid, absent when empty.
+/// Money that changes what is yours without being spending: put away, lent,
+/// owed or held. One block, one grid, absent when empty.
 class _AsideNotes extends StatelessWidget {
   const _AsideNotes({
     required this.viewModel,
     required this.currency,
-    required this.moves,
-    required this.exchanges,
     required this.putAway,
-    required this.waiting,
     required this.top,
     required this.onTap,
   });
 
   final SpendWiseViewModel viewModel;
   final String currency;
-  final List<TransactionViewData> moves;
-  final List<({bool out, int minor, MoneyViewData other})> exchanges;
 
   /// Net into savings this period, or zero when it was not asked for.
   final int putAway;
-
-  /// What the month leaves out, said before anything it holds.
-  final Widget? waiting;
 
   /// How far under what is above it this begins.
   final double top;
@@ -581,10 +535,6 @@ class _AsideNotes extends StatelessWidget {
     int owing(DebtKind kind) => open
         .where((item) => item.kind == kind)
         .fold<int>(0, (sum, item) => sum + item.outstanding.minorUnits);
-    final moved = moves.fold<int>(
-      0,
-      (sum, item) => sum + item.amount.minorUnits.abs(),
-    );
     MoneyViewData money(int minor) => MoneyViewData(minor, currency: currency);
     final strong = SpendWiseType.rowStrong.copyWith(color: SpendWiseColors.fg);
     final lines = [
@@ -596,7 +546,6 @@ class _AsideNotes extends StatelessWidget {
         (owing(DebtKind.lent), 'out on loan'),
         (owing(DebtKind.borrowed), 'you owe'),
         (owing(DebtKind.holding), 'held for someone else'),
-        (moved, 'moved between your own accounts'),
       ])
         if (minor > 0)
           (
@@ -608,15 +557,8 @@ class _AsideNotes extends StatelessWidget {
                 : moneySpan(money(minor), cents: false, style: strong),
             tail,
           ),
-      // Both sides are named, the leading currency too.
-      for (final (:out, :minor, :other) in exchanges)
-        (
-          moneySpan(money(minor), cents: false, style: strong),
-          'exchanged ${out ? 'for' : 'from'} '
-              '${formatMoney(other, cents: false)}',
-        ),
     ];
-    if (lines.isEmpty && waiting == null) return const SizedBox.shrink();
+    if (lines.isEmpty) return const SizedBox.shrink();
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -625,28 +567,18 @@ class _AsideNotes extends StatelessWidget {
         SpendWiseTheme.gutter,
         0,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ?waiting,
-          // On one line it brings its own room, in the height a thumb needs.
-          if (waiting != null && typeStacks(context))
-            const SizedBox(height: 12),
-          if (lines.isNotEmpty)
-            Pressable(
-              onTap: onTap,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final (figure, tail) in lines)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 3),
-                      child: _line(figure, tail),
-                    ),
-                ],
+      child: Pressable(
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final (figure, tail) in lines)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: _line(figure, tail),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

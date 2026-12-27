@@ -20,7 +20,8 @@ import 'support/three_currencies.dart';
 ///
 /// Accounts is held to that down to its total. The wallet under it was then
 /// redrawn on purpose, for every currency alike, and its lines were taken out
-/// of the file rather than written again.
+/// of the file rather than written again. So was Home's line for money moved
+/// between the owner's own accounts, when he asked for less on the page.
 void main() {
   const file = 'test/fixtures/one_currency.txt';
 
