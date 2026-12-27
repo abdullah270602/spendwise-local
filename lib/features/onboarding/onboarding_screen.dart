@@ -840,7 +840,10 @@ class _LandingState extends State<_Landing> with AutomaticKeepAliveClientMixin {
               ),
               decoration: InputDecoration(
                 labelText: 'Balance now',
-                prefixText: '$_openingCurrency ',
+                prefixText: '$_openingCurrency  ',
+                prefixStyle: SpendWiseType.lead.copyWith(
+                  color: SpendWiseColors.dim,
+                ),
               ),
               validator: (value) {
                 final text = (value ?? '').trim();

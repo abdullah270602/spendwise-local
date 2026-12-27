@@ -65,9 +65,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     setState(() => _turned = currency);
   }
 
-  /// Where a figure nobody has given yet is given.
-  void _openWaiting(List<TransactionViewData> entries) => widget.onSeeLedger();
-
   @override
   Widget build(BuildContext context) {
     // Home resolves a window of its own and asks every question against that
@@ -156,7 +153,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
     final waitingLine = waiting.isEmpty
         ? null
-        : WaitingLine(waiting: waiting, onTap: () => _openWaiting(waiting));
+        : WaitingLine(
+            waiting: waiting,
+            onTap: () => openWaiting(context, viewModel, waiting),
+          );
 
     return SafeArea(
       bottom: false,

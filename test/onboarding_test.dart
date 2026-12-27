@@ -371,15 +371,15 @@ void main() {
         await tapOn(tester, 'Next');
       }
 
-      expect(prefix(), 'PKR ');
+      expect(prefix(), 'PKR  ');
       await home('SAR');
-      expect(prefix(), 'SAR ');
+      expect(prefix(), 'SAR  ');
       expect(find.textContaining('SAR 2,450.00 debited'), findsOneWidget);
       await tapOn(tester, 'USD');
-      expect(prefix(), 'USD ');
+      expect(prefix(), 'USD  ');
       expect(model.homeCurrency, 'SAR', reason: 'one account is not a home');
       await home('PKR');
-      expect(prefix(), 'USD ');
+      expect(prefix(), 'USD  ');
 
       await tester.enterText(
         find.widgetWithText(TextField, 'Balance now'),

@@ -774,7 +774,8 @@ class _AmountField extends StatelessWidget {
     inputFormatters: const [_ThousandsSeparatedAmountFormatter()],
     decoration: InputDecoration(
       labelText: label,
-      prefixText: '$currency ',
+      prefixText: '$currency  ',
+      prefixStyle: SpendWiseType.lead.copyWith(color: SpendWiseColors.dim),
       hintText: emptyIsZero ? '0' : null,
     ),
     validator: (value) {

@@ -218,6 +218,14 @@ void main() {
     await open(tester, ledger);
     final line = find.byType(WaitingLine, skipOffstage: false);
     expect(tester.widget<WaitingLine>(line).waiting, hasLength(1));
+    await tester.ensureVisible(line);
+    await tester.pumpAndSettle();
+    await tester.tap(line);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('What did this'), findsOneWidget);
+    await tester.tapAt(const Offset(180, 10));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('What did this'), findsNothing);
     await turnTo(tester, 'dollars');
     expect(line, findsNothing);
     handle.dispose();

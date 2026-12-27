@@ -42,8 +42,8 @@ currencies) and the owner's `home_currencies` preference. A ledger in one
 currency must look as it always did: `test/one_currency_looks_as_it_did_test.dart`
 holds Home, Accounts and Insights to a recording made before this work.
 Onboarding asks which currency leads; its word budget is still held by
-`test/onboarding_test.dart`. Of the README screenshots, `entry.png` is stale:
-the currency now stands in front of an entry's headline figure.
+`test/onboarding_test.dart`. The README screenshots show a ledger in one
+currency, which this work leaves as it was.
 
 ## Known reliability issues
 
