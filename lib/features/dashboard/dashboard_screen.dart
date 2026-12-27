@@ -532,7 +532,7 @@ class _TrayScanState extends State<_TrayScan> {
         textStyle: SpendWiseType.eyebrow,
       ),
       child: Text(
-        running ? 'Scanning the tray…' : 'Missing something? Scan the tray',
+        running ? 'Scanning…' : 'Missing something? Scan',
         textAlign: TextAlign.center,
       ),
     ),
@@ -545,22 +545,21 @@ class _TrayScanState extends State<_TrayScan> {
       if (!mounted) return;
       final message = switch (result.status) {
         NotificationTrayScanViewStatus.accessRequired =>
-          'Notification access is off, so the tray cannot be read.',
+          'Notification access is off, so there is nothing to scan.',
         NotificationTrayScanViewStatus.listenerUnavailable =>
           'The capture service is not running yet. Try again in a moment.',
         NotificationTrayScanViewStatus.completed when result.queuedCount == 0 =>
-          'Nothing new in the tray. Everything there is already recorded.',
+          'Nothing new. Everything there is already recorded.',
         NotificationTrayScanViewStatus.completed =>
           'Picked up ${result.queuedCount} '
-              '${result.queuedCount == 1 ? 'alert' : 'alerts'} from the tray.',
+              '${result.queuedCount == 1 ? 'alert' : 'alerts'} you were missing.',
       };
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not read the tray: $error')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Could not scan: $error')));
     } finally {
       if (mounted) setState(() => running = false);
     }

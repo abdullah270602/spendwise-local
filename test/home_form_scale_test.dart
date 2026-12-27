@@ -63,7 +63,7 @@ void main() {
       await shapeOn(tester, width, height, categories: 'off');
       final tray = tester.getRect(
         find.ancestor(
-          of: find.textContaining('Scan the tray'),
+          of: find.text('Missing something? Scan'),
           matching: find.byType(InkWell),
         ),
       );

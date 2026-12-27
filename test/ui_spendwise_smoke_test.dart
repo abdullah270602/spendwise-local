@@ -182,11 +182,11 @@ void main() {
     // The answer is only up for a few seconds, so the coins land first.
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Missing something? Scan the tray'));
+    await tester.tap(find.text('Missing something? Scan'));
     await tester.pumpAndSettle();
 
     expect(model.trayScans, 1);
-    expect(find.text('Picked up 2 alerts from the tray.'), findsOneWidget);
+    expect(find.text('Picked up 2 alerts you were missing.'), findsOneWidget);
   });
 
   testWidgets('first account accepts grouped balance and closes cleanly', (

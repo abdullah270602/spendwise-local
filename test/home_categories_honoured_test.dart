@@ -60,7 +60,7 @@ void main() {
 
     final button = tester.getRect(
       find.ancestor(
-        of: find.textContaining('Scan the tray'),
+        of: find.text('Missing something? Scan'),
         matching: find.byType(InkWell),
       ),
     );
@@ -88,7 +88,7 @@ void main() {
     // button is genuinely below it rather than pinned -- exactly the
     // behaviour asked for. Reach it the way a person would.
     await tester.scrollUntilVisible(
-      find.textContaining('Scan the tray'),
+      find.text('Missing something? Scan'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
@@ -96,7 +96,7 @@ void main() {
 
     final button = tester.getRect(
       find.ancestor(
-        of: find.textContaining('Scan the tray'),
+        of: find.text('Missing something? Scan'),
         matching: find.byType(InkWell),
       ),
     );
