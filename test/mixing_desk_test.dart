@@ -372,6 +372,10 @@ void main() {
 
     testWidgets('past 14 active categories folds the rest into one AUX '
         'channel, expandable on tap', (tester) async {
+      // A phone's height: the page it stands on scrolls, and this one does not.
+      tester.view.physicalSize = const Size(360, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       final known = [for (var i = 0; i < 20; i++) 'Category $i'];
       final tones = CategoryTones(known: known);
       // Descending amounts, so which 13 stay individual is unambiguous:
