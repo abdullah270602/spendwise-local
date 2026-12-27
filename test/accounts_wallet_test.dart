@@ -505,6 +505,154 @@ void main() {
       }
     });
 
+    /// How much the speed of anything on the screen changes from one frame of a
+    /// 120 Hz phone to the next, in points a second. In the film this is after
+    /// it is some 125 for a wallet that goes less far. A part that stops dead,
+    /// or sets off as if struck, is over a thousand.
+    for (final (size, count) in [
+      (const Size(411, 923), 11),
+      (const Size(360, 740), 11),
+      (const Size(360, 740), 3),
+    ]) {
+      testWidgets('moves without a jolt with $count accounts at ${size.width}', (
+        tester,
+      ) async {
+        await open(
+          tester,
+          seed: (ledger) {
+            // Cash is one of them already.
+            for (var i = 1; i < count + 3; i++) {
+              ledger.addAccount(
+                name: 'Account $i',
+                type: i < count
+                    ? domain.AccountType.bank
+                    : domain.AccountType.savings,
+                accountSuffix: '${4100 + i}',
+                openingBalanceMinor: 100000 * i,
+              );
+            }
+          },
+        );
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        final page = tester
+            .state<ScrollableState>(find.byType(Scrollable).first)
+            .position;
+        final faces = [
+          for (final account
+              in tester
+                  .widget<CardPocket>(find.byType(CardPocket).first)
+                  .accounts)
+            card(account),
+        ];
+        expect(faces, hasLength(count));
+        double at(Finder part) => tester.getTopLeft(part).dy;
+        List<double> places() => [
+          at(leather.first),
+          at(leather.last),
+          at(find.text('Available to spend')),
+          for (final face in faces) at(face),
+        ];
+        Future<void> tap() => tester.tapAt(
+          tester.getTopLeft(leather.first) + const Offset(60, 40),
+        );
+        Future<void> film(String what, {int turn = -1}) async {
+          await tap();
+          var was = places();
+          var speed = List.filled(was.length, 0.0);
+          for (var i = 0; i < 150; i++) {
+            if (i == turn) await tap();
+            await tester.pump(const Duration(microseconds: 8333));
+            final now = places();
+            for (var part = 0; part < now.length; part++) {
+              final next = (now[part] - was[part]) * 120;
+              // The savings, pushed off the foot of the page by cards laid out,
+              // have thousands of points to go and nobody to see it.
+              final seen = was[part] < size.height || now[part] < size.height;
+              expect(
+                (next - speed[part]).abs(),
+                lessThan(!seen ? double.infinity : (part < 3 ? 300 : 650)),
+                reason: '$what, part $part, frame $i',
+              );
+              speed[part] = next;
+            }
+            was = now;
+          }
+          await tester.pumpAndSettle();
+        }
+
+        for (final turn in [12, 24, 40, 60]) {
+          await film('closing, turned at $turn', turn: turn);
+        }
+        await film('closing');
+        for (final turn in [12, 24, 40, 60]) {
+          await film('opening, turned at $turn', turn: turn);
+        }
+        await film('opening');
+        for (final from in [120.0, page.maxScrollExtent]) {
+          page.jumpTo(from.clamp(0, page.maxScrollExtent));
+          await tester.pumpAndSettle();
+          if (at(leather.first) < 0) continue;
+          await film('closing from $from');
+          await film('opening after it');
+        }
+        page.jumpTo(0);
+        await tester.pumpAndSettle();
+        await tester.tap(takeOut);
+        await tester.pumpAndSettle();
+        await film('closing with the cards out');
+        expect((pocket(tester).flap, pocket(tester).out), (0, 0));
+      });
+    }
+
+    testWidgets('lets a finger have the page, whatever it is doing', (
+      tester,
+    ) async {
+      await open(tester, seed: (ledger) => cards(ledger, 12));
+      await tester.pumpAndSettle();
+      final page = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      page.jumpTo(page.maxScrollExtent);
+      await tester.pumpAndSettle();
+      final from = page.pixels;
+      await tester.tapAt(
+        tester.getTopLeft(leather.last) + const Offset(60, 40),
+      );
+      await tester.pump();
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(frame);
+      }
+      expect(page.pixels, lessThan(from - 5), reason: 'on its way');
+      final finger = await tester.startGesture(const Offset(180, 300));
+      // Up the page, past anything the closing wallet will take off its end.
+      for (var i = 0; i < 10; i++) {
+        await finger.moveBy(const Offset(0, 25));
+        await tester.pump(frame);
+      }
+      final held = page.pixels;
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(frame);
+      }
+      expect(page.pixels, closeTo(held, .01));
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('is remembered though the page is left while it moves', (
+      tester,
+    ) async {
+      final model = await open(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(leather.first);
+      await tester.pump(frame);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      expect(model.viewPreference('wallet_tucked'), 'on');
+      expect(model.viewPreference('pouch_closed'), 'off');
+    });
+
     testWidgets('hears every tap, however fast', (tester) async {
       final model = await open(tester);
       await tester.pumpAndSettle();

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -66,28 +67,45 @@ extension Shaded on Color {
 
 /// A value on a spring.
 class Sprung {
-  Sprung(this.at) : to = at;
+  Sprung(this.at) : to = at, _aim = at;
 
   double at;
   double to;
   double speed = 0;
 
+  /// What it is drawn to, on its own way to [to].
+  double _aim;
+
   /// [rate] is how quick it is; [damping] 1 stops dead, less carries past.
-  void step(double dt, double rate, [double damping = 1]) {
+  /// [eased], it gathers way and is not struck: told of a new place, whether at
+  /// rest or half way to another, its push grows from what it was.
+  void step(double dt, double rate, {double damping = 1, bool eased = false}) {
     // Small enough steps that a dropped frame cannot make it ring.
     final parts = (dt * rate / .2).ceil().clamp(1, 12);
     final h = dt / parts;
+    // Twice the rate is what the film the wallet is after fits best.
+    final gain = eased ? 1 - math.exp(-2 * rate * h) : 1.0;
     for (var i = 0; i < parts; i++) {
-      speed += (rate * rate * (to - at) - 2 * damping * rate * speed) * h;
+      _aim += (to - _aim) * gain;
+      speed += (rate * rate * (_aim - at) - 2 * damping * rate * speed) * h;
       at += speed * h;
     }
   }
 
   bool rests([double near = .001]) =>
-      (to - at).abs() < near && speed.abs() < near * 12;
+      (to - at).abs() < near &&
+      (to - _aim).abs() < near &&
+      speed.abs() < near * 12;
+
+  /// Moves it and where it is going, as it is.
+  void shift(double by) {
+    at += by;
+    to += by;
+    _aim += by;
+  }
 
   void settle() {
-    at = to;
+    at = _aim = to;
     speed = 0;
   }
 }

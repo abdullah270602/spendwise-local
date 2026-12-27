@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -25,8 +27,9 @@ class AccountsWallet extends StatefulWidget {
   State<AccountsWallet> createState() => _AccountsWalletState();
 }
 
-class _AccountsWalletState extends State<AccountsWallet> {
-  final _everyday = ValueNotifier<double>(0);
+class _AccountsWalletState extends State<AccountsWallet>
+    with SingleTickerProviderStateMixin {
+  late final _clock = WalletClock(this, onRest: _keep);
   final _page = ScrollController();
 
   SpendWiseViewModel get viewModel => widget.viewModel;
@@ -49,17 +52,29 @@ class _AccountsWalletState extends State<AccountsWallet> {
   void _close(String which, bool closed) {
     if (closed == _closed.contains(which)) return;
     closed ? _closed.add(which) : _closed.remove(which);
-    viewModel.uiSetViewPreference(which, closed ? 'on' : 'off');
+    _unkept = true;
+    if (Motion.reduced(context)) _keep();
+  }
+
+  /// Writing it down takes the disk and draws the whole app again, and neither
+  /// may hold up the wallet's first frames. So it is done once it has stopped.
+  bool _unkept = false;
+
+  void _keep() {
+    if (!_unkept) return;
+    _unkept = false;
+    // Both, as an older choice covered both and must not follow this one.
+    for (final which in [_wallet, _pouch]) {
+      viewModel.uiSetViewPreference(
+        which,
+        _closed.contains(which) ? 'on' : 'off',
+      );
+    }
   }
 
   /// The leather was touched. Closing it puts its cards back on the way.
   void _toggle(String which) => setState(() {
     _out.remove(which);
-    // An older choice covered both, and must not follow this one.
-    viewModel.uiSetViewPreference(
-      _pouch,
-      _closed.contains(_pouch) ? 'on' : 'off',
-    );
     _close(which, !_closed.contains(which));
   });
 
@@ -106,7 +121,9 @@ class _AccountsWalletState extends State<AccountsWallet> {
 
   @override
   void dispose() {
-    _everyday.dispose();
+    // Left while it was still moving.
+    scheduleMicrotask(_keep);
+    _clock.dispose();
     _page.dispose();
     super.dispose();
   }
@@ -117,19 +134,25 @@ class _AccountsWalletState extends State<AccountsWallet> {
     return SafeArea(
       bottom: false,
       // Not a lazy list: a wallet scrolled away has to stay as it was.
-      child: SingleChildScrollView(
-        controller: _page,
-        padding: EdgeInsets.only(bottom: SpendWiseTheme.footer(context)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (figures.isEmpty)
-              NoAccounts(viewModel: viewModel)
-            else
-              ..._wallets(context, figures),
-            if (figures.removed case final account?)
-              RemovedAccount(viewModel: viewModel, account: account),
-          ],
+      child: NotificationListener<ScrollStartNotification>(
+        onNotification: (start) {
+          if (start.dragDetails != null) _clock.letGo();
+          return false;
+        },
+        child: SingleChildScrollView(
+          controller: _page,
+          padding: EdgeInsets.only(bottom: SpendWiseTheme.footer(context)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (figures.isEmpty)
+                NoAccounts(viewModel: viewModel)
+              else
+                ..._wallets(context, figures),
+              if (figures.removed case final account?)
+                RemovedAccount(viewModel: viewModel, account: account),
+            ],
+          ),
         ),
       ),
     );
@@ -151,7 +174,7 @@ class _AccountsWalletState extends State<AccountsWallet> {
       padding: side.copyWith(top: several ? 9 : 24),
       child: CardPocket(
         key: const ValueKey('everyday'),
-        height: _everyday,
+        clock: _clock,
         viewModel: viewModel,
         only: only,
         strip: _strip(up),
@@ -189,7 +212,7 @@ class _AccountsWalletState extends State<AccountsWallet> {
           padding: side.copyWith(top: both ? 14 : (several ? 9 : 24)),
           child: CardPocket(
             key: const ValueKey('savings'),
-            under: _everyday,
+            clock: _clock,
             viewModel: viewModel,
             only: only,
             strip: 52,

@@ -330,8 +330,14 @@ in `AGENTS.md`. In particular:
   A finger that rests and then slides goes through the pack (`SteadyPull`), and a
   flick is left to the page. The leather (`leather.dart`, `wallet_leather.frag`)
   is drawn once into an image per size, colour and ground, and only moved after
-  that. `CardPocket` runs one clock with a cue for each part (`_Cue`), and the
-  parts are on springs, which is what lets it turn round anywhere.
+  that. `CardPocket` has a cue for each part (`_Cue`), and the parts are on
+  springs, which is what lets it turn round anywhere. Both wallets and the page
+  under them run on one `WalletClock`. Every part is sent to where it will end
+  with the others at rest, and a limit (the leather staying in sight, the page
+  having no more to scroll) is put on that end and never on the way to it: a
+  limit on the way stops a part dead, and a test holds the change of speed from
+  frame to frame. Whether a wallet is closed is saved once it has stopped, so
+  the disk does not hold up its first frames.
   An account opens to a page of its own with Adjust, Edit and Sources behind
   one sheet each. The Map/Plain switch, the Ledger's River view and the seam
   savings style are gone; a stored `seam` reads as `divided`.
