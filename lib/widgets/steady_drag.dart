@@ -1,19 +1,20 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
-/// A sideways drag that was meant for the picture under it.
+/// Knows whether a finger came to rest before it moved.
 ///
-/// The pages behind these pictures turn with the same movement. A swipe is
-/// across the slop almost before the finger has landed; somebody reading a
-/// picture lands first and then moves. So a swipe is left for the page.
-class SteadyDrag extends HorizontalDragGestureRecognizer {
-  SteadyDrag({super.debugOwner});
-
+/// The pages behind these pictures turn and scroll with the same movements. A
+/// swipe is across the slop almost before the finger has landed; somebody
+/// reading a picture lands first and then moves. So a swipe is left for the
+/// page.
+mixin _Landing on OneSequenceGestureRecognizer {
   /// Longer than a swipe takes to be one.
-  static const landed = Duration(milliseconds: 110);
+  static const _rest = Duration(milliseconds: 110);
 
   Duration _down = Duration.zero;
   Duration _now = Duration.zero;
+
+  bool get landed => _now - _down >= _rest;
 
   @override
   void addAllowedPointer(PointerDownEvent event) {
@@ -26,17 +27,42 @@ class SteadyDrag extends HorizontalDragGestureRecognizer {
     _now = event.timeStamp;
     super.handleEvent(event);
   }
+}
+
+/// A sideways drag that was meant for the picture under it.
+class SteadyDrag extends HorizontalDragGestureRecognizer with _Landing {
+  SteadyDrag({super.debugOwner});
 
   @override
   bool hasSufficientGlobalDistanceToAccept(
     PointerDeviceKind pointerDeviceKind,
     double? deviceTouchSlop,
   ) =>
-      _now - _down >= landed &&
+      landed &&
       super.hasSufficientGlobalDistanceToAccept(
         pointerDeviceKind,
         deviceTouchSlop,
       );
+}
+
+/// The same up and down, over a picture on a page that scrolls.
+class SteadyPull extends VerticalDragGestureRecognizer with _Landing {
+  SteadyPull(this.may, {super.debugOwner});
+
+  /// Whether there is anything here to be read just now.
+  final bool Function() may;
+
+  @override
+  bool hasSufficientGlobalDistanceToAccept(
+    PointerDeviceKind pointerDeviceKind,
+    double? deviceTouchSlop,
+  ) =>
+      landed &&
+      super.hasSufficientGlobalDistanceToAccept(
+        pointerDeviceKind,
+        deviceTouchSlop,
+      ) &&
+      may();
 }
 
 /// Reads a picture by touch: a steady drag along it, or a tap.

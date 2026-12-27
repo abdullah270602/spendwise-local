@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../app/theme.dart';
 import '../../../widgets/shape_kit.dart';
@@ -7,6 +8,7 @@ import '../account_sheets.dart';
 import '../accounts_shared.dart';
 import 'account_face.dart';
 import 'card_pocket.dart';
+import 'tuck_button.dart';
 
 /// Accounts as what is in a wallet: banknotes at the back, then the cards,
 /// largest first. Savings are in a zipped pouch of another leather.
@@ -23,6 +25,17 @@ class _AccountsWalletState extends State<AccountsWallet> {
   final _everyday = ValueNotifier<double>(0);
 
   SpendWiseViewModel get viewModel => widget.viewModel;
+
+  /// Every card put right away. Kept, because whoever hides them on a bus
+  /// means them to stay hidden.
+  static const _key = 'wallet_tucked';
+  late bool _tucked = viewModel.uiViewPreference(_key) == 'on';
+
+  void _tuck(bool tucked) {
+    HapticFeedback.lightImpact();
+    setState(() => _tucked = tucked);
+    viewModel.uiSetViewPreference(_key, tucked ? 'on' : 'off');
+  }
 
   @override
   void dispose() {
@@ -71,7 +84,10 @@ class _AccountsWalletState extends State<AccountsWallet> {
     final each = faceHeight(context, width) + 14;
     final few = !both && figures.accounts.length * each <= rest;
     return [
-      AccountsHeader(viewModel: viewModel),
+      AccountsHeader(
+        viewModel: viewModel,
+        action: TuckButton(tucked: _tucked, onPressed: () => _tuck(!_tucked)),
+      ),
       Padding(
         padding: side.copyWith(top: 16),
         child: Column(
@@ -99,6 +115,8 @@ class _AccountsWalletState extends State<AccountsWallet> {
             viewModel: viewModel,
             strip: strip.clamp(50, 62),
             startsOut: few,
+            tucked: _tucked,
+            onUntuck: () => _tuck(false),
             accounts: [
               ...everyday.where((account) => account.isCash),
               ...everyday.where((account) => !account.isCash),
@@ -127,6 +145,8 @@ class _AccountsWalletState extends State<AccountsWallet> {
             viewModel: viewModel,
             strip: 52,
             startsOut: few,
+            tucked: _tucked,
+            onUntuck: () => _tuck(false),
             accounts: savings,
             savings: true,
           ),

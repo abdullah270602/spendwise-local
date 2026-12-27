@@ -302,6 +302,9 @@ in `AGENTS.md`. In particular:
   the back, a card per account in its bank icon's colour, savings in a zipped
   pouch with their total above it. The pocket's leather stays in view while its
   cards are on screen, and one or two accounts start with their cards out.
+  `TuckButton` hides every card in the leather, remembered as the view
+  preference `wallet_tucked`; a finger that rests and then slides goes through
+  the pack (`SteadyPull`), and a flick is left to the page.
   An account opens to a page of its own with Adjust, Edit and Sources behind
   one sheet each. The Map/Plain switch, the Ledger's River view and the seam
   savings style are gone; a stored `seam` reads as `divided`.

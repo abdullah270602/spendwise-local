@@ -291,6 +291,127 @@ void main() {
     expect(pocket(tester).out, 1);
   });
 
+  group('a hand on the wallet', () {
+    testWidgets('puts every card away, and it stays that way', (tester) async {
+      final handle = tester.ensureSemantics();
+      final model = await open(tester);
+      await tester.pumpAndSettle();
+      final before = tester.getSize(find.byType(CardPocket).first).height;
+      await tester.tap(find.byTooltip('Hide cards'));
+      await tester.pumpAndSettle();
+      expect(pocket(tester).tuck, 1);
+      final pack = find.byType(CardPocket).first;
+      expect(tester.getSize(pack).height, lessThan(before - 150));
+      expect(find.text('Show cards'), findsNWidgets(2), reason: 'savings too');
+      // Out of sight is out of reach, and unsaid.
+      expect(find.semantics.byLabel(RegExp('Meezan Current')), findsNothing);
+      await tester.tapAt(tester.getTopLeft(pack) + const Offset(60, 8));
+      await tester.pumpAndSettle();
+      expect(find.byType(AccountScreen), findsNothing);
+
+      // Somewhere else and back.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: AccountsWallet(viewModel: model)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(pocket(tester).tuck, 1);
+
+      await tester.tap(find.text('Show cards').first);
+      await tester.pumpAndSettle();
+      expect(pocket(tester).tuck, 0);
+      expect(find.byTooltip('Hide cards'), findsOneWidget);
+      expect(
+        tester.getSize(find.byType(CardPocket).first).height,
+        closeTo(before, .5),
+      );
+      await reveal(tester, find.text('Meezan Current'));
+      handle.dispose();
+    });
+
+    testWidgets('can change its mind, and can put away cards laid out', (
+      tester,
+    ) async {
+      await open(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Take cards out').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Hide cards'));
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 120));
+      await tester.tap(find.byTooltip('Show cards'));
+      await tester.pumpAndSettle();
+      expect(pocket(tester).tuck, 0);
+      expect(pocket(tester).out, 0);
+      expect(find.text('Take cards out'), findsNWidgets(2));
+    });
+
+    testWidgets('goes through the cards without turning or opening one', (
+      tester,
+    ) async {
+      await open(tester);
+      await tester.pumpAndSettle();
+      final page = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      double top(String name) => tester.getTopLeft(find.text(name)).dy;
+      final rest = (top('Meezan Current'), top('SadaPay'));
+      final start = tester.getCenter(find.text('Meezan Current'));
+      final finger = await tester.startGesture(start);
+      await finger.moveBy(
+        const Offset(0, 20),
+        timeStamp: const Duration(milliseconds: 200),
+      );
+      final seen = <int?>{};
+      for (var i = 0; i < 24; i++) {
+        await finger.moveBy(const Offset(0, 5));
+        await tester.pump(const Duration(milliseconds: 16));
+        seen.add(pocket(tester).under);
+      }
+      expect(seen.length, greaterThan(1), reason: 'one card after another');
+      expect(page.pixels, 0, reason: 'the page is not being scrolled');
+      expect(top('Meezan Current'), lessThan(rest.$1 - 3));
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(pocket(tester).under, isNull);
+      expect(top('Meezan Current'), closeTo(rest.$1, .1));
+      expect(top('SadaPay'), closeTo(rest.$2, .1));
+      expect(find.byType(AccountScreen), findsNothing);
+    });
+
+    testWidgets('still scrolls with a flick', (tester) async {
+      await open(tester);
+      await tester.pumpAndSettle();
+      final page = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      expect(page.maxScrollExtent, greaterThan(20));
+      await tester.fling(
+        find.text('Meezan Current'),
+        const Offset(0, -200),
+        2400,
+      );
+      await tester.pumpAndSettle();
+      expect(page.pixels, greaterThan(20));
+    });
+
+    testWidgets('and with less motion moves nothing under it', (tester) async {
+      await open(tester, still: true);
+      await tester.pump();
+      final finger = await tester.startGesture(
+        tester.getCenter(find.text('Meezan Current')),
+      );
+      await tester.pump();
+      expect(pocket(tester).under, isNull);
+      await finger.cancel();
+      await tester.tap(find.byTooltip('Hide cards'));
+      await tester.pump();
+      expect(pocket(tester).tuck, 1);
+    });
+  });
+
   testWidgets('the pouch follows the wallet above it', (tester) async {
     await open(tester, height: 860);
     await tester.pumpAndSettle();

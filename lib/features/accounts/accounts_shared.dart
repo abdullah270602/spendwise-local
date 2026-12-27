@@ -56,9 +56,12 @@ class AccountsFigures {
 
 /// The screen's name and the way to add to it.
 class AccountsHeader extends StatelessWidget {
-  const AccountsHeader({super.key, required this.viewModel});
+  const AccountsHeader({super.key, required this.viewModel, this.action});
 
   final SpendWiseViewModel viewModel;
+
+  /// What can be done with the accounts as they are drawn.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -71,6 +74,7 @@ class AccountsHeader extends StatelessWidget {
     child: Row(
       children: [
         const Expanded(child: Text('Accounts', style: SpendWiseType.title)),
+        ?action,
         IconButton(
           onPressed: () => addAccount(context, viewModel),
           tooltip: 'Add account',

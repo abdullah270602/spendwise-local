@@ -18,6 +18,7 @@ import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/data/local_ledger.dart';
 import 'package:spendwise/domain/domain.dart' as domain;
 import 'package:spendwise/domain/domain.dart' show AccountType;
+import 'package:spendwise/features/accounts/wallet/card_pocket.dart';
 import 'package:spendwise/features/accounts/wallet/wallet_kit.dart';
 import 'package:spendwise/features/dashboard/coins/coin_kit.dart';
 import 'package:spendwise/features/help/help_screen.dart';
@@ -716,6 +717,49 @@ void main() {
       await tester.tap(find.textContaining(' back').first);
       await film('back', 48, 8);
       await shot.save('-back');
+    },
+    banks: true,
+    size: const Size(411, 923),
+    fresh: (ledger) => _purse(ledger, 7),
+  );
+
+  shot(
+    'wallet-hand',
+    (tester, shot) async {
+      await openAccounts(tester);
+      await _decoded(tester);
+      final pack = tester.getRect(find.byType(CardPocket).first);
+      final finger = await tester.startGesture(
+        pack.topCenter + const Offset(-90, 80),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      await finger.moveBy(
+        const Offset(0, 22),
+        timeStamp: const Duration(milliseconds: 200),
+      );
+      for (var i = 1; i <= 30; i++) {
+        await finger.moveBy(const Offset(5, 6));
+        await tester.pump(const Duration(milliseconds: 16));
+        if (i % 6 == 0) await shot.save('-riffle${'$i'.padLeft(2, '0')}');
+      }
+      await finger.up();
+      for (var i = 1; i <= 12; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        if (i % 6 == 0) await shot.save('-let${'$i'.padLeft(2, '0')}');
+      }
+      await tester.pumpAndSettle();
+      for (final (name, button) in [
+        ('in', 'Hide cards'),
+        ('up', 'Show cards'),
+      ]) {
+        await tester.tap(find.byTooltip(button));
+        for (var i = 1; i <= 40; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          if (i % 6 == 0) await shot.save('-$name${'$i'.padLeft(2, '0')}');
+        }
+        await tester.pumpAndSettle();
+        await shot.save('-$name-rest');
+      }
     },
     banks: true,
     size: const Size(411, 923),

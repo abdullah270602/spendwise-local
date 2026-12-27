@@ -349,7 +349,11 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'Cash is banknotes at the back; the cards follow, largest balance '
         'first. Savings are in a zipped pouch of their own, under their own '
         'total. "Take cards out" on the leather lays every card out whole, '
-        'and "Put cards back" returns them. Tapping a card opens '
+        'and "Put cards back" returns them. The button beside the plus '
+        'puts every card right down in the leather, out of sight, and they '
+        'stay there until you touch it or the leather again; the totals '
+        'stay on screen. Resting a finger on the cards and sliding goes '
+        'through them, and changes nothing. Tapping a card opens '
         'a page of its own, with what it holds, how this month moved it, its '
         'latest entries, and its settings. The icon on a card is the bank\'s '
         'own app\'s, read from this phone; no bank artwork comes with '
@@ -389,8 +393,8 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       const HelpHeading('The wallet'),
       const HelpProse(
         'Every account is a card, largest balance first, with cash at the '
-        'back and savings in their own pouch. Tap a card for its page, or '
-        'take them all out.',
+        'back and savings in their own pouch. Tap a card for its page, take '
+        'them all out, or hide them with the button at the top.',
       ),
       const HelpHeading('Icons'),
       const HelpProse(
