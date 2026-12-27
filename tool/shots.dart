@@ -860,11 +860,6 @@ void main() {
       await film('close', 28, 4);
       await tester.tap(find.byTooltip('Take cards out'));
       await film('out', 48, 8);
-      await tester.drag(
-        find.byType(SingleChildScrollView),
-        const Offset(0, -900),
-      );
-      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Put cards back'));
       await film('back', 48, 8);
       await shot.save('-back');
@@ -907,7 +902,11 @@ void main() {
 
   // Closing and opening, a frame every 50 ms from the moment the finger is
   // lifted, and turned round half way.
-  for (final (name, count) in [('wallet-strap', 6), ('wallet-strap-one', 1)]) {
+  for (final (name, count) in [
+    ('wallet-strap', 6),
+    ('wallet-strap-one', 1),
+    ('wallet-strap-many', 12),
+  ]) {
     shot(
       name,
       (tester, shot) async {
