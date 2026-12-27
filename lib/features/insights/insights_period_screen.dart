@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../app/currencies.dart';
-import '../../app/motion.dart';
-import '../../app/theme.dart';
 import '../../widgets/chooser_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
+import 'category_ranking.dart' show SpentFigure;
 import 'day_columns.dart';
 import 'spending_analytics.dart';
 
@@ -17,11 +16,13 @@ class InsightsPeriodScreen extends StatefulWidget {
   const InsightsPeriodScreen({
     super.key,
     required this.viewModel,
+    required this.currency,
     required this.selected,
     required this.onSelected,
   });
 
   final SpendWiseViewModel viewModel;
+  final String currency;
   final AnalyticsResolution selected;
   final ValueChanged<AnalyticsResolution> onSelected;
 
@@ -44,13 +45,16 @@ class _InsightsPeriodScreenState extends State<InsightsPeriodScreen> {
     // cannot describe a period the screen would then draw differently.
     final analytics = SpendingAnalytics.calculate(
       transactions: widget.viewModel.transactions,
-      currency: widget.viewModel.homeCurrency,
+      currency: widget.currency,
       resolution: resolution,
     );
 
     return ChooserScreen(
       title: 'How far back Insights looks',
-      preview: _PeriodPreview(analytics),
+      preview: _PeriodPreview(
+        analytics,
+        named: widget.viewModel.keepsManyCurrencies,
+      ),
       children: [
         ChoiceGroup(
           label: 'The period you are in',
@@ -95,7 +99,9 @@ class _InsightsPeriodScreenState extends State<InsightsPeriodScreen> {
 
 /// What the period actually changes, drawn with the columns Insights draws.
 class _PeriodPreview extends StatelessWidget {
-  const _PeriodPreview(this.analytics);
+  const _PeriodPreview(this.analytics, {required this.named});
+
+  final bool named;
 
   final SpendingAnalytics analytics;
 
@@ -105,14 +111,9 @@ class _PeriodPreview extends StatelessWidget {
     children: [
       Eyebrow('Spent, ${analytics.resolution.shortLabel.toLowerCase()}'),
       const SizedBox(height: 4),
-      FittedBox(
-        fit: BoxFit.scaleDown,
-        child: AnimatedMinor(
-          analytics.totalSpendingMinor,
-          cents: false,
-          duration: Motion.slow,
-          style: SpendWiseType.figure,
-        ),
+      SpentFigure(
+        analytics.totalSpendingMinor,
+        currency: named ? analytics.currency : null,
       ),
       const SizedBox(height: 20),
       DayColumns(analytics: analytics, height: 96),

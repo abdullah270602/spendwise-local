@@ -4,6 +4,7 @@ import '../../app/currencies.dart';
 import '../../app/category_tones.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
+import '../../widgets/currency_kit.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../capture/capture_state.dart';
@@ -43,6 +44,18 @@ class _InsightsScreenState extends State<InsightsScreen> {
   late AnalyticsResolution resolution;
   String? category;
 
+  /// The currency being read, once another than the leading one was asked for.
+  /// Never kept, as on Home.
+  String? _turned;
+
+  String get _currency {
+    final viewModel = widget.viewModel;
+    return viewModel.keepsManyCurrencies &&
+            viewModel.currencies.contains(_turned)
+        ? _turned!
+        : viewModel.homeCurrency;
+  }
+
   /// The bucket being read, or null for the period as it stands.
   int? _held;
 
@@ -76,6 +89,13 @@ class _InsightsScreenState extends State<InsightsScreen> {
     });
     widget.viewModel.uiSetViewPreference(InsightsPreference.period, value.name);
   }
+
+  /// What was being asked was asked of the other one.
+  void _turn(String currency) => setState(() {
+    _turned = currency;
+    _held = null;
+    category = null;
+  });
 
   void _select(String? value) {
     setState(() {
@@ -119,16 +139,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                   SpendWiseTheme.gutter,
                   0,
                 ),
-                child: _PeriodTitle(
-                  label: resolution.shortLabel,
-                  onTap: () => _open(
-                    InsightsPeriodScreen(
-                      viewModel: viewModel,
-                      selected: resolution,
-                      onSelected: _chooseResolution,
-                    ),
-                  ),
-                ),
+                child: _head(context),
               ),
             ),
             if (viewModel.transactions.isEmpty)
@@ -161,11 +172,56 @@ class _InsightsScreenState extends State<InsightsScreen> {
     },
   );
 
+  /// The two things everything below is a figure of: how long, and in what.
+  Widget _head(BuildContext context) {
+    final viewModel = widget.viewModel;
+    final title = _PeriodTitle(
+      label: resolution.shortLabel,
+      onTap: () => _open(
+        InsightsPeriodScreen(
+          viewModel: viewModel,
+          currency: _currency,
+          selected: resolution,
+          onSelected: _chooseResolution,
+        ),
+      ),
+    );
+    if (!viewModel.keepsManyCurrencies || viewModel.transactions.isEmpty) {
+      return title;
+    }
+    final stacked =
+        typeStacks(context) || MediaQuery.sizeOf(context).width < 360;
+    final toggle = CurrencyToggle(
+      selected: _currency,
+      among: viewModel.currencies,
+      onSelected: _turn,
+      wide: stacked,
+    );
+    return stacked
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [title, toggle],
+          )
+        : Row(
+            children: [
+              Expanded(child: title),
+              const SizedBox(width: 12),
+              toggle,
+            ],
+          );
+  }
+
   List<Widget> _sections(BuildContext context) {
     final viewModel = widget.viewModel;
+    final currency = _currency;
+    final marked = viewModel.unlessHome(currency);
+    Widget turning(Widget child) => Turning(turn: currency, child: child);
+    Widget list(Widget child) => viewModel.keepsManyCurrencies
+        ? TurningList(turn: currency, child: child)
+        : child;
     final analytics = SpendingAnalytics.calculate(
       transactions: viewModel.transactions,
-      currency: viewModel.homeCurrency,
+      currency: currency,
       resolution: resolution,
       category: category,
     );
@@ -201,6 +257,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
               tones: tones,
               selected: category,
               onSelect: _select,
+              marked: marked,
             ),
             InsightsShare.chronograph => Chronograph(
               categories: analytics.categories,
@@ -230,6 +287,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
         tones: tones,
         selected: category,
         onSelect: _select,
+        marked: marked,
       ),
       InsightsChange.seismograph => Seismograph(
         changes: analytics.categoryChanges,
@@ -257,11 +315,19 @@ class _InsightsScreenState extends State<InsightsScreen> {
     };
 
     return [
-      _Answer(analytics: analytics, held: held),
+      turning(
+        _Answer(
+          analytics: analytics,
+          held: held,
+          named: viewModel.keepsManyCurrencies,
+          marked: marked,
+        ),
+      ),
       if (overTime.isOn) ...[
         const SizedBox(height: 26),
         DayColumns(
           analytics: analytics,
+          marked: marked,
           held: held,
           onHold: (value) => setState(() => _held = value),
         ),
@@ -277,14 +343,15 @@ class _InsightsScreenState extends State<InsightsScreen> {
           onEntries: () => _open(
             CategoryEntriesScreen(
               viewModel: viewModel,
+              currency: currency,
               category: category!,
               resolution: resolution,
               tone: tones.of(category!),
             ),
           ),
         ),
-      if (where != null) ...[where, const SizedBox(height: 28)],
-      if (changed != null) ...[changed, const SizedBox(height: 28)],
+      if (where != null) ...[list(where), const SizedBox(height: 28)],
+      if (changed != null) ...[list(changed), const SizedBox(height: 28)],
       if (InsightsSubscriptions.fromId(
             viewModel.uiViewPreference(InsightsPreference.subscriptions),
           ) ==
@@ -297,6 +364,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
         'and money lent, borrowed or held.',
         style: SpendWiseType.meta,
       ),
+      if (_leftOut(analytics) case final words?)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(words, style: SpendWiseType.meta),
+        ),
       const SizedBox(height: 10),
       // The report opens with whatever is drawn here, so its door is here as
       // well as in Settings.
@@ -307,10 +379,34 @@ class _InsightsScreenState extends State<InsightsScreen> {
       _Link(
         label: 'Change what Insights shows',
         onTap: () => _open(
-          InsightsSectionsScreen(viewModel: viewModel, resolution: resolution),
+          InsightsSectionsScreen(
+            viewModel: viewModel,
+            currency: currency,
+            resolution: resolution,
+          ),
         ),
       ),
     ];
+  }
+
+  /// What was spent and is in none of this, because nobody has said what it
+  /// cost. The leading currency says it for all of them, as Home does.
+  String? _leftOut(SpendingAnalytics analytics) {
+    final viewModel = widget.viewModel;
+    if (analytics.currency != viewModel.homeCurrency) return null;
+    final waiting = viewModel.waitingEntries().where((item) {
+      final at = item.occurredAt.toLocal();
+      return item.kind == TransactionKind.expense &&
+          !at.isBefore(analytics.buckets.first.start) &&
+          at.isBefore(analytics.endExclusive);
+    }).toList();
+    return switch (waiting) {
+      [] => null,
+      [final one] =>
+        'Leaves out ${formatMoney(viewModel.moneyOf(one).lead.absolute)} '
+            'until its cost is added.',
+      _ => 'Leaves out ${waiting.length} payments until their costs are added.',
+    };
   }
 }
 
@@ -362,7 +458,17 @@ class _PeriodTitle extends StatelessWidget {
 
 /// What was spent, on whatever is being asked about.
 class _Answer extends StatelessWidget {
-  const _Answer({required this.analytics, required this.held});
+  const _Answer({
+    required this.analytics,
+    required this.held,
+    required this.named,
+    required this.marked,
+  });
+
+  /// Whether the figure says its currency, and the currency where every other
+  /// amount has to say it too.
+  final bool named;
+  final String? marked;
 
   final SpendingAnalytics analytics;
   final int? held;
@@ -386,15 +492,10 @@ class _Answer extends StatelessWidget {
           (final category?, final on?) => '$category, $on',
         }),
         const SizedBox(height: 4),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: AnimatedMinor(
-            bucket?.spendingMinor ?? analytics.totalSpendingMinor,
-            cents: false,
-            duration: bucket == null ? Motion.slow : Motion.quick,
-            style: SpendWiseType.figure,
-          ),
+        SpentFigure(
+          bucket?.spendingMinor ?? analytics.totalSpendingMinor,
+          currency: named ? analytics.currency : null,
+          travel: bucket == null ? Motion.slow : Motion.quick,
         ),
         // It speaks for the whole period, so it steps back while a day is
         // being read, and keeps its place so nothing below it jumps.
@@ -420,7 +521,7 @@ class _Answer extends StatelessWidget {
     final before = analytics.resolution.before;
     final by = analytics.totalSpendingMinor - analytics.previousSpendingMinor;
     if (by == 0) return 'The same as $before.';
-    return '${formatMinor(by, cents: false)} ${by < 0 ? 'less' : 'more'} '
+    return '${amountInWords(by, marked)} ${by < 0 ? 'less' : 'more'} '
         'than $before.';
   }
 }

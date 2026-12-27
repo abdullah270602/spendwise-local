@@ -68,7 +68,7 @@ class RibbonGeometry {
 RibbonGeometry ribbonGeometry(ReportData data, double width) {
   final topW = width * .44;
   final topX = (width - topW) / 2;
-  if (data.receivedMinor <= 0) {
+  if (data.wholeMinor <= 0) {
     return RibbonGeometry(
       mode: RibbonMode.noIncome,
       topX: topX,
@@ -89,7 +89,7 @@ RibbonGeometry ribbonGeometry(ReportData data, double width) {
     topW: topW,
     keptW: keptW,
     spentW: topW - keptW,
-    overspent: data.spentMinor > data.receivedMinor,
+    overspent: data.spentMinor > data.wholeMinor,
   );
 }
 
@@ -181,7 +181,9 @@ class RibbonHero implements ReportHero {
     crossAxisAlignment: pw.CrossAxisAlignment.end,
     children: [
       pw.Text(
-        paper.money(data.receivedMinor),
+        paper.money(
+          data.receivedMinor > 0 ? data.receivedMinor : data.arrivedMinor,
+        ),
         style: pw.TextStyle(
           font: paper.bold,
           fontSize: 32,
@@ -192,10 +194,13 @@ class RibbonHero implements ReportHero {
       pw.SizedBox(width: 9),
       pw.Padding(
         padding: const pw.EdgeInsets.only(bottom: 5),
-        child: pw.Text(
-          'came in',
-          style: pw.TextStyle(fontSize: 10, color: paper.muted),
-        ),
+        child: pw.Text(switch (data.arrivedMinor) {
+          0 => 'came in',
+          _ when data.receivedMinor == 0 => 'exchanged from another currency',
+          final arrived =>
+            'came in, and ${paper.money(arrived)} exchanged from another '
+                'currency',
+        }, style: pw.TextStyle(fontSize: 10, color: paper.muted)),
       ),
     ],
   );
@@ -207,7 +212,7 @@ class RibbonHero implements ReportHero {
   /// own sentence instead of being smuggled into a number that cannot
   /// honestly show it.
   pw.Widget _stillYours(ReportData data, ReportPaper paper) {
-    if (data.receivedMinor <= 0) {
+    if (data.wholeMinor <= 0) {
       return _figure(
         'Still yours',
         paper.money(0),
@@ -223,12 +228,13 @@ class RibbonHero implements ReportHero {
       // of -120,000 and has overspent nothing at all. Printing "spent 120,000
       // more than came in" of that month is simply false, on a document
       // people keep and send on.
-      final overspend = data.spentMinor - data.receivedMinor;
+      final overspend = data.spentMinor - data.wholeMinor;
       return _figure(
         'Still yours',
         paper.money(0),
         overspend > 0
-            ? 'spent ${paper.money(overspend)} more than came in'
+            ? 'spent ${paper.money(overspend)} more than '
+                  '${data.arrivedMinor > 0 ? 'there was' : 'came in'}'
             : data.loanOutMinor > 0
             ? '${paper.money(data.loanOutMinor)} went out on loans'
             : '${paper.money(data.exchangedMinor)} became another currency',
@@ -243,7 +249,9 @@ class RibbonHero implements ReportHero {
       // branches stopped adding up to it the moment money could go out on a
       // loan without being spent -- so a percentage of it was a claim the
       // drawing did not support. The figures say what they are.
-      null,
+      data.exchangedMinor > 0
+          ? '${paper.money(data.exchangedMinor)} became another currency'
+          : null,
       paper.ink,
       paper,
     );

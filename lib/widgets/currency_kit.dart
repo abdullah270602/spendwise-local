@@ -140,6 +140,23 @@ class Turning extends StatelessWidget {
   );
 }
 
+/// A list [Turning] into one of another length. What is under it follows at the
+/// same pace, and the rows that are going go under that edge rather than
+/// through what comes up to them.
+class TurningList extends StatelessWidget {
+  const TurningList({super.key, required this.turn, required this.child});
+
+  final Object turn;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ClipRect(
+    child: Growing(
+      child: Turning(turn: turn, child: child),
+    ),
+  );
+}
+
 /// Its room, following [child] from one size to the next. An [AnimatedSize]
 /// that takes no time restarts itself while it is being laid out, so where
 /// nothing is to move there is none.

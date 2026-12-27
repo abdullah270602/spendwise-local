@@ -8,6 +8,7 @@ import '../../widgets/shape_kit.dart';
 import '../dashboard/dashboard_screen.dart' show dayName;
 import '../shell/spendwise_view_model.dart';
 import '../transactions/transaction_details_screen.dart';
+import 'category_ranking.dart' show SpentFigure;
 import 'spending_analytics.dart';
 
 /// The entries a category's figure on Insights was added up from.
@@ -18,12 +19,14 @@ class CategoryEntriesScreen extends StatelessWidget {
   const CategoryEntriesScreen({
     super.key,
     required this.viewModel,
+    required this.currency,
     required this.category,
     required this.resolution,
     required this.tone,
   });
 
   final SpendWiseViewModel viewModel;
+  final String currency;
   final String category;
   final AnalyticsResolution resolution;
 
@@ -39,7 +42,7 @@ class CategoryEntriesScreen extends StatelessWidget {
         // Asked again each time, so an entry recategorised from here leaves.
         final analytics = SpendingAnalytics.calculate(
           transactions: viewModel.transactions,
-          currency: viewModel.homeCurrency,
+          currency: currency,
           resolution: resolution,
           category: category,
         );
@@ -62,14 +65,9 @@ class CategoryEntriesScreen extends StatelessWidget {
                   children: [
                     Eyebrow('Spent, ${resolution.shortLabel.toLowerCase()}'),
                     const SizedBox(height: 4),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: AnimatedMinor(
-                        analytics.totalSpendingMinor,
-                        cents: false,
-                        duration: Motion.slow,
-                        style: SpendWiseType.figure,
-                      ),
+                    SpentFigure(
+                      analytics.totalSpendingMinor,
+                      currency: viewModel.keepsManyCurrencies ? currency : null,
                     ),
                   ],
                 ),
@@ -87,7 +85,7 @@ class CategoryEntriesScreen extends StatelessWidget {
                       : '${dayName(at)} ${at.year}',
                   if (item.accountName.isNotEmpty) item.accountName,
                 ].join(' · '),
-                amount: formatAmount(item.amount),
+                amount: viewModel.wordsFor(item.amount),
                 amountColor: SpendWiseColors.spend,
                 mark: marks.of(item, tone),
                 pending: !item.isReviewed,

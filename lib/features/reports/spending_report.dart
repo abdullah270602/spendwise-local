@@ -258,8 +258,13 @@ class ReportData {
   int get keptMinor =>
       receivedMinor - spentMinor - loanOutMinor - exchangedMinor;
 
+  /// Turned into this one out of another. It did not come in, but there was as
+  /// much more to divide.
+  int get arrivedMinor => math.max(0, -exchangedMinor);
+  int get wholeMinor => receivedMinor + arrivedMinor;
+
   double get keptFraction =>
-      receivedMinor <= 0 ? 0 : (keptMinor / receivedMinor).clamp(0.0, 1.0);
+      wholeMinor <= 0 ? 0 : (keptMinor / wholeMinor).clamp(0.0, 1.0);
 
   /// Positive: spent more than the period before. Negative: spent less.
   int get spentDeltaMinor => spentMinor - previousSpentMinor;
@@ -277,6 +282,10 @@ class ReportData {
     (item) => item.isLoanMovement || item.kind == TransactionKind.transfer,
   );
 
+  /// Spent, and in none of the figures: nobody has said what it cost.
+  Iterable<TransactionViewData> get uncounted =>
+      transactions.where((item) => item.uncounted && item.between == null);
+
   static ReportData gather({
     required ReportRequest request,
     required List<TransactionViewData> transactions,
@@ -285,6 +294,9 @@ class ReportData {
     // Money the owner is holding for somebody else is not theirs on either
     // leg, and the report has to drop it for the same reason Home does.
     List<DebtViewData> debts = const [],
+    // One section of several lists what is its own: what moved an account kept
+    // in it, and its side of anything exchanged.
+    bool ownEntries = false,
   }) {
     final to = DateTime(
       request.to.year,
@@ -294,9 +306,15 @@ class ReportData {
       59,
       59,
     );
+    final kept = {for (final item in accounts) item.id: item.currency};
     final within = transactions.where((item) {
       final at = item.occurredAt.toLocal();
-      return !at.isBefore(request.from) && !at.isAfter(to);
+      if (at.isBefore(request.from) || at.isAfter(to)) return false;
+      if (!ownEntries) return true;
+      if (item.between case final between?) {
+        return between.from == currency || between.to == currency;
+      }
+      return (kept[item.accountId] ?? item.amount.currency) == currency;
     }).toList()..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
 
     // The comparison period is always the window of the same length
@@ -439,7 +457,9 @@ class SpendingReport {
   PdfColor get _spend => paperTone(palette.spend);
   PdfColor get _mine => paperTone(palette.mine);
 
-  Future<Uint8List> build(ReportData data) async {
+  /// One section for each of [sections], in that order. Two currencies are never
+  /// added together, so there is no page that speaks for both.
+  Future<Uint8List> build(List<ReportData> sections) async {
     final sans = pw.Font.ttf(
       await rootBundle.load('assets/fonts/Archivo-Regular.ttf'),
     );
@@ -461,44 +481,47 @@ class SpendingReport {
     ).copyWith(defaultTextStyle: pw.TextStyle(font: sans, fontSize: 10));
 
     final document = pw.Document(
-      title: 'SpendWise — ${data.request.label}',
+      title: 'SpendWise — ${sections.first.request.label}',
       author: 'SpendWise',
       theme: theme,
     );
 
-    final tones = CategoryTones(
-      known: categoryOrder,
-      present: data.byCategory.map((entry) => entry.key),
-    );
-    final paper = ReportPaper(
-      data: data,
-      sans: sans,
-      bold: sansBold,
-      mono: mono,
-      ink: _ink,
-      muted: _muted,
-      rule: _rule,
-      paper: _paper,
-      keep: _keep,
-      spend: _spend,
-      mine: _mine,
-      toneOf: (category) =>
-          paperTone(SpendWiseColors.category(tones.slotOf(category))),
-      channelOf: tones.channelOf,
-      money: _money,
-      width: PdfPageFormat.a4.width - _margin.left - _margin.right,
-    );
+    for (final data in sections) {
+      final tones = CategoryTones(
+        known: categoryOrder,
+        present: data.byCategory.map((entry) => entry.key),
+      );
+      final paper = ReportPaper(
+        data: data,
+        sans: sans,
+        bold: sansBold,
+        mono: mono,
+        ink: _ink,
+        muted: _muted,
+        rule: _rule,
+        paper: _paper,
+        keep: _keep,
+        spend: _spend,
+        mine: _mine,
+        toneOf: (category) =>
+            paperTone(SpendWiseColors.category(tones.slotOf(category))),
+        channelOf: tones.channelOf,
+        money: _money,
+        width: PdfPageFormat.a4.width - _margin.left - _margin.right,
+      );
 
-    document.addPage(
-      _document(
-        data,
-        paper,
-        _heroFor(data.request.template),
-        sansBold,
-        sansMedium,
-        mono,
-      ),
-    );
+      document.addPage(
+        _document(
+          data,
+          paper,
+          _heroFor(data.request.template),
+          sansBold,
+          sansMedium,
+          mono,
+          among: sections.length > 1,
+        ),
+      );
+    }
     return document.save();
   }
 
@@ -523,36 +546,58 @@ class SpendingReport {
     ReportHero hero,
     pw.Font bold,
     pw.Font medium,
-    pw.Font mono,
-  ) => pw.MultiPage(
-    pageTheme: _pageTheme(),
-    header: (context) => context.pageNumber == 1
-        ? _cover(data, bold, mono)
-        : _continuationHeader(hero.template.title, data, bold, mono, context),
-    footer: (context) => _colophon(mono),
-    build: (context) => [
-      ...hero.build(paper),
-      if (data.transactions.isNotEmpty) ...[
-        pw.SizedBox(height: 26),
-        _eyebrow('Every entry', mono),
-        pw.SizedBox(height: 10),
-        ..._registerRows(data, medium, mono),
+    pw.Font mono, {
+    required bool among,
+  }) {
+    // Pages are numbered through the document, and each section opens on one.
+    int? opening;
+    return pw.MultiPage(
+      pageTheme: _pageTheme(),
+      header: (context) =>
+          context.pageNumber == (opening ??= context.pageNumber)
+          ? _cover(data, bold, mono, among)
+          : _continuationHeader(
+              among
+                  ? '${hero.template.title} · ${data.currency}'
+                  : hero.template.title,
+              data,
+              bold,
+              mono,
+              context,
+            ),
+      footer: (context) => _colophon(mono),
+      build: (context) => [
+        ...hero.build(paper),
+        if (data.transactions.isNotEmpty) ...[
+          pw.SizedBox(height: 26),
+          _eyebrow('Every entry', mono),
+          pw.SizedBox(height: 10),
+          ..._registerRows(data, medium, mono),
+        ],
+        // The register lists everything that moved; the figures above count
+        // only what was earned or spent. Without this line the two disagree by
+        // exactly the amount that was never anybody's, and the reader is left
+        // to work out which of them is lying.
+        if (data.hasExcludedMovements) ...[
+          pw.SizedBox(height: 18),
+          _footnote(
+            'Figures above exclude moves between your own accounts, and money '
+            'lent, borrowed or held for someone else. Those entries are still '
+            'listed, because the money really did move.',
+            mono,
+          ),
+        ],
+        if (data.uncounted case final waiting when waiting.isNotEmpty) ...[
+          pw.SizedBox(height: 8),
+          _footnote(
+            'Listed, and in no figure above until their cost is added: '
+            '${waiting.map((item) => formatMoney(item.amount.absolute)).join(', ')}.',
+            mono,
+          ),
+        ],
       ],
-      // The register lists everything that moved; the figures above count
-      // only what was earned or spent. Without this line the two disagree by
-      // exactly the amount that was never anybody's, and the reader is left
-      // to work out which of them is lying.
-      if (data.hasExcludedMovements) ...[
-        pw.SizedBox(height: 18),
-        _footnote(
-          'Figures above exclude moves between your own accounts, and money '
-          'lent, borrowed or held for someone else. Those entries are still '
-          'listed, because the money really did move.',
-          mono,
-        ),
-      ],
-    ],
-  );
+    );
+  }
 
   // ---- shared page furniture -----------------------------------------------
 
@@ -568,10 +613,11 @@ class SpendingReport {
   /// The masthead, plus the gap every template gives it before its own
   /// content starts. Used as page one's header on every multi-page template,
   /// so a template that spills past a single page still opens the same way.
-  pw.Widget _cover(ReportData data, pw.Font bold, pw.Font mono) => pw.Column(
-    crossAxisAlignment: pw.CrossAxisAlignment.start,
-    children: [_masthead(data, bold, mono), pw.SizedBox(height: 26)],
-  );
+  pw.Widget _cover(ReportData data, pw.Font bold, pw.Font mono, bool among) =>
+      pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [_masthead(data, bold, mono, among), pw.SizedBox(height: 26)],
+      );
 
   /// The slim header a template falls back to once it runs past its first
   /// page: a title, the period, and a page count -- the same shape the
@@ -605,7 +651,12 @@ class SpendingReport {
     ),
   );
 
-  pw.Widget _masthead(ReportData data, pw.Font bold, pw.Font mono) => pw.Column(
+  pw.Widget _masthead(
+    ReportData data,
+    pw.Font bold,
+    pw.Font mono,
+    bool among,
+  ) => pw.Column(
     crossAxisAlignment: pw.CrossAxisAlignment.start,
     children: [
       pw.Row(
@@ -645,6 +696,18 @@ class SpendingReport {
               ],
             ),
           ),
+          // The same period stands over every section, so the currency is what
+          // tells one from the next.
+          if (among)
+            pw.Text(
+              data.currency,
+              style: pw.TextStyle(
+                font: bold,
+                fontSize: 30,
+                color: _muted,
+                letterSpacing: -.5,
+              ),
+            ),
         ],
       ),
       pw.SizedBox(height: 16),
@@ -798,9 +861,14 @@ class SpendingReport {
             child: pw.Text(
               // One in another currency is on the list and in none of the
               // figures, so it has to say which it is.
-              item.amount.currency == currency
-                  ? _money(item.amount.minorUnits.abs())
-                  : formatMoney(item.amount.absolute),
+              switch (item.between == null
+                  ? item.amount
+                  : item.figureIn(currency) ?? item.amount) {
+                final money when money.currency == currency => _money(
+                  money.minorUnits,
+                ),
+                final money => formatMoney(money.absolute),
+              },
               textAlign: pw.TextAlign.right,
               style: pw.TextStyle(font: medium, fontSize: 9.5, color: tone),
             ),

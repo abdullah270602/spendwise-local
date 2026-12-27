@@ -4,7 +4,9 @@ import '../../app/category_tones.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../widgets/glaze_kit.dart';
+import '../../widgets/money_figure.dart';
 import '../../widgets/shape_kit.dart';
+import '../shell/spendwise_view_model.dart';
 import 'spending_analytics.dart';
 
 /// Every category, largest first: its disc, its share and its amount.
@@ -18,6 +20,7 @@ class CategoryRanking extends StatelessWidget {
     required this.tones,
     required this.selected,
     required this.onSelect,
+    this.marked,
     this.changes = const [],
   });
 
@@ -25,6 +28,9 @@ class CategoryRanking extends StatelessWidget {
   final CategoryTones tones;
   final String? selected;
   final ValueChanged<String?> onSelect;
+
+  /// The currency, where it does not go without saying.
+  final String? marked;
 
   /// The same categories against the period before, when that was asked for.
   /// It also holds the ones that stopped, which [categories] cannot.
@@ -45,9 +51,11 @@ class CategoryRanking extends StatelessWidget {
             name: item.category,
             meta: [
               if (item.amountMinor > 0) _share(item.fraction),
-              if (change[item.category] case final moved?) changeInWords(moved),
+              if (change[item.category] case final moved?)
+                changeInWords(moved, marked),
             ].join(' · '),
             minor: item.amountMinor,
+            marked: marked,
             tone: tones.of(item.category),
             share: largest == 0 ? 0 : item.amountMinor / largest,
             selected: selected == item.category,
@@ -63,14 +71,54 @@ class CategoryRanking extends StatelessWidget {
       fraction < .01 ? 'Under 1%' : '${(fraction * 100).round()}%';
 }
 
+/// An amount with no sign, and with its currency where that is [marked].
+String amountInWords(int minor, String? marked) => marked == null
+    ? formatMinor(minor, cents: false)
+    : formatMoney(MoneyViewData(minor.abs(), currency: marked), cents: false);
+
+/// The large figure over anything Insights draws, with its [currency] where
+/// there is more than one it could be.
+class SpentFigure extends StatelessWidget {
+  const SpentFigure(
+    this.minor, {
+    super.key,
+    required this.currency,
+    this.travel = Motion.slow,
+  });
+
+  final int minor;
+  final String? currency;
+  final Duration travel;
+
+  @override
+  Widget build(BuildContext context) => switch (currency) {
+    final currency? => MoneyFigure(
+      MoneyViewData(minor, currency: currency),
+      cents: false,
+      travel: travel,
+      style: SpendWiseType.figure,
+    ),
+    null => FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: AnimatedMinor(
+        minor,
+        cents: false,
+        duration: travel,
+        style: SpendWiseType.figure,
+      ),
+    ),
+  };
+}
+
 /// "1,200 more", for a category set against the period before.
-String changeInWords(CategoryAnalytics item) {
+String changeInWords(CategoryAnalytics item, [String? marked]) {
   if (item.isNew) return 'new';
   if (item.isStopped) {
-    return '${formatMinor(item.previousAmountMinor, cents: false)} before';
+    return '${amountInWords(item.previousAmountMinor, marked)} before';
   }
   if (item.changeMinor == 0) return 'no change';
-  return '${formatMinor(item.changeMinor, cents: false)} '
+  return '${amountInWords(item.changeMinor, marked)} '
       '${item.changeMinor > 0 ? 'more' : 'less'}';
 }
 
@@ -83,12 +131,16 @@ class ChangeList extends StatelessWidget {
     required this.tones,
     required this.selected,
     required this.onSelect,
+    this.marked,
   });
 
   final List<CategoryAnalytics> changes;
   final CategoryTones tones;
   final String? selected;
   final ValueChanged<String?> onSelect;
+
+  /// The currency, where it does not go without saying.
+  final String? marked;
 
   @override
   Widget build(BuildContext context) {
@@ -102,8 +154,9 @@ class ChangeList extends StatelessWidget {
           _RankedRow(
             key: ValueKey(item.category),
             name: item.category,
-            meta: changeInWords(item),
+            meta: changeInWords(item, marked),
             minor: item.amountMinor,
+            marked: marked,
             tone: tones.of(item.category),
             share: widest == 0 ? 0 : item.changeMinor.abs() / widest,
             selected: selected == item.category,
@@ -122,6 +175,7 @@ class _RankedRow extends StatelessWidget {
     required this.name,
     required this.meta,
     required this.minor,
+    required this.marked,
     required this.tone,
     required this.share,
     required this.selected,
@@ -132,6 +186,7 @@ class _RankedRow extends StatelessWidget {
   final String name;
   final String meta;
   final int minor;
+  final String? marked;
   final Color tone;
   final double share;
   final bool selected;
@@ -169,11 +224,29 @@ class _RankedRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              AnimatedMinor(
-                minor,
-                cents: false,
-                duration: Motion.slow,
-                style: SpendWiseType.rowStrong,
+              // Half the page at most, so a long one shrinks before it leaves
+              // no room for the name it belongs to.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width / 2,
+                ),
+                child: switch (marked) {
+                  final currency? => MoneyFigure(
+                    MoneyViewData(minor, currency: currency),
+                    cents: false,
+                    travel: Motion.slow,
+                    style: SpendWiseType.rowStrong,
+                  ),
+                  null => FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: AnimatedMinor(
+                      minor,
+                      cents: false,
+                      duration: Motion.slow,
+                      style: SpendWiseType.rowStrong,
+                    ),
+                  ),
+                },
               ),
             ],
           ),

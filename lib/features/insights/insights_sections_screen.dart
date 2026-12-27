@@ -26,10 +26,12 @@ class InsightsSectionsScreen extends StatefulWidget {
   const InsightsSectionsScreen({
     super.key,
     required this.viewModel,
+    required this.currency,
     required this.resolution,
   });
 
   final SpendWiseViewModel viewModel;
+  final String currency;
 
   /// The period the screen is currently reading, so every preview below is a
   /// picture of the same month the reader just came from.
@@ -54,7 +56,7 @@ class _InsightsSectionsScreenState extends State<InsightsSectionsScreen> {
   Widget build(BuildContext context) {
     final analytics = SpendingAnalytics.calculate(
       transactions: viewModel.transactions,
-      currency: viewModel.homeCurrency,
+      currency: widget.currency,
       resolution: widget.resolution,
     );
     final tones = viewModel.tonesFor(
@@ -264,7 +266,11 @@ class _InsightsOverTimeScreenState extends State<InsightsOverTimeScreen> {
       title: 'Over time',
       preview: current.isOn
           ? _SectionPreview(
-              child: DayColumns(analytics: widget.analytics, height: 180),
+              child: DayColumns(
+                analytics: widget.analytics,
+                marked: widget.viewModel.unlessHome(widget.analytics.currency),
+                height: 180,
+              ),
             )
           : const _NothingDrawn(
               'Insights goes from the figure straight to where it went.',
@@ -333,6 +339,7 @@ class _InsightsShareScreenState extends State<InsightsShareScreen> {
             tones: widget.tones,
             selected: null,
             onSelect: (_) {},
+            marked: widget.viewModel.unlessHome(analytics.currency),
           ),
         ),
         InsightsShare.chronograph => _SectionPreview(
@@ -418,6 +425,7 @@ class _InsightsChangeScreenState extends State<InsightsChangeScreen> {
                   tones: widget.tones,
                   selected: null,
                   onSelect: (_) {},
+                  marked: widget.viewModel.unlessHome(analytics.currency),
                 )
               : Text(
                   'There is no earlier period to set this against yet.',

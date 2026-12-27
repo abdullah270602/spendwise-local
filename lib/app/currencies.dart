@@ -97,6 +97,11 @@ extension CurrenciesOf on SpendWiseViewModel {
   List<String> get currenciesOnHome =>
       homeShowsAllCurrencies ? currencies : [homeCurrency];
 
+  /// [currency], where it has to be said beside a figure: not the home one,
+  /// which goes without saying.
+  String? unlessHome(String currency) =>
+      currency == homeCurrency ? null : currency;
+
   /// [money] written where the home currency goes without saying: bare in it,
   /// and named in any other.
   String wordsFor(

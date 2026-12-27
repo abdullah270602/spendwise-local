@@ -4,10 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../widgets/steady_drag.dart';
+import '../../app/money_words.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
-import '../../widgets/shape_kit.dart';
 import '../dashboard/dashboard_screen.dart' show dayName;
+import 'category_ranking.dart' show amountInWords;
 import 'spending_analytics.dart';
 
 /// When the money went: one glazed column per bucket on one baseline, as tall
@@ -20,12 +21,16 @@ class DayColumns extends StatefulWidget {
   const DayColumns({
     super.key,
     required this.analytics,
+    this.marked,
     this.height = 132,
     this.held,
     this.onHold,
   });
 
   final SpendingAnalytics analytics;
+
+  /// The currency, where it does not go without saying.
+  final String? marked;
   final double height;
 
   /// The bucket being read, or null for the period as it stands.
@@ -158,13 +163,15 @@ class _DayColumnsState extends State<DayColumns> with TickerProviderStateMixin {
     widget.onHold!(next >= _count ? null : next);
   }
 
+  String _said(int minor) => spoken(amountInWords(minor, widget.marked));
+
   String _describe(int index) {
     if (index >= _count) {
-      return 'All of it, ${formatMinor(widget.analytics.totalSpendingMinor, cents: false)} spent';
+      return 'All of it, ${_said(widget.analytics.totalSpendingMinor)} spent';
     }
     final bucket = widget.analytics.buckets[math.max(0, index)];
     return '${bucketName(widget.analytics.resolution, bucket.start)}, '
-        '${formatMinor(bucket.spendingMinor, cents: false)} spent';
+        '${_said(bucket.spendingMinor)} spent';
   }
 
   @override

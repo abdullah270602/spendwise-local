@@ -137,9 +137,10 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
               onTap: () => _open(
                 InsightsSectionsScreen(
                   viewModel: viewModel,
-                  // Settings has no period of its own to offer, so the
-                  // previews are drawn for the month, which is what Insights
-                  // itself opens on.
+                  // Settings has no period and no currency of its own to
+                  // offer, so the previews are drawn for what Insights itself
+                  // opens on.
+                  currency: viewModel.homeCurrency,
                   resolution: AnalyticsResolution.thisMonth,
                 ),
               ),

@@ -151,13 +151,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               onSelected: _turn,
             ),
           );
-    // What is under it follows at the pace the old lines leave, or it would be
-    // read through them.
-    Widget turning(Widget child) {
-      final turned = Turning(turn: currency, child: child);
-      return SliverToBoxAdapter(child: turns ? Growing(child: turned) : turned);
-    }
-
+    Widget turning(Widget child) => SliverToBoxAdapter(
+      child: turns ? TurningList(turn: currency, child: child) : child,
+    );
     final waitingLine = waiting.isEmpty
         ? null
         : WaitingLine(waiting: waiting, onTap: () => _openWaiting(waiting));

@@ -76,13 +76,22 @@ class _ReportScreenState extends State<ReportScreen> {
   @override
   Widget build(BuildContext context) {
     final request = _request();
-    final data = ReportData.gather(
-      request: request,
-      transactions: widget.viewModel.transactions,
-      accounts: widget.viewModel.accounts,
-      currency: widget.viewModel.homeCurrency,
-      debts: widget.viewModel.uiDebts,
-    );
+    final several = widget.viewModel.keepsManyCurrencies;
+    final sections = [
+      for (final currency
+          in several
+              ? widget.viewModel.currencies
+              : [widget.viewModel.homeCurrency])
+        ReportData.gather(
+          request: request,
+          transactions: widget.viewModel.transactions,
+          accounts: widget.viewModel.accounts,
+          currency: currency,
+          debts: widget.viewModel.uiDebts,
+          ownEntries: several,
+        ),
+    ];
+    final isEmpty = sections.every((data) => data.isEmpty);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Spending report')),
@@ -121,14 +130,14 @@ class _ReportScreenState extends State<ReportScreen> {
               onTap: () => _chooseTemplate(option),
             ),
           const SizedBox(height: 26),
-          _Preview(data: data),
+          _Preview(sections: sections),
           const SizedBox(height: 22),
           PrimaryAction(
-            label: data.isEmpty
+            label: isEmpty
                 ? 'Nothing in this period'
                 : 'Create ${request.label} report',
             busy: working,
-            onPressed: data.isEmpty ? null : () => _create(data),
+            onPressed: isEmpty ? null : () => _create(sections),
           ),
           const SizedBox(height: 14),
           Text(
@@ -179,7 +188,7 @@ class _ReportScreenState extends State<ReportScreen> {
     });
   }
 
-  Future<void> _create(ReportData data) async {
+  Future<void> _create(List<ReportData> sections) async {
     setState(() => working = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -191,9 +200,9 @@ class _ReportScreenState extends State<ReportScreen> {
         categoryOrder: widget.viewModel.uiCategories
             .map((item) => item.name)
             .toList(),
-      ).build(data);
+      ).build(sections);
       final name =
-          'spendwise-${data.request.label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')}.pdf';
+          'spendwise-${sections.first.request.label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')}.pdf';
       final saved = await FilePicker.platform.saveFile(
         dialogTitle: 'Save your spending report',
         fileName: name,
@@ -305,57 +314,82 @@ class _TemplateThumb extends StatelessWidget {
 
 /// What the report will say, before committing to a file.
 class _Preview extends StatelessWidget {
-  const _Preview({required this.data});
+  const _Preview({required this.sections});
 
-  final ReportData data;
+  final List<ReportData> sections;
 
   @override
-  Widget build(BuildContext context) => Panel(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Eyebrow(
-          'It will cover',
-          trailing: Text(
-            '${data.transactions.length} '
-            '${data.transactions.length == 1 ? 'entry' : 'entries'}',
-            style: SpendWiseType.eyebrow,
+  Widget build(BuildContext context) {
+    // An exchange is on two of the lists, and is one entry.
+    final entries = {
+      for (final data in sections) ...data.transactions.map((item) => item.id),
+    }.length;
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Eyebrow(
+            'It will cover',
+            trailing: Text(
+              '$entries ${entries == 1 ? 'entry' : 'entries'}',
+              style: SpendWiseType.eyebrow,
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
-        if (data.isEmpty)
-          Text(
-            'No transactions fall inside these dates.',
-            style: SpendWiseType.body,
+          if (entries == 0) ...[
+            const SizedBox(height: 12),
+            Text(
+              'No transactions fall inside these dates.',
+              style: SpendWiseType.body,
+            ),
+          ] else
+            for (final (i, data) in sections.indexed)
+              Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 12 : 24),
+                child: _figures(data),
+              ),
+        ],
+      ),
+    );
+  }
+
+  Widget _figures(ReportData data) {
+    String words(int minor) => sections.length > 1
+        ? formatMoney(
+            MoneyViewData(minor, currency: data.currency),
+            cents: false,
           )
-        else
-          // A wrap, not a row: three figures side by side stop fitting the
-          // moment the text grows, and none of them may be cut short.
-          Wrap(
-            spacing: 26,
-            runSpacing: 12,
-            children: [
-              _Stat(
-                label: 'In',
-                value: formatMinor(data.receivedMinor, cents: false),
-                tone: SpendWiseColors.keep,
-              ),
-              _Stat(
-                label: 'Out',
-                value: formatMinor(data.spentMinor, cents: false),
-                tone: SpendWiseColors.spend,
-              ),
-              if (data.movedMinor > 0)
-                _Stat(
-                  label: 'Moved',
-                  value: formatMinor(data.movedMinor, cents: false),
-                  tone: SpendWiseColors.mine,
-                ),
-            ],
+        : formatMinor(minor, cents: false);
+    // A wrap, not a row: three figures side by side stop fitting the moment
+    // the text grows, and none of them may be cut short.
+    return Wrap(
+      spacing: 26,
+      runSpacing: 12,
+      children: [
+        _Stat(
+          label: 'In',
+          value: words(data.receivedMinor),
+          tone: SpendWiseColors.keep,
+        ),
+        _Stat(
+          label: 'Out',
+          value: words(data.spentMinor),
+          tone: SpendWiseColors.spend,
+        ),
+        if (data.movedMinor > 0)
+          _Stat(
+            label: 'Moved',
+            value: words(data.movedMinor),
+            tone: SpendWiseColors.mine,
+          ),
+        if (data.exchangedMinor != 0 && sections.length > 1)
+          _Stat(
+            label: 'Exchanged',
+            value: words(data.exchangedMinor.abs()),
+            tone: SpendWiseColors.mine,
           ),
       ],
-    ),
-  );
+    );
+  }
 }
 
 class _Stat extends StatelessWidget {

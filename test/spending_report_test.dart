@@ -371,7 +371,7 @@ void main() {
       expect(data.keptFraction, 0);
 
       final bytes = await const SpendingReport(palette: SpendWisePalette.sage)
-          .build(data);
+          .build([data]);
       expect(_pageCount(bytes), 1);
     });
   });
@@ -418,14 +418,14 @@ void main() {
 
     test('the shape holds to one page for an ordinary month', () async {
       final bytes = await const SpendingReport(palette: SpendWisePalette.sage)
-          .build(dataFor(ReportTemplate.ribbon));
+          .build([dataFor(ReportTemplate.ribbon)]);
       expect(_pageCount(bytes), 1);
       await File('build/report-shape.pdf').writeAsBytes(bytes);
     });
 
     test('the shape spills to a second page rather than clipping when categories run long', () async {
       final bytes = await const SpendingReport(palette: SpendWisePalette.sage)
-          .build(dataFor(ReportTemplate.ribbon, of: heavyLedger));
+          .build([dataFor(ReportTemplate.ribbon, of: heavyLedger)]);
       expect(_pageCount(bytes), greaterThan(1));
       await File('build/report-shape-heavy.pdf').writeAsBytes(bytes);
     });
@@ -437,7 +437,7 @@ void main() {
       // drawing opens it, so a short period is one page rather than a page
       // and a mostly empty second one.
       final bytes = await const SpendingReport(palette: SpendWisePalette.tide)
-          .build(dataFor(ReportTemplate.ribbon));
+          .build([dataFor(ReportTemplate.ribbon)]);
       expect(_pageCount(bytes), 1);
       await File('build/report-ribbon.pdf').writeAsBytes(bytes);
     });
@@ -446,7 +446,7 @@ void main() {
       // A template is a choice of opening figure, not a different report.
       for (final template in ReportTemplate.values) {
         final bytes = await const SpendingReport(palette: SpendWisePalette.tide)
-            .build(dataFor(template));
+            .build([dataFor(template)]);
         expect(
           _pageCount(bytes),
           greaterThanOrEqualTo(1),
@@ -457,9 +457,9 @@ void main() {
 
     test('the docket paginates once there is enough to itemise', () async {
       final small = await const SpendingReport(palette: SpendWisePalette.brass)
-          .build(dataFor(ReportTemplate.desk));
+          .build([dataFor(ReportTemplate.desk)]);
       final heavy = await const SpendingReport(palette: SpendWisePalette.brass)
-          .build(dataFor(ReportTemplate.desk, of: heavyLedger));
+          .build([dataFor(ReportTemplate.desk, of: heavyLedger)]);
       expect(_pageCount(small), 1);
       expect(_pageCount(heavy), greaterThan(1));
       await File('build/report-docket.pdf').writeAsBytes(heavy);
@@ -471,7 +471,7 @@ void main() {
     () async {
       for (final template in ReportTemplate.values) {
         final bytes = await const SpendingReport(palette: SpendWisePalette.sage)
-            .build(dataFor(template, of: const []));
+            .build([dataFor(template, of: const [])]);
         expect(
           _pageCount(bytes),
           greaterThanOrEqualTo(1),
@@ -484,7 +484,7 @@ void main() {
   test('every palette renders the shape as exactly one page', () async {
     for (final palette in SpendWisePalette.all) {
       final bytes = await SpendingReport(palette: palette)
-          .build(dataFor(ReportTemplate.ribbon));
+          .build([dataFor(ReportTemplate.ribbon)]);
       expect(_pageCount(bytes), 1, reason: palette.id);
     }
   });
