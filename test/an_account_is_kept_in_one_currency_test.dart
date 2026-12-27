@@ -217,11 +217,11 @@ void main() {
     final before = [for (final it in model.accounts) it.balance.minorUnits];
     await open(tester, model, home: SettingsScreen(viewModel: model));
     await tester.scrollUntilVisible(find.text('Home currency'), 100);
-    expect(find.text('PKR, leads every total'), findsOneWidget);
+    expect(find.text('PKR, your main number'), findsOneWidget);
     await tapOn(tester, find.text('Home currency'));
     await tapOn(tester, find.text('US dollar'));
-    expect(find.text('Which currency leads?'), findsNothing);
-    expect(find.text('USD, leads every total'), findsOneWidget);
+    expect(find.text('Your home currency'), findsNothing);
+    expect(find.text('USD, your main number'), findsOneWidget);
     expect(model.homeCurrency, 'USD');
     expect([for (final it in model.accounts) it.balance.minorUnits], before);
   });

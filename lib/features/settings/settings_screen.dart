@@ -89,7 +89,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SettingsRow(
                 icon: Icons.payments_outlined,
                 title: 'Home currency',
-                detail: '${viewModel.homeCurrency}, leads every total',
+                detail: '${viewModel.homeCurrency}, your main number',
                 onTap: _chooseHomeCurrency,
               ),
               _lockRow(),
@@ -284,8 +284,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final chosen = await showEntrySheet<String>(
       context,
       (sheet) => EntrySheet(
-        title: 'Which currency leads?',
-        detail: 'It is the large figure on every screen. Nothing is converted.',
+        title: 'Your home currency',
+        detail:
+            'Your main number, everywhere. Other currencies stay separate '
+            'and are never converted.',
         children: [
           for (final code in ledgerCurrencies)
             ChoiceRow(
