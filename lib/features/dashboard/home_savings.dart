@@ -155,6 +155,7 @@ int savedInWindow({
   if (savingsAccountIds.isEmpty) return 0;
   var net = 0;
   for (final item in transactions) {
+    if (item.uncounted) continue;
     final local = item.occurredAt.toLocal();
     if (local.isBefore(from) || !local.isBefore(to)) continue;
     final amount = item.amount.minorUnits.abs();
@@ -198,7 +199,7 @@ int debtOutflowInWindow({
 }) {
   var total = 0;
   for (final item in transactions) {
-    if (item.debtId == null) continue;
+    if (item.uncounted || item.debtId == null) continue;
     if (heldDebtIds.contains(item.debtId)) continue;
     if (item.kind != TransactionKind.expense) continue;
     final local = item.occurredAt.toLocal();
@@ -231,7 +232,7 @@ int debtInflowInWindow({
 }) {
   var total = 0;
   for (final item in transactions) {
-    if (item.debtId == null) continue;
+    if (item.uncounted || item.debtId == null) continue;
     if (heldDebtIds.contains(item.debtId)) continue;
     if (item.kind != TransactionKind.income) continue;
     final local = item.occurredAt.toLocal();

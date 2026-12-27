@@ -167,7 +167,7 @@ class _Totals {
       // not, so a month in which money passed through on its way to a
       // relative reported it as income on arrival and as spending on the way
       // out, and "Transfer" could outrank every real category on the page.
-      if (item.isLoanMovement) continue;
+      if (item.isLoanMovement || item.uncounted) continue;
       final amount = item.amount.minorUnits.abs();
       switch (item.kind) {
         case TransactionKind.income:
@@ -360,7 +360,12 @@ class ReportData {
       previousReceivedMinor: previous.received,
       previousSpentMinor: previous.spent,
       previousByCategory: previous.byCategory,
-      currency: within.isEmpty ? 'PKR' : within.first.amount.currency,
+      currency:
+          (within.where((item) => !item.uncounted).firstOrNull ??
+                  within.firstOrNull)
+              ?.amount
+              .currency ??
+          'PKR',
       accounts: accounts,
     );
   }

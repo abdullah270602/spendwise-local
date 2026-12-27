@@ -55,6 +55,7 @@ class TransactionViewData {
     this.evidence = const [],
     this.debtId,
     this.balances = const [],
+    this.uncounted = false,
   });
   final String id;
   final String title;
@@ -85,6 +86,10 @@ class TransactionViewData {
   final String? debtId;
 
   bool get isLoanMovement => debtId != null;
+
+  /// Charged in a currency its account does not keep, and nobody has said yet
+  /// what it cost there. Every balance and total leaves it out until then.
+  final bool uncounted;
 
   /// What each account this entry touched held before and after it.
   ///

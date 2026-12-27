@@ -397,6 +397,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
       days
           .putIfAbsent(DateTime(local.year, local.month, local.day), () => [])
           .add(item);
+      if (item.uncounted) continue;
       final minor = item.amount.minorUnits.abs();
 
       if (item.kind == TransactionKind.income) moneyIn += minor;
@@ -657,7 +658,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
   }
 
   int _net(List<TransactionViewData> rows) => rows.fold<int>(0, (sum, item) {
-    if (item.kind == TransactionKind.transfer) return sum;
+    if (item.kind == TransactionKind.transfer || item.uncounted) return sum;
     final sign = item.kind == TransactionKind.income ? 1 : -1;
     return sum + sign * item.amount.minorUnits.abs();
   });

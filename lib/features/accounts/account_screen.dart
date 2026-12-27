@@ -11,6 +11,7 @@ import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
 import '../transactions/transaction_details_screen.dart';
+import '../transactions/entry_loan.dart' show quietAction;
 import 'account_mark.dart';
 import 'account_sheets.dart';
 import 'wallet/account_face.dart';
@@ -59,7 +60,9 @@ Route<void> accountRoute(
 }
 
 /// What one entry did to one account: the rule the balance itself is made by.
-int _effect(TransactionViewData item, String account) {
+int _effect(TransactionViewData item, AccountViewData keeper) {
+  if (item.amount.currency != keeper.currency) return 0;
+  final account = keeper.id;
   final amount = item.amount.minorUnits.abs();
   return switch (item.kind) {
     TransactionKind.income => item.accountId == account ? amount : 0,
@@ -147,10 +150,13 @@ class _AccountScreenState extends State<AccountScreen> {
       final at = item.occurredAt.toLocal();
       if (at.year != now.year || at.month != now.month) continue;
       month = true;
-      final moved = _effect(item, account.id);
+      final moved = _effect(item, account);
       moved > 0 ? came += moved : went -= moved;
     }
 
+    final waiting = entries
+        .where((item) => item.amount.currency != account.currency)
+        .toList();
     final shown = _all ? entries : entries.take(_few).toList();
     final tones = viewModel.tonesFor(entries.map((item) => item.category));
     final marks = EntryMarks(viewModel);
@@ -164,6 +170,30 @@ class _AccountScreenState extends State<AccountScreen> {
           sliver: SliverList.list(
             children: [
               _card(context, account),
+              if (waiting.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text(
+                  waiting.length == 1
+                      ? '1 entry in ${waiting.first.amount.currency} is not in '
+                            'this balance yet.'
+                      : '${waiting.length} entries in other currencies are not '
+                            'in this balance yet.',
+                  style: SpendWiseType.body,
+                ),
+                TextButton(
+                  style: quietAction,
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => TransactionDetailsScreen(
+                        viewModel: viewModel,
+                        transaction: waiting.first,
+                      ),
+                    ),
+                  ),
+                  child: Text('Enter what it cost in ${account.currency}'),
+                ),
+              ],
               if (month) ...[
                 const SizedBox(height: 24),
                 Row(
@@ -272,7 +302,9 @@ class _AccountScreenState extends State<AccountScreen> {
           DateFormat('d MMM').format(item.occurredAt.toLocal()),
         ].join(' · '),
         // Signed for a transfer too: within one account it has a direction.
-        amount: formatMinor(_effect(item, account.id), signed: true),
+        amount: item.amount.currency == account.currency
+            ? formatMinor(_effect(item, account), signed: true)
+            : formatAmount(item.amount),
         amountColor: switch (item.kind) {
           TransactionKind.income => SpendWiseColors.keep,
           TransactionKind.expense => SpendWiseColors.spend,

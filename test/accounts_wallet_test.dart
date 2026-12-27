@@ -252,6 +252,66 @@ void main() {
     }
   });
 
+  for (final text in [1.0, 2.0]) {
+    testWidgets('a dollar charge waits, and is asked about, at ${text}x', (
+      tester,
+    ) async {
+      final model = await open(
+        tester,
+        text: text,
+        seed: (ledger) {
+          final id = ledger.addAccount(
+            name: 'Card',
+            type: domain.AccountType.bank,
+            openingBalanceMinor: 5000000,
+          );
+          ledger.addManualTransaction(
+            kind: domain.TransactionKind.expense,
+            amountMinor: 2000,
+            currency: 'USD',
+            occurredAt: DateTime.now(),
+            accountId: id,
+            description: 'A SHOP',
+            categoryId: 'other',
+          );
+        },
+      );
+      int held() => model.accounts
+          .firstWhere((account) => account.name == 'Card')
+          .balance
+          .minorUnits;
+      await tester.pumpAndSettle();
+      expect(held(), 5000000);
+      await tester.tap(find.text('Card').first);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('1 entry in USD is not in this balance yet.'),
+        findsOneWidget,
+      );
+      // On the account, then again on the entry it opens.
+      for (var i = 0; i < 2; i++) {
+        final ask = find.text('Enter what it cost in PKR').last;
+        await tester.ensureVisible(ask);
+        await tester.pumpAndSettle();
+        await tester.tap(ask);
+        await tester.pumpAndSettle();
+      }
+      await tester.enterText(find.byType(TextField).last, '5600');
+      await tester.pumpAndSettle();
+      final keep = find.text('Change the amount').last;
+      await tester.ensureVisible(keep);
+      await tester.tap(keep);
+      await tester.pumpAndSettle();
+      expect(held(), 4440000);
+      expect(model.transactions.single.uncounted, isFalse);
+      await tester.pumpAndSettle(const Duration(seconds: 6));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('not in this balance'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('the pocket stays in sight however many cards it holds', (
     tester,
   ) async {

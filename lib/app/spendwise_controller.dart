@@ -361,6 +361,7 @@ final class SpendWiseController extends ChangeNotifier
     // every entry there is, and doing it inside the map would make drawing a
     // list quadratic in the size of somebody's history.
     final running = _snapshot.accountRunningBalances();
+    final uncounted = _snapshot.uncountedIds;
     return _transactionsCache = _snapshot.transactions
         .map((item) {
           final kind = switch (item.kind) {
@@ -441,6 +442,7 @@ final class SpendWiseController extends ChangeNotifier
             isReviewed: !item.needsReview,
             isLocked: item.locked,
             debtId: item.debtId,
+            uncounted: uncounted.contains(item.id),
             balances: [
               for (final entry
                   in (running[item.id] ?? const <String, int>{}).entries)
@@ -506,7 +508,9 @@ final class SpendWiseController extends ChangeNotifier
     final now = DateTime.now();
     final (from, to) = homePeriod.resolve(now);
     var income = 0, spending = 0;
+    final uncounted = _snapshot.uncountedIds;
     for (final item in _snapshot.transactions) {
+      if (uncounted.contains(item.id)) continue;
       final local = item.occurredAt.toLocal();
       if (local.isBefore(from) || !local.isBefore(to)) continue;
       // Money lent out is still yours and money borrowed is not: neither

@@ -306,11 +306,13 @@ final class LedgerSnapshot {
   /// after all of them does not.
   Map<String, Map<String, int>> accountRunningBalances() {
     final running = <String, int>{...openingBalances};
+    final keeps = _currencies;
     final result = <String, Map<String, int>>{};
     // `transactions` arrives newest-first, so this reads it from the far end.
     for (final item in transactions.reversed) {
       void touch(String? accountId, int delta) {
         if (accountId == null) return;
+        if (_foreignTo(keeps[accountId], item)) return;
         final now = (running[accountId] ?? 0) + delta;
         running[accountId] = now;
         (result[item.id] ??= <String, int>{})[accountId] = now;
@@ -329,9 +331,45 @@ final class LedgerSnapshot {
     return result;
   }
 
+  Map<String, String> get _currencies => {
+    for (final account in accounts) account.id: account.currency,
+  };
+
+  /// Five dollars are not five rupees. There is no rate to convert them with
+  /// and none is guessed, so an account only moves by amounts in the currency
+  /// it keeps; the rest wait for the owner to say what they cost.
+  static bool _foreignTo(String? keeps, CanonicalTransaction item) =>
+      keeps != null && keeps != item.amount.currency;
+
+  /// Entries whose cost, in the currency of the account they touched, nobody
+  /// has said yet. No balance and no total may include one. An entry on no
+  /// account is held to the currency of the first account.
+  Set<String> get uncountedIds {
+    final keeps = _currencies;
+    final String? home = accounts.isEmpty ? null : accounts.first.currency;
+    return {
+      for (final item in transactions)
+        if (<String?>[
+              for (final id in [
+                item.accountId,
+                item.fromAccountId,
+                item.toAccountId,
+              ])
+                if (id != null) keeps[id] ?? home,
+            ]
+            case final touched)
+          if (touched.isEmpty
+              ? _foreignTo(home, item)
+              : touched.any((currency) => _foreignTo(currency, item)))
+            item.id,
+    };
+  }
+
   int accountBalanceMinor(String accountId) {
     var value = openingBalances[accountId] ?? 0;
+    final keeps = _currencies[accountId];
     for (final item in transactions) {
+      if (_foreignTo(keeps, item)) continue;
       if (item.kind == TransactionKind.expense && item.accountId == accountId) {
         value -= item.amount.minorUnits;
       } else if (item.kind == TransactionKind.income &&
@@ -2492,8 +2530,12 @@ final class LocalLedger {
         SELECT COALESCE(c.name,t.category,'Other') AS category_name,
                SUM(t.amount_minor) AS total
         FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
+        LEFT JOIN accounts a ON a.id = t.account_id AND a.archived = 0
         WHERE t.deleted_at IS NULL AND t.kind = 'expense'
           AND t.debt_id IS NULL
+          AND t.currency = COALESCE(a.currency, (
+            SELECT currency FROM accounts WHERE archived = 0
+            ORDER BY created_at, name LIMIT 1), t.currency)
           AND t.occurred_at >= ? AND t.occurred_at < ?
         GROUP BY COALESCE(c.name,t.category,'Other') ORDER BY total DESC
         ''',

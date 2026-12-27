@@ -212,13 +212,16 @@ final class SpendingAnalytics {
       previousStart.month,
       previousStart.day + 1,
     );
-    var currency = transactions.firstOrNull?.amount.currency ?? 'PKR';
+    final counted = transactions.where((item) => !item.uncounted);
+    var currency =
+        (counted.firstOrNull ?? transactions.firstOrNull)?.amount.currency ??
+        'PKR';
 
     for (final transaction in transactions) {
       comparable |= transaction.occurredAt.toLocal().isBefore(recordedBy);
       // Lending is not spending and borrowing is not income, on this screen
       // for the same reason as on Home: the money is coming back.
-      if (transaction.isLoanMovement) continue;
+      if (transaction.isLoanMovement || transaction.uncounted) continue;
       final occurred = transaction.occurredAt.toLocal();
       final amount = transaction.amount.minorUnits.abs();
       currency = transaction.amount.currency;

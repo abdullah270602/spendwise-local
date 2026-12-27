@@ -172,8 +172,8 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
             if (foreign)
               _Aside(
                 'Charged in ${entry.amount.currency}, and this account keeps '
-                '$keeps. SpendWise will not guess a rate, so the balance moved '
-                'by the figure as it was read.',
+                '$keeps. SpendWise will not guess a rate, so your balance and '
+                'totals leave this out until you say what it cost.',
                 action: 'Enter what it cost in $keeps',
                 onAction: () => _changeAmount(atHome: true),
               ),

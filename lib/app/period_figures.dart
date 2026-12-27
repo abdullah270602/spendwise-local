@@ -87,6 +87,7 @@ PeriodFigures periodFigures({
   var received = 0, spent = 0, loanIn = 0, loanRaw = 0;
 
   for (final item in transactions) {
+    if (item.uncounted) continue;
     final at = item.occurredAt.toLocal();
     if (at.isBefore(from) || !at.isBefore(to)) continue;
     final amount = item.amount.minorUnits.abs();
