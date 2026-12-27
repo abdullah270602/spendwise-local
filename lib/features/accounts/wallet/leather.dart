@@ -317,7 +317,7 @@ void _seam(Canvas canvas, Cut cut, Color leather) {
 /// them, and the far edge catches the light. Dark leather has a silver foil laid
 /// in, or nobody could read them.
 void _emboss(Canvas canvas, String words, double size, Offset at, Color hide) {
-  void press(Offset by, Paint paint) {
+  _press(canvas, hide, (by, paint) {
     final text = TextPainter(
       text: TextSpan(
         text: words,
@@ -337,8 +337,15 @@ void _emboss(Canvas canvas, String words, double size, Offset at, Color hide) {
       at + by - Offset((text.width - size * .2) / 2, text.height / 2),
     );
     text.dispose();
-  }
+  });
+}
 
+/// Presses what [press] draws, wherever and in whatever it is told to.
+void _press(
+  Canvas canvas,
+  Color hide,
+  void Function(Offset by, Paint paint) press,
+) {
   final deep = _deep(hide, 1);
   final foil = hide.computeLuminance() < .25;
   press(const Offset(.3, .75), Paint()..color = _lit(hide, foil ? .3 : .75));
@@ -453,10 +460,35 @@ class WalletFront extends CustomPainter with GroundAware {
     _lay(canvas, image, ratio);
   }
 
+  /// How large the snap's half on the wallet is, for one this wide.
+  static double socket(double width) => width * .024;
+
+  /// Pressed in the ring: the way the cards go when it is touched. It is the
+  /// only thing that says the leather can be.
+  static void _arrow(Canvas c, Offset at, double r, Color leather) {
+    final w = r * .46, h = r * .25;
+    final path = Path()
+      ..moveTo(at.dx - w, at.dy - h)
+      ..lineTo(at.dx, at.dy + h)
+      ..lineTo(at.dx + w, at.dy - h);
+    _press(
+      c,
+      leather,
+      (by, paint) => c.drawPath(
+        path.shift(by),
+        paint
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.35
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      ),
+    );
+  }
+
   /// The half of the snap that stays on the wallet, under its leather: a ring
   /// it has worn.
   static void _socket(Canvas c, Offset at, double width, Color leather) {
-    final r = width * .024;
+    final r = socket(width);
     c
       ..drawCircle(
         at,
@@ -480,6 +512,7 @@ class WalletFront extends CustomPainter with GroundAware {
             [leather.darker(.5).withValues(alpha: .55), _lit(leather, .9)],
           ),
       );
+    _arrow(c, at, r, leather);
   }
 
   @override
@@ -489,6 +522,45 @@ class WalletFront extends CustomPainter with GroundAware {
       old.leather != leather ||
       old.words != words ||
       old.type != type;
+}
+
+/// Light passing over the ring of the snap, once, as [pass] goes from 0 to 1.
+class SnapGlint extends CustomPainter with GroundAware {
+  SnapGlint(this.pass) : super(repaint: pass);
+
+  final Animation<double> pass;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = pass.value;
+    if (t == 0 || t == 1) return;
+    final at = Offset(size.width / 2, WalletCut(size.width).snap);
+    final r = WalletFront.socket(size.width);
+    // In from one side and out at the other, brightest in the middle.
+    final over = at.dx + r * 3.2 * (2 * Curves.easeInOut.transform(t) - 1);
+    final light = ui.Gradient.linear(
+      Offset(over - r * 1.1, at.dy - r * .5),
+      Offset(over + r * 1.1, at.dy + r * .5),
+      const [Color(0x00FFFFFF), Color(0xFFFFFFFF), Color(0x00FFFFFF)],
+      const [0, .5, 1],
+    );
+    final paint = Paint()
+      ..shader = light
+      ..blendMode = BlendMode.srcATop;
+    canvas
+      ..drawCircle(at, r, paint..color = const Color(0x59FFFFFF))
+      ..drawCircle(
+        at,
+        r,
+        paint
+          ..color = const Color(0xCCFFFFFF)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2,
+      );
+  }
+
+  @override
+  bool shouldRepaint(SnapGlint old) => groundMoved(old) || old.pass != pass;
 }
 
 /// The back of the wallet and its lining, which show as a rim above the front.

@@ -57,6 +57,8 @@ Everything uses `lib/app/motion.dart`: `quick` 160ms, `base` 300ms, `slow`
 - A row that opens into a screen uses `growRoute(context, ...)`, from the row's
   own context. A screen reached from a button or a setting uses
   `MaterialPageRoute`; the theme animates it.
+- A card in the wallet is the exception: it goes to its page itself, on
+  `CardFlight`, and is pulled back down into the wallet.
 - Values travel (`AnimatedMinor`, `SegmentBar`, `Disc`); lists do not stagger
   in. Something moves because it changed or because it was touched.
 - Pressing is answered by `Pressable`. There is no ripple.

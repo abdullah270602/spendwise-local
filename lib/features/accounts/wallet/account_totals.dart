@@ -356,7 +356,8 @@ class _Loosely extends CustomClipper<Rect> {
   @override
   Rect getClip(Size size) => Rect.fromLTRB(
     0,
-    -math.min(60.0, size.height),
+    // A card on its way to its page or back goes well above its wallet.
+    size.height > 0 ? -4000 : 0,
     size.width,
     size.height + math.min(48.0, size.height),
   );

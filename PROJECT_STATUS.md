@@ -348,7 +348,22 @@ in `AGENTS.md`. In particular:
   having no more to scroll) is put on that end and never on the way to it: a
   limit on the way stops a part dead, and a test holds the change of speed from
   frame to frame. Whether a wallet is closed is saved once it has stopped, so
-  the disk does not hold up its first frames.
+  the disk does not hold up its first frames. That save is also what says a
+  wallet has been used: until there is one, `SnapGlint` passes over the snap
+  three times a visit. The arrow in the snap is baked with the leather. A tap
+  rebuilds only the wallets and the button (`_turned`), and a pocket keeps the
+  cards it made (`_made`) until its accounts, sizes or currency change.
+- A card goes to its page and back on a `CardFlight` (`card_flight.dart`), not a
+  `Hero`. It is on springs, so it can be pulled down from the top of the page
+  (`PullBack`), let go of at the speed of the finger, or caught on its way. The
+  arrow, the phone's back and `pop` all call `close`. The card is drawn twice in
+  one place: by the wallet, in its order among the others, and by the page over
+  everything. The page's own clears, so what lands is the wallet's. Both are the
+  same face at the same size, scaled, or the two would not lie on each other.
+  The route is popped once the page's card has gone, not when it is asked for,
+  and `WalletClock` finishes the flight. The wallet is asked for the card's place
+  every frame, so an edit or a scroll cannot make it land wrong. With less motion
+  the page only fades.
   An account opens to a page of its own with Adjust, Edit and Sources behind
   one sheet each. The Map/Plain switch, the Ledger's River view and the seam
   savings style are gone; a stored `seam` reads as `divided`.

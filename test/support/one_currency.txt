@@ -301,11 +301,11 @@ Both sides are yours, so this cannot pay back a loan. | 24,443 | 14.5 400 ff8a9a
 Where this came from | 24,513 | 15.5 500 ffedf3f2
 You, by hand | 24,535 | 13.0 400 ff8a9a9c
 === account 1.0
-P | 248,130 | 143.09568000000004 600 12ffffff
-P | 50,92 | 14.399999999999999 600 ffffffff
-PKR Bank | 81,90 | 
-9,487 | 40,200 | 30.0 600 ffedf3f2
-Bank | 40,182 | 12.5 500 c2edf3f2
+P | 248,130 | 128.41920000000002 600 12ffffff
+P | 53,95 | 14.399999999999999 600 ffffffff
+PKR Bank | 88,92 | 
+9,487 | 42,195 | 30.0 600 ffedf3f2
+Bank | 42,175 | 12.5 500 c2edf3f2
 Recent | 24,277 | 13.5 500 ff8a9a9c
 Sample Neighbour PKR | 78,309 | 15.5 500 ffedf3f2
 Held for someone · 1 | y 330 | 13.0 400 ff8a9a9c
@@ -743,36 +743,36 @@ Both sides are yours, so this cannot pay back a loan. | 24,564 | 14.5 400 ff8a9a
 Where this came from | 24,718 | 15.5 500 ffedf3f2
 You, by hand | 24,800 | 13.0 400 ff8a9a9c
 === account 2.0
-P | 211,156 | 203.112 600 12ffffff
-P | 53,112 | 18.24 600 ffffffff
-PKR Bank | 89,103 | 
-9,487 | 40,241 | 30.0 600 ffedf3f2
-Bank | 40,206 | 12.5 500 c2edf3f2
-Recent | 24,350 | 13.5 500 ff8a9a9c
-Sample Neighbour PKR | 78,400 | 15.5 500 ffedf3f2
-Held for someone · 1 | y 441 | 13.0 400 ff8a9a9c
-−120 | 262,419 | 15.5 600 ffedf3f2
-Sample Neighbour PKR | 78,497 | 15.5 500 ffedf3f2
-Held for someone · 1 | y 538 | 13.0 400 ff8a9a9c
-+800 | 262,516 | 15.5 600 ff8cd3e0
-Sample Cousin PKR | 78,594 | 15.5 500 ffedf3f2
-Borrowed · 1 | y 635 | 13.0 400 ff8a9a9c
-−50 | 280,613 | 15.5 600 ffedf3f2
-Sample Cousin PKR | 78,691 | 15.5 500 ffedf3f2
-Borrowed · 1 | y 732 | 13.0 400 ff8a9a9c
-+300 | 262,710 | 15.5 600 ff8cd3e0
-Sample Friend PKR | 78,788 | 15.5 500 ffedf3f2
-Lent out · 1 | y 829 | 13.0 400 ff8a9a9c
-+250 | 262,807 | 15.5 600 ff8cd3e0
-All 12 entries | 24,878 | 15.0 600 ff8a9a9c
-Adjust balance | 42,965 | 15.5 500 ffedf3f2
-Edit account | 42,1021 | 15.5 500 ffedf3f2
-No last digits saved, so alerts cannot be matched to it | 42,1061 | 13.0 400 ffe3b95f
-Icon | 42,1185 | 15.5 500 ffedf3f2
-P | 298,1198 | 14.399999999999999 600 ffffffff
-Notification sources | 42,1241 | 15.5 500 ffedf3f2
-None attached | 42,1321 | 13.0 400 ff8a9a9c
-Remove account | 42,1373 | 15.5 500 ffff8a62
+P | 196,165 | 203.112 600 12ffffff
+P | 56,117 | 18.24 600 ffffffff
+PKR Bank | 96,106 | 
+9,487 | 42,261 | 30.0 600 ffedf3f2
+Bank | 42,222 | 12.5 500 c2edf3f2
+Recent | 24,378 | 13.5 500 ff8a9a9c
+Sample Neighbour PKR | 78,428 | 15.5 500 ffedf3f2
+Held for someone · 1 | y 469 | 13.0 400 ff8a9a9c
+−120 | 262,447 | 15.5 600 ffedf3f2
+Sample Neighbour PKR | 78,525 | 15.5 500 ffedf3f2
+Held for someone · 1 | y 566 | 13.0 400 ff8a9a9c
++800 | 262,544 | 15.5 600 ff8cd3e0
+Sample Cousin PKR | 78,622 | 15.5 500 ffedf3f2
+Borrowed · 1 | y 663 | 13.0 400 ff8a9a9c
+−50 | 280,641 | 15.5 600 ffedf3f2
+Sample Cousin PKR | 78,719 | 15.5 500 ffedf3f2
+Borrowed · 1 | y 760 | 13.0 400 ff8a9a9c
++300 | 262,738 | 15.5 600 ff8cd3e0
+Sample Friend PKR | 78,816 | 15.5 500 ffedf3f2
+Lent out · 1 | y 857 | 13.0 400 ff8a9a9c
++250 | 262,835 | 15.5 600 ff8cd3e0
+All 12 entries | 24,906 | 15.0 600 ff8a9a9c
+Adjust balance | 42,993 | 15.5 500 ffedf3f2
+Edit account | 42,1049 | 15.5 500 ffedf3f2
+No last digits saved, so alerts cannot be matched to it | 42,1089 | 13.0 400 ffe3b95f
+Icon | 42,1213 | 15.5 500 ffedf3f2
+P | 298,1226 | 14.399999999999999 600 ffffffff
+Notification sources | 42,1269 | 15.5 500 ffedf3f2
+None attached | 42,1349 | 13.0 400 ff8a9a9c
+Remove account | 42,1401 | 15.5 500 ffff8a62
 === review 2.0
 Nothing has been captured. | 24,182 | 28.0 600 ffedf3f2
 Turn on notification access and SpendWise will start reading your bank alerts. | 24,390 | 14.5 400 ff8a9a9c

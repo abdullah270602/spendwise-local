@@ -38,6 +38,9 @@ abstract final class LeatherShader {
   }
 }
 
+/// How much narrower a card is than the wallet it stands in.
+const cardInset = 32.0;
+
 /// What is printed on a card. A card is dark on either ground.
 Color get walletInk => Ground.graphite.fg;
 
@@ -119,6 +122,21 @@ class Sprung {
     at += by;
     to += by;
     _aim += by;
+  }
+
+  /// Puts it at [from], going at [speed]. Told the [rate] it will be stepped at,
+  /// it keeps that speed at first: an eased one would drag before its push grew.
+  void start(double from, {double speed = 0, double rate = 1}) {
+    at = from;
+    this.speed = speed;
+    final push = 2 * speed / rate, left = to - from;
+    _aim =
+        from +
+        (push * left <= 0
+            ? 0
+            : push.abs() < left.abs()
+            ? push
+            : left);
   }
 
   void settle() {

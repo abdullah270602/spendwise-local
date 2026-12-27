@@ -869,6 +869,49 @@ void main() {
     fresh: (ledger) => _purse(ledger, 7),
   );
 
+  // A card pulled down off its page and let go of, and the light that says the
+  // leather can be touched.
+  for (final (name, text) in [
+    ('wallet-pull', 1.0),
+    ('wallet-pull-large', 2.0),
+  ]) {
+    shot(
+      name,
+      (tester, shot) async {
+        const frame = Duration(milliseconds: 8);
+        await openAccounts(tester);
+        await _decoded(tester);
+        Future<void> glint(String part) async {
+          await tester.pump(const Duration(seconds: 3));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 750));
+          await shot.save('-$part');
+          await tester.pumpAndSettle();
+        }
+
+        await glint('glint');
+        await tester.tap(find.text('UBL Current'));
+        await tester.pumpAndSettle();
+        final finger = await tester.startGesture(const Offset(180, 220));
+        for (var i = 1; i <= 36; i++) {
+          await finger.moveBy(const Offset(.5, 5), timeStamp: frame * i);
+          await tester.pump(frame);
+          if (i % 9 == 0) await shot.save('-down${'$i'.padLeft(2, '0')}');
+        }
+        await finger.up(timeStamp: frame * 36);
+        for (var i = 1; i <= 36; i++) {
+          await tester.pump(frame);
+          if (i % 6 == 0) await shot.save('-let${'$i'.padLeft(2, '0')}');
+        }
+        await tester.pumpAndSettle();
+      },
+      banks: true,
+      textScale: text,
+      size: const Size(411, 923),
+      fresh: (ledger) => _purse(ledger, 7),
+    );
+  }
+
   shot(
     'wallet-hand',
     (tester, shot) async {
