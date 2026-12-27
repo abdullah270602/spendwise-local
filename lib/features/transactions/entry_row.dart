@@ -22,8 +22,9 @@ class EntryRow extends StatelessWidget {
     super.key,
     required this.viewModel,
     required this.entry,
-    required this.marks,
-    required this.tone,
+    this.marks,
+    this.tone,
+    this.name,
     required this.meta,
     this.account,
     this.onOpen,
@@ -31,10 +32,13 @@ class EntryRow extends StatelessWidget {
 
   final SpendWiseViewModel viewModel;
   final TransactionViewData entry;
-  final EntryMarks marks;
 
-  /// The colour of its category.
-  final Color tone;
+  /// Its picture, where the list shows one, and the colour of its category.
+  final EntryMarks? marks;
+  final Color? tone;
+
+  /// Instead of its own, in a list of payments to the same name.
+  final String? name;
   final String meta;
 
   /// The account whose own page this is on, where a move between two of them
@@ -49,7 +53,7 @@ class EntryRow extends StatelessWidget {
     final own = entry.kind == TransactionKind.transfer;
     final (:amount, :aside, :waiting) = _money(context);
     return RegisterRow(
-      name: entry.title,
+      name: name ?? entry.title,
       meta: meta,
       amount: amount,
       amountColor: waiting
@@ -63,7 +67,10 @@ class EntryRow extends StatelessWidget {
       // One that is waiting already says so, and asks for more than a yes.
       pending: !entry.isReviewed && !waiting,
       aside: aside,
-      mark: marks.of(entry, own ? SpendWiseColors.mine : tone),
+      mark: marks?.of(
+        entry,
+        own ? SpendWiseColors.mine : tone ?? SpendWiseColors.dim,
+      ),
       onTap: () {
         final page = growRoute<void>(
           context,

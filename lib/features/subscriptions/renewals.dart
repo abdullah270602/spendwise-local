@@ -2,9 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show DateUtils;
 import 'package:intl/intl.dart';
 
+import '../../app/money_words.dart';
 import '../../app/subscriptions.dart';
 import '../../domain/subscriptions/subscription.dart';
-import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
 
 /// Invented subscriptions, answers and a fixed day, for tests and pictures.
@@ -135,15 +135,17 @@ Cost costOf(Iterable<Subscription> items, String home) =>
 /// Small sums keep their cents; "19" for 19.99 would be a lie.
 bool showsCents(int minor) => minor < 100000;
 
+/// A price, naming its currency unless it is the home one.
 String amountWords(int minor, String currency, String home) =>
-    '${formatMinor(minor, cents: showsCents(minor))}'
-    '${currency == home ? '' : ' $currency'}';
+    (currency == home ? formatAmount : formatMoney)(
+      MoneyViewData(minor, currency: currency),
+      cents: showsCents(minor),
+    );
 
+/// A home of '' names them all.
 String costWords(Cost cost, String home) => [
   for (final (:currency, :minor) in cost)
-    cost.length > 1
-        ? '${amountWords(minor, currency, '')} '.trim()
-        : amountWords(minor, currency, home),
+    amountWords(minor, currency, cost.length > 1 ? '' : home),
 ].join(' and ');
 
 /// "today", "tomorrow", "Fri 9 Jan", and the year once it could be mistaken.

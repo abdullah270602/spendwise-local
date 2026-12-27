@@ -20,6 +20,7 @@ import 'package:spendwise/features/subscriptions/ways_in.dart';
 import 'package:spendwise/features/transactions/transaction_details_screen.dart';
 
 import 'subscriptions_fixture.dart';
+import 'support/money.dart';
 
 void main() {
   late List<(String, bool)> answers;
@@ -89,7 +90,7 @@ void main() {
         (currency: 'PKR', minor: 5200 + 1000 + 1000),
         (currency: 'USD', minor: 2000),
       ]);
-      expect(costWords(cost, 'PKR'), '72 PKR and 20 USD');
+      expect(costWords(cost, 'PKR'), joined('PKR 72 and USD 20'));
     });
 
     test('one taken on the 31st waits for the end of a short month', () {

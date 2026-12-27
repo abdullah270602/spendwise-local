@@ -3,11 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/currencies.dart';
+import '../../app/money_words.dart';
 import '../../app/motion.dart';
 import '../../app/subscriptions.dart';
 import '../../app/theme.dart';
 import '../../domain/subscriptions/subscription.dart';
 import '../../widgets/glaze_kit.dart';
+import '../../widgets/money_figure.dart';
 import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
 import '../transactions/entry_parts.dart';
@@ -113,7 +115,8 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
           face: (item, size) => faces.of(item, size: size),
           held: _held,
           onHold: (day) => setState(() => _held = day),
-          describe: (day) => _describe(day, renewals, kept, today, home),
+          describe: (day) =>
+              spoken(_describe(day, renewals, kept, today, home)),
         ),
         const SizedBox(height: 22),
         Reveal(
@@ -313,7 +316,8 @@ class _Answer extends StatelessWidget {
             '${perhaps.isEmpty ? '' : ', ${namesOf(perhaps)} may'}',
       ),
     };
-    final cost = date == null ? costAMonth(kept, home) : costOf(due, home);
+    final month = costAMonth(kept, home);
+    final cost = date == null ? month : costOf(due, home);
     return ExcludeSemantics(
       excluding: held != null,
       child: Column(
@@ -331,6 +335,7 @@ class _Answer extends StatelessWidget {
           CostFigure(
             cost: cost.isEmpty ? [(currency: home, minor: 0)] : cost,
             home: home,
+            several: month.length > 1,
             brisk: held != null,
           ),
           const SizedBox(height: 4),
@@ -356,46 +361,72 @@ class _Answer extends StatelessWidget {
   }
 }
 
-/// A cost as the one big figure. Several currencies stand side by side, each
-/// with its name, and are never added.
+/// A cost as the one big figure. Any other currency stands under it, smaller
+/// and named, and is never added.
 class CostFigure extends StatelessWidget {
   const CostFigure({
     super.key,
     required this.cost,
     required this.home,
+    this.several = false,
     this.brisk = false,
   });
 
   final Cost cost;
   final String home;
+
+  /// Whether there is more than one currency about. Each figure is then named,
+  /// and the line of the others is kept even when it is empty: what is under
+  /// it may be under a finger.
+  final bool several;
   final bool brisk;
 
   @override
   Widget build(BuildContext context) {
-    final several = cost.length > 1;
-    final small = SpendWiseType.lead.copyWith(color: SpendWiseColors.dim);
+    final travel = brisk ? Motion.quick : Motion.slow;
+    final (:currency, :minor) = cost.first;
+    final others = cost.skip(1);
+    Widget named(({String currency, int minor}) it, TextStyle style) =>
+        MoneyFigure(
+          MoneyViewData(it.minor, currency: it.currency),
+          key: ValueKey(it.currency),
+          cents: showsCents(it.minor),
+          travel: travel,
+          style: style,
+        );
     return SizedBox(
       width: double.infinity,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            for (final (i, (:currency, :minor)) in cost.indexed) ...[
-              if (i > 0) Text('  and  ', style: small),
-              AnimatedMinor(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (several || currency != home)
+            named(cost.first, SpendWiseType.figure)
+          else
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: AnimatedMinor(
                 minor,
-                key: ValueKey(i),
                 cents: showsCents(minor),
-                duration: brisk ? Motion.quick : Motion.slow,
+                duration: travel,
                 style: SpendWiseType.figure,
               ),
-              if (several || currency != home) Text(' $currency', style: small),
-            ],
+            ),
+          if (several) ...[
+            const SizedBox(height: 7),
+            Wrap(
+              spacing: 22,
+              runSpacing: 4,
+              children: [
+                if (others.isEmpty)
+                  const ExcludeSemantics(
+                    child: Text(' ', style: SpendWiseType.amount),
+                  ),
+                for (final other in others) named(other, SpendWiseType.amount),
+              ],
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -429,6 +460,21 @@ class SubscriptionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ended = item.state == SubscriptionState.ended;
+    final price = amountWords(item.minor, item.currency, home);
+    // The side has no room for words once they are large.
+    final tight = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final took = switch (item.lastTook) {
+      null => null,
+      (:final minor, :final currency) => () {
+        final words = 'last took ${amountWords(minor, currency, '')}';
+        return Text(
+          words,
+          semanticsLabel: spoken(words),
+          textAlign: tight ? TextAlign.start : TextAlign.end,
+          style: SpendWiseType.meta,
+        );
+      }(),
+    };
     final row = MergeSemantics(
       child: Semantics(
         button: true,
@@ -459,6 +505,7 @@ class SubscriptionRow extends StatelessWidget {
                               )
                             : SpendWiseType.meta,
                       ),
+                      if (tight) ?took,
                     ],
                   ),
                 ),
@@ -473,17 +520,26 @@ class SubscriptionRow extends StatelessWidget {
                     children: [
                       FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text(
-                          amountWords(item.minor, item.currency, home),
-                          style: SpendWiseType.rowStrong.copyWith(
-                            color: ended ? SpendWiseColors.dim : null,
+                        child: Text.rich(
+                          figureSpan(
+                            price,
+                            style: SpendWiseType.rowStrong.copyWith(
+                              color: ended
+                                  ? SpendWiseColors.dim
+                                  : SpendWiseColors.fg,
+                            ),
                           ),
+                          semanticsLabel: spoken(price),
                         ),
                       ),
                       // Said only where it is not what the reader assumes.
                       if (item.cycle != SubscriptionCycle.monthly) ...[
                         const SizedBox(height: 1),
                         Text('a ${item.cycle.unit}', style: SpendWiseType.meta),
+                      ],
+                      if (!tight && took != null) ...[
+                        const SizedBox(height: 1),
+                        took,
                       ],
                     ],
                   ),
@@ -564,8 +620,13 @@ class _ChargedAgain extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${amountWords(charge.minor, charge.currency, home)}'
-                      '${account == null ? '' : ' from $account'}',
+                      [
+                            amountWords(charge.minor, charge.currency, home),
+                            if (charge.took
+                                case (:final minor, :final currency)?)
+                              'took ${amountWords(minor, currency, '')}',
+                          ].join(', ') +
+                          (account == null ? '' : ' from $account'),
                       style: SpendWiseType.body,
                     ),
                   ],

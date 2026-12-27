@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/currencies.dart';
+import '../../app/money_words.dart';
 import '../../app/motion.dart';
 import '../../app/subscriptions.dart';
 import '../../app/theme.dart';
 import '../../domain/subscriptions/subscription.dart';
+import '../../widgets/money_figure.dart';
 import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
+import '../transactions/entry_row.dart';
 import '../transactions/entry_sheets.dart' show changeReceipt;
 import '../transactions/transaction_details_screen.dart';
 import 'renewals.dart';
@@ -57,7 +60,15 @@ class SubscriptionScreen extends StatelessWidget {
     final ended = item.state == SubscriptionState.ended;
     final cancelled = viewModel.subscriptionCancelledOn(item.key);
     final again = chargedAgain(viewModel, item);
+    String day(SubscriptionCharge charge) =>
+        DateFormat(charge.at.year == today.year ? 'EEE d MMM' : 'd MMM yyyy')
+            .format(charge.at);
     final since = item.charges.first.at;
+    final waiting = {
+      for (final charge in charges)
+        if (entries[charge.id]?.uncounted ?? false) charge.id,
+    };
+    final paid = _total(item, waiting);
 
     return ListView(
       padding: EdgeInsets.fromLTRB(
@@ -100,6 +111,10 @@ class SubscriptionScreen extends StatelessWidget {
             style: SpendWiseType.row.copyWith(color: SpendWiseColors.warning),
           ),
         ],
+        if (item.lastTook case (:final minor, :final currency)?) ...[
+          const SizedBox(height: 2),
+          _took(minor, currency, account?.name),
+        ],
         if (price != null) ...[
           const SizedBox(height: 2),
           Text(price, style: SpendWiseType.body),
@@ -107,8 +122,15 @@ class SubscriptionScreen extends StatelessWidget {
         const SizedBox(height: 22),
         _Fact(
           'Paid so far',
-          costWords(_total(item, home), home),
-          'since ${DateFormat('MMM yyyy').format(since)}',
+          // Named wherever it is not the currency of the price above it.
+          paid.isEmpty
+              ? 'Not counted yet'
+              : costWords(paid, item.currency == home ? home : ''),
+          [
+            'since ${DateFormat('MMM yyyy').format(since)}',
+            if (paid.isNotEmpty && waiting.isNotEmpty)
+              '${waiting.length} not counted yet',
+          ].join(', '),
         ),
         if (!ended && item.cycle != SubscriptionCycle.yearly)
           _Fact(
@@ -124,30 +146,38 @@ class SubscriptionScreen extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         for (final charge in charges)
-          Builder(
-            key: ValueKey(charge.id),
-            builder: (row) => RegisterRow(
-              name: DateFormat(
-                charge.at.year == today.year ? 'EEE d MMM' : 'd MMM yyyy',
-              ).format(charge.at),
+          if (entries[charge.id] case final entry?
+              when charge.took != null || charge.currency != home)
+            EntryRow(
+              key: ValueKey(charge.id),
+              viewModel: viewModel,
+              entry: entry,
+              name: day(charge),
               meta: '',
-              amount: amountWords(charge.minor, charge.currency, home),
-              amountColor: SpendWiseColors.spend,
-              onTap: switch (entries[charge.id]) {
-                null => null,
-                final entry => () => Navigator.push(
-                  row,
-                  growRoute<void>(
+            )
+          else
+            Builder(
+              key: ValueKey(charge.id),
+              builder: (row) => RegisterRow(
+                name: day(charge),
+                meta: '',
+                amount: amountWords(charge.minor, charge.currency, home),
+                amountColor: SpendWiseColors.spend,
+                onTap: switch (entries[charge.id]) {
+                  null => null,
+                  final entry => () => Navigator.push(
                     row,
-                    (_) => TransactionDetailsScreen(
-                      viewModel: viewModel,
-                      transaction: entry,
+                    growRoute<void>(
+                      row,
+                      (_) => TransactionDetailsScreen(
+                        viewModel: viewModel,
+                        transaction: entry,
+                      ),
                     ),
                   ),
-                ),
-              },
+                },
+              ),
             ),
-          ),
         const SizedBox(height: 18),
         if (cancelled == null || again != null)
           _action(
@@ -185,15 +215,31 @@ class SubscriptionScreen extends StatelessWidget {
         : '${standing(item, today)}, in $days days';
   }
 
-  static Cost _total(Subscription item, String home) {
+  /// What has gone from the accounts, which is not what was charged where the
+  /// two are in different currencies. Nobody knows it yet for [waiting].
+  static Cost _total(Subscription item, Set<String> waiting) {
     final sums = <String, int>{};
     for (final charge in item.charges) {
-      sums[charge.currency] = (sums[charge.currency] ?? 0) + charge.minor;
+      if (waiting.contains(charge.id)) continue;
+      final (:minor, :currency) =
+          charge.took ?? (minor: charge.minor, currency: charge.currency);
+      sums[currency] = (sums[currency] ?? 0) + minor;
     }
     return [
       for (final MapEntry(:key, :value) in sums.entries)
         (currency: key, minor: value),
     ];
+  }
+
+  Widget _took(int minor, String currency, String? account) {
+    final words =
+        'Last took ${amountWords(minor, currency, '')}'
+        '${account == null ? '' : ' from $account'}';
+    return Text(
+      words,
+      semanticsLabel: spoken(words),
+      style: SpendWiseType.body,
+    );
   }
 
   /// The last time its price moved: which way, from what, and when.
@@ -247,10 +293,15 @@ class _Fact extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(
-                  value,
+                Text.rich(
+                  figureSpan(
+                    value,
+                    style: SpendWiseType.rowStrong.copyWith(
+                      color: SpendWiseColors.fg,
+                    ),
+                  ),
+                  semanticsLabel: spoken(value),
                   textAlign: TextAlign.end,
-                  style: SpendWiseType.rowStrong,
                 ),
                 if (note case final note?)
                   Text(
