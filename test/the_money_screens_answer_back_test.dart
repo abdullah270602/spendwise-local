@@ -5,6 +5,7 @@ import 'package:spendwise/features/dashboard/dashboard_screen.dart';
 import 'package:spendwise/features/settings/home_period_screen.dart';
 import 'package:spendwise/features/shell/spendwise_shell.dart';
 import 'package:spendwise/features/transactions/ledger_screen.dart';
+import 'package:spendwise/widgets/currency_kit.dart';
 
 import 'light_mode_fixture.dart';
 
@@ -142,6 +143,17 @@ void main() {
     expect(find.text('Account name'), findsOneWidget, reason: 'form opened');
     expect(find.text('Last digits'), findsOneWidget);
     expect(find.text('PKR totals stay mathematically exact'), findsNothing);
-    expect(find.text('Currency'), findsNothing);
+
+    // It has a Currency again, now that there is something to choose: it is
+    // there because it answers, and the balance under it follows at once.
+    final field = find.byType(CurrencyField);
+    expect(tester.widget<CurrencyField>(field).currency, 'PKR');
+    await tester.tap(find.descendant(of: field, matching: find.text('USD')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<CurrencyField>(field).currency, 'USD');
+    final balance = tester
+        .widgetList<TextField>(find.byType(TextField))
+        .where((it) => '${it.decoration?.prefixText}'.contains('USD'));
+    expect(balance, hasLength(1));
   });
 }
