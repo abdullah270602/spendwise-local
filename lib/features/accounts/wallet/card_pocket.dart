@@ -28,7 +28,6 @@ class CardPocket extends StatefulWidget {
     this.savings = false,
     this.startsOut = false,
     this.tucked = false,
-    this.onUntuck,
     this.height,
     this.under,
   });
@@ -48,11 +47,9 @@ class CardPocket extends StatefulWidget {
   /// in.
   final bool startsOut;
 
-  /// Every card right down in the leather, out of sight.
+  /// Pushed down into the leather until each is a line: its mark, its name
+  /// and what it holds.
   final bool tucked;
-
-  /// The leather was touched while they were.
-  final VoidCallback? onUntuck;
 
   /// Told how tall this is while it moves.
   final ValueNotifier<double>? height;
@@ -100,20 +97,17 @@ class CardPocketState extends State<CardPocket>
 
   late final _mover = Mover(this, _step);
   final _cards = <String, _Held>{};
-  late final _out = Sprung(widget.startsOut ? 1 : 0);
+  late final _out = Sprung(widget.startsOut && !widget.tucked ? 1 : 0);
   final _shown = ValueNotifier<double>(0);
 
-  /// How far the zip has been drawn across.
-  final _zipped = ValueNotifier<double>(0);
+  /// How far each face is drawn down to a line. One that is out is whole.
+  final _thin = ValueNotifier<double>(0);
   late final _height = widget.height ?? ValueNotifier<double>(0);
   final _many = Sprung(0);
   final _strip = Sprung(0);
 
-  /// 1 once the leather has closed over the cards.
+  /// 1 with the cards pushed down to their lines.
   late final _tuck = Sprung(widget.tucked ? 1 : 0);
-
-  /// When the cards were last sent in or up: they go one after another.
-  double? _sent;
 
   /// The finger on the pack, and which card it is over.
   int? _finger;
@@ -139,7 +133,7 @@ class CardPocketState extends State<CardPocket>
   @visibleForTesting
   double get out => _out.at;
 
-  /// 0 with the cards standing up, 1 with every one of them put away.
+  /// 0 with the cards standing up, 1 with each of them a line.
   @visibleForTesting
   double get tuck => _tuck.at;
 
@@ -168,12 +162,10 @@ class CardPocketState extends State<CardPocket>
   void didUpdateWidget(CardPocket oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.tucked == oldWidget.tucked) return;
-    _sent = _age;
     _release();
     _tuck.to = widget.tucked ? 1 : 0;
-    if (widget.tucked || !widget.startsOut) _out.to = 0;
-    if (!widget.tucked && widget.startsOut) _out.to = 1;
-    if (widget.tucked) _follow();
+    _out.to = !widget.tucked && widget.startsOut ? 1 : 0;
+    _follow();
     _move();
   }
 
@@ -182,7 +174,7 @@ class CardPocketState extends State<CardPocket>
     _met = true;
     _mover.dispose();
     _shown.dispose();
-    _zipped.dispose();
+    _thin.dispose();
     if (widget.height == null) _height.dispose();
     super.dispose();
   }
@@ -193,15 +185,14 @@ class CardPocketState extends State<CardPocket>
     for (final (i, account) in widget.accounts.indexed) {
       final card = _cards[account.id];
       if (card == null) continue;
-      final up = widget.tucked ? 0.0 : 1.0;
-      if (_isDue(i)) card.risen.to = up;
+      card.risen.to = _met || _age > .06 + i * .034 ? 1 : 0;
       card.risen.step(dt, 12.5, .8);
       card.slot.step(dt, 14, .9);
       card.lift.step(dt, card.lift.to > card.lift.at ? 26 : 15, .8);
       card.fan.step(dt, _finger == null ? 15 : 24, _finger == null ? .5 : .62);
       card.near.step(dt, 18, .8);
       moving |=
-          card.risen.to != up ||
+          card.risen.to == 0 ||
           !card.risen.rests() ||
           !card.slot.rests() ||
           !card.lift.rests() ||
@@ -210,7 +201,7 @@ class CardPocketState extends State<CardPocket>
     }
     _many.step(dt, 14, 1);
     _strip.step(dt, 14, 1);
-    _tuck.step(dt, widget.tucked ? 11 : 13, .78);
+    _tuck.step(dt, 12, .76);
     if (_tuck.rests()) _tuck.settle();
     _swing.step(dt, 14, .8);
     moving |=
@@ -227,19 +218,9 @@ class CardPocketState extends State<CardPocket>
     return moving;
   }
 
-  /// Whether it is this card's turn to go. The front one is put away first,
-  /// and the one at the back comes up first.
-  bool _isDue(int i) {
-    final sent = _sent;
-    if (sent == null) return _met || _age > .06 + i * .034;
-    final last = widget.accounts.length - 1;
-    final each = math.min(.03, .24 / math.max(1, last));
-    return _age - sent >= (widget.tucked ? last - i : i) * each;
-  }
-
   void _measure() {
     _shown.value = _out.at;
-    _zipped.value = _zip;
+    _thin.value = _tuck.at * (1 - _out.at.clamp(0.0, 1.0));
     _height.value = _natural + _layout.leather + 8;
   }
 
@@ -249,7 +230,7 @@ class CardPocketState extends State<CardPocket>
     _tuck.settle();
     for (final card in _cards.values) {
       card
-        ..risen.to = widget.tucked ? 0 : 1
+        ..risen.to = 1
         ..settle();
     }
     _measure();
@@ -258,19 +239,13 @@ class CardPocketState extends State<CardPocket>
 
   /// Where the lip of the pocket is with the whole pack above it.
   double get _natural {
-    final closed = _many.at * _strip.at;
+    final closed = _many.at * _each;
     final opened = _many.at * (_layout.card.height + _Layout.gap) + 4;
-    final standing = closed + (opened - closed) * _out.at;
-    return standing + (_shut - standing) * _tuck.at;
+    return closed + (opened - closed) * _out.at;
   }
 
-  /// Nothing is zipped up until the cards are well down.
-  double get _zip => widget.savings
-      ? Curves.easeInOut.transform(((_tuck.at - .45) / .55).clamp(0.0, 1.0))
-      : 0;
-
-  /// What is left above the lip once they are all in.
-  static const _shut = 12.0;
+  /// How much of each card stands clear of the one in front.
+  double get _each => ui.lerpDouble(_strip.at, _layout.line, _tuck.at)!;
 
   double get _travel =>
       math.max(80, widget.accounts.length * _layout.card.height * .82);
@@ -286,7 +261,7 @@ class CardPocketState extends State<CardPocket>
     if (top == null) return _natural;
     final lowest =
         page.viewportDimension - _foot - _layout.peek - (top - page.pixels);
-    return math.min(_natural, math.max(_strip.at, lowest));
+    return math.min(_natural, math.max(_each, lowest));
   }
 
   /// How far down the page the pocket starts.
@@ -298,8 +273,7 @@ class CardPocketState extends State<CardPocket>
 
   /// The top edge of a card, given where the lip is.
   double _at(_Held card, double lip) {
-    // Right in, it is below the lowest of the lip.
-    final inside = lip + 10 + 8 * _tuck.at;
+    final inside = lip + 10;
     final y = _stands(card, lip) + card.fan.at;
     return inside + (y - inside) * card.risen.at - card.lift.at * 22;
   }
@@ -313,7 +287,7 @@ class CardPocketState extends State<CardPocket>
         .pow(out.clamp(0.0, 1.0), 1 + .4 * slot / math.max(1, _many.at))
         .toDouble();
     final beyond = out - out.clamp(0.0, 1.0);
-    final strip = _strip.at;
+    final strip = _each;
     final own =
         slot *
         (strip +
@@ -357,7 +331,7 @@ class CardPocketState extends State<CardPocket>
   // through them, and they part for it.
   void _touch(PointerEvent event) {
     if (_finger != null && _finger != event.pointer) return;
-    if (_opening || widget.tucked || _tuck.at > .2 || Motion.reduced(context)) {
+    if (_opening || Motion.reduced(context)) {
       return;
     }
     final lip = _lip;
@@ -417,12 +391,21 @@ class CardPocketState extends State<CardPocket>
   }
 
   /// Laid out whole there is nothing to go through, and the page is long.
-  bool _mayRiffle() =>
-      _finger != null && _under != null && _out.at < .02 && !widget.tucked;
+  bool _mayRiffle(double moved, Duration since) {
+    if (_finger == null || _under == null) return false;
+    if (_out.at >= .02) return false;
+    // Where the page has nowhere to go, the cards are all that is meant. A
+    // phone calls 8 points a drag, and a slow finger is over that in this long.
+    final page = _page;
+    return page == null ||
+        since >= const Duration(milliseconds: 60) ||
+        (moved > 0
+            ? page.pixels <= page.minScrollExtent
+            : page.pixels >= page.maxScrollExtent);
+  }
 
   void _toggle() {
     HapticFeedback.selectionClick();
-    if (widget.tucked) return widget.onUntuck?.call();
     setState(() => _out.to = _isOut ? 0 : 1);
     _follow();
     _move();
@@ -447,7 +430,6 @@ class CardPocketState extends State<CardPocket>
   // The pocket itself can be pulled down off the cards, and pushed back up
   // over them. A page that could scroll that way scrolls instead.
   bool _mayPull(double moved) {
-    if (widget.tucked) return false;
     if (_out.at > .02 && _out.at < .98) return true;
     final page = _page;
     if (page == null) return false;
@@ -513,19 +495,13 @@ class CardPocketState extends State<CardPocket>
       final card = _cards.putIfAbsent(account.id, () {
         final card = _Held(i.toDouble());
         // Back on a page already seen, the pack only settles into place.
-        if (widget.tucked) {
-          card.risen
-            ..to = 0
-            ..settle();
-        } else if (_met && !_started) {
-          card.risen.at = .88;
-        }
+        if (_met && !_started) card.risen.at = .88;
         return card;
       });
       card.slot.to = i.toDouble();
       if (still) {
         card
-          ..risen.to = widget.tucked ? 0 : 1
+          ..risen.to = 1
           ..settle();
       }
     }
@@ -550,14 +526,14 @@ class CardPocketState extends State<CardPocket>
           width: space.maxWidth,
           count: accounts.length,
           strip: math.max(widget.strip, faceStrip(context)),
+          line: faceLine(context),
           card: Size(width, faceHeight(context, width)),
           words: scaler.scale(19),
         );
         _place(layout.strip);
-        _shown.value = _out.at;
-        _zipped.value = _zip;
-        _height.value = _natural + layout.leather + 8;
+        _measure();
         final ratio = MediaQuery.devicePixelRatioOf(context);
+        final touch = MediaQuery.maybeGestureSettingsOf(context);
         final flow = Flow(
           clipBehavior: Clip.none,
           delegate: _Pack(this, layout, _light),
@@ -566,13 +542,7 @@ class CardPocketState extends State<CardPocket>
             for (final (i, account) in accounts.indexed)
               KeyedSubtree(
                 key: ValueKey(account.id),
-                child: IgnorePointer(
-                  ignoring: widget.tucked,
-                  child: ExcludeSemantics(
-                    excluding: widget.tucked,
-                    child: _card(account, i, layout),
-                  ),
-                ),
+                child: _card(account, i, layout),
               ),
             _front(ratio, layout),
           ],
@@ -591,6 +561,7 @@ class CardPocketState extends State<CardPocket>
                 SteadyPull: GestureRecognizerFactoryWithHandlers<SteadyPull>(
                   () => SteadyPull(_mayRiffle, debugOwner: this),
                   (pull) => pull
+                    ..gestureSettings = touch
                     ..onStart = _riffle
                     // What the finger does next is heard above.
                     ..onUpdate = (_) {},
@@ -630,6 +601,7 @@ class CardPocketState extends State<CardPocket>
                   account: account,
                   strip: ui.lerpDouble(layout.strip, accountPageStrip, t)!,
                   out: AlwaysStoppedAnimation(math.max(t, _out.at)),
+                  thin: AlwaysStoppedAnimation(_thin.value * (1 - t)),
                   light: flight,
                   glint: () => .1 + .45 * flight.value,
                   step: step * (1 - t),
@@ -641,6 +613,7 @@ class CardPocketState extends State<CardPocket>
                 account: account,
                 strip: layout.strip,
                 out: _shown,
+                thin: _thin,
                 light: _light,
                 glint: () => _glint(account.id),
                 step: step,
@@ -661,6 +634,7 @@ class CardPocketState extends State<CardPocket>
         _Pull: GestureRecognizerFactoryWithHandlers<_Pull>(
           () => _Pull(_mayPull),
           (pull) => pull
+            ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context)
             ..onStart = ((_) => _dragging = true)
             ..onUpdate = _pull
             ..onEnd = _letGo,
@@ -668,12 +642,12 @@ class CardPocketState extends State<CardPocket>
       },
       child: Semantics(
         button: true,
-        expanded: _isOut && !widget.tucked,
+        expanded: _isOut,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: _toggle,
           child: CustomPaint(
-            painter: _Front(ratio, _zipped, savings: widget.savings),
+            painter: _Front(ratio, savings: widget.savings),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(26, _Layout.above, 26, 0),
               child: Align(
@@ -683,11 +657,7 @@ class CardPocketState extends State<CardPocket>
                   children: [
                     Flexible(
                       child: Text(
-                        widget.tucked
-                            ? 'Show $many'
-                            : _isOut
-                            ? 'Put $many back'
-                            : 'Take $many out',
+                        _isOut ? 'Put $many back' : 'Take $many out',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: style,
@@ -695,7 +665,7 @@ class CardPocketState extends State<CardPocket>
                     ),
                     const SizedBox(width: 3),
                     AnimatedRotation(
-                      turns: _isOut || widget.tucked ? .5 : 0,
+                      turns: _isOut ? .5 : 0,
                       duration: Motion.of(context, Motion.base),
                       curve: Motion.curve,
                       child: Icon(
@@ -817,6 +787,7 @@ class _Layout {
     required this.width,
     required this.count,
     required this.strip,
+    required this.line,
     required this.card,
     required this.words,
   });
@@ -831,6 +802,9 @@ class _Layout {
 
   /// What stands clear of the card in front.
   final double strip;
+
+  /// The same once they are pushed down.
+  final double line;
   final Size card;
   final double words;
 
@@ -846,11 +820,12 @@ class _Layout {
       other.width == width &&
       other.count == count &&
       other.strip == strip &&
+      other.line == line &&
       other.card == card &&
       other.words == words;
 
   @override
-  int get hashCode => Object.hash(width, count, strip, card, words);
+  int get hashCode => Object.hash(width, count, strip, line, card, words);
 }
 
 class _Pack extends FlowDelegate {
@@ -936,11 +911,10 @@ class _Back extends CustomPainter with GroundAware {
 }
 
 class _Front extends CustomPainter with GroundAware {
-  _Front(this.ratio, this.zipped, {required this.savings})
-    : super(repaint: Listenable.merge([LeatherShader.ready, zipped]));
+  _Front(this.ratio, {required this.savings})
+    : super(repaint: LeatherShader.ready);
 
   final double ratio;
-  final ValueNotifier<double> zipped;
   final bool savings;
 
   @override
@@ -962,14 +936,10 @@ class _Front extends CustomPainter with GroundAware {
               Color.lerp(leather, walletInk, .5)!,
             ),
     );
-    if (savings) _slider(canvas, size, leather, zipped.value);
   }
 
-  static Color get _brass =>
-      Color.lerp(SpendWiseColors.palette.mine, Colors.white, .15)!;
-
   static void _zip(Canvas c, Size size, Color leather) {
-    final brass = _brass;
+    final brass = Color.lerp(SpendWiseColors.palette.mine, Colors.white, .15)!;
     final tape = RRect.fromRectAndRadius(
       Rect.fromLTRB(11, 5, size.width - 11, 17),
       const Radius.circular(4),
@@ -997,22 +967,7 @@ class _Front extends CustomPainter with GroundAware {
           ),
       );
     }
-    sew(
-      c,
-      Path()
-        ..moveTo(14, 23)
-        ..lineTo(size.width - 14, 23),
-      Color.lerp(leather, Colors.white, .42)!,
-    );
-  }
-
-  /// Drawn right back while cards are standing in it, and across once they are
-  /// not.
-  static void _slider(Canvas c, Size size, Color leather, double closed) {
-    final brass = _brass;
-    c
-      ..save()
-      ..translate(-(size.width - 54) * closed, 0);
+    // Drawn right back, because the cards are standing in it.
     final slider = RRect.fromRectAndRadius(
       Rect.fromLTWH(size.width - 40, 4.5, 15, 13),
       const Radius.circular(3.5),
@@ -1049,7 +1004,13 @@ class _Front extends CustomPainter with GroundAware {
       1.7,
       Paint()..color = leather.darker(.5),
     );
-    c.restore();
+    sew(
+      c,
+      Path()
+        ..moveTo(14, 23)
+        ..lineTo(size.width - 44, 23),
+      Color.lerp(leather, Colors.white, .42)!,
+    );
   }
 
   @override

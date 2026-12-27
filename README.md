@@ -92,8 +92,8 @@ tail would stretch the rest to fill it.
 
 **Keeps your accounts in a wallet.** A card for each, in its bank's colour and
 with its bank's own icon, read from the app already on your phone. Cash is
-banknotes. Take the cards out to look at them, or put them right away when
-somebody is looking over your shoulder; tap one and it opens into its own page.
+banknotes. Take the cards out to look at them, or tuck them down to a line
+each; tap one and it opens into its own page.
 
 **Finds your subscriptions.** Nothing to type in: they are the payments that
 keep coming back. See what they cost a month together, and a calendar of the

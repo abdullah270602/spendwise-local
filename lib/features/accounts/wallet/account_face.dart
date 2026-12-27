@@ -35,6 +35,14 @@ double faceStrip(BuildContext context) => faceStacks(context)
     ? MediaQuery.textScalerOf(context).scale(41) + 20
     : math.max(50, MediaQuery.textScalerOf(context).scale(38));
 
+/// The same for a card pushed down among others: one line, a size smaller.
+double faceLine(BuildContext context) => faceStacks(context)
+    ? faceStrip(context) * _less
+    : math.max(34, MediaQuery.textScalerOf(context).scale(34));
+
+/// How much smaller it is written there.
+const _less = .84;
+
 double faceHeight(BuildContext context, double width) => math.max(
   width * .56,
   faceStrip(context) + MediaQuery.textScalerOf(context).scale(56) + 34,
@@ -49,6 +57,7 @@ class AccountFace extends StatefulWidget {
     required this.account,
     required this.strip,
     this.out = const AlwaysStoppedAnimation(1),
+    this.thin = const AlwaysStoppedAnimation(0),
     this.light,
     this.glint,
     this.step = 0,
@@ -62,6 +71,9 @@ class AccountFace extends StatefulWidget {
 
   /// 0 while only the strip shows, 1 for the whole face.
   final ValueListenable<double> out;
+
+  /// 1 while its strip is only a line, as [faceLine] has it.
+  final ValueListenable<double> thin;
 
   /// Where along the face the light falls, asked again whenever [light] says.
   final Listenable? light;
@@ -117,6 +129,7 @@ class _AccountFaceState extends State<AccountFace> {
     final AccountFace(:account, :strip) = widget;
     final note = account.isCash;
     final stacked = faceStacks(context);
+    final line = faceLine(context);
     final minor = account.balance.minorUnits;
     final ink = note ? noteInk : walletInk;
     final quiet = note ? noteInkDim : walletInk.withValues(alpha: .76);
@@ -183,23 +196,38 @@ class _AccountFaceState extends State<AccountFace> {
           right: stacked || widget.whole ? 16 : 16 + figure * small + 12,
           top: 0,
           height: strip,
-          child: Row(
-            children: [
-              AccountMark(
-                viewModel: widget.viewModel,
-                account: account,
-                size: mark,
-              ),
-              const SizedBox(width: gap),
-              Expanded(
-                child: stacked
-                    ? Align(
-                        alignment: Alignment(-1, widget.whole ? 0 : -.52),
-                        child: FittedBox(fit: BoxFit.scaleDown, child: name),
-                      )
-                    : name,
-              ),
-            ],
+          child: ValueListenableBuilder(
+            valueListenable: widget.thin,
+            builder: (_, thin, child) => Transform(
+              alignment: Alignment.centerLeft,
+              transform:
+                  Matrix4.translationValues(0, (line - strip) / 2 * thin, 0)
+                    ..scaleByDouble(
+                      1 - (1 - _less) * thin,
+                      1 - (1 - _less) * thin,
+                      1,
+                      1,
+                    ),
+              child: child,
+            ),
+            child: Row(
+              children: [
+                AccountMark(
+                  viewModel: widget.viewModel,
+                  account: account,
+                  size: mark,
+                ),
+                const SizedBox(width: gap),
+                Expanded(
+                  child: stacked
+                      ? Align(
+                          alignment: Alignment(-1, widget.whole ? 0 : -.52),
+                          child: FittedBox(fit: BoxFit.scaleDown, child: name),
+                        )
+                      : name,
+                ),
+              ],
+            ),
           ),
         ),
         Positioned.fill(
@@ -207,9 +235,11 @@ class _AccountFaceState extends State<AccountFace> {
             clipBehavior: Clip.none,
             delegate: _Landing(
               widget.out,
+              widget.thin,
               strip: strip,
+              line: line,
               small: small,
-              left: stacked ? left + mark + gap : null,
+              left: stacked ? mark + gap : null,
             ),
             children: [
               TweenAnimationBuilder<int>(
@@ -272,19 +302,23 @@ class _AccountFaceState extends State<AccountFace> {
 /// face.
 class _Landing extends FlowDelegate {
   _Landing(
-    this.out, {
+    this.out,
+    this.thin, {
     required this.strip,
+    required this.line,
     required this.small,
     required this.left,
-  }) : super(repaint: out);
+  }) : super(repaint: Listenable.merge([out, thin]));
 
   final ValueListenable<double> out;
+  final ValueListenable<double> thin;
   final double strip;
+  final double line;
 
   /// Its scale in the strip.
   final double small;
 
-  /// Where it starts under the name, or null at the end of the line.
+  /// How far in it starts under the name, or null at the end of the line.
   final double? left;
 
   @override
@@ -296,6 +330,9 @@ class _Landing extends FlowDelegate {
   @override
   void paintChildren(FlowPaintingContext context) {
     final Size(:width, :height) = context.size;
+    final less = 1 - (1 - _less) * thin.value;
+    final strip = ui.lerpDouble(this.strip, line, thin.value)!;
+    final small = this.small * less;
     final figure = context.getChildSize(0)!;
     final large = math.min(1.0, (width - 32) / figure.width);
     final from = left == null
@@ -303,7 +340,10 @@ class _Landing extends FlowDelegate {
             width - 16 - figure.width * small,
             (strip - figure.height * small) / 2,
           )
-        : Offset(left!, strip * .74 - figure.height * small / 2);
+        : Offset(
+            _AccountFaceState._side + left! * less,
+            strip * .74 - figure.height * small / 2,
+          );
     final to = Offset(
       _AccountFaceState._side,
       height - 14 - figure.height * large,
@@ -334,6 +374,8 @@ class _Landing extends FlowDelegate {
   @override
   bool shouldRepaint(_Landing old) =>
       old.out != out ||
+      old.thin != thin ||
+      old.line != line ||
       old.strip != strip ||
       old.small != small ||
       old.left != left;

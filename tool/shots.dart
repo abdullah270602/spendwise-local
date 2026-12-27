@@ -749,8 +749,8 @@ void main() {
       }
       await tester.pumpAndSettle();
       for (final (name, button) in [
-        ('in', 'Hide cards'),
-        ('up', 'Show cards'),
+        ('in', 'Tuck cards in'),
+        ('up', 'Spread cards'),
       ]) {
         await tester.tap(find.byTooltip(button));
         for (var i = 1; i <= 40; i++) {

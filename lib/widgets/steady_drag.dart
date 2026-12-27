@@ -14,7 +14,9 @@ mixin _Landing on OneSequenceGestureRecognizer {
   Duration _down = Duration.zero;
   Duration _now = Duration.zero;
 
-  bool get landed => _now - _down >= _rest;
+  Duration get since => _now - _down;
+
+  bool get landed => since >= _rest;
 
   @override
   void addAllowedPointer(PointerDownEvent event) {
@@ -49,20 +51,20 @@ class SteadyDrag extends HorizontalDragGestureRecognizer with _Landing {
 class SteadyPull extends VerticalDragGestureRecognizer with _Landing {
   SteadyPull(this.may, {super.debugOwner});
 
-  /// Whether there is anything here to be read just now.
-  final bool Function() may;
+  /// Whether a finger that has gone this far, this long after it landed, is
+  /// reading what is here.
+  final bool Function(double moved, Duration since) may;
 
   @override
   bool hasSufficientGlobalDistanceToAccept(
     PointerDeviceKind pointerDeviceKind,
     double? deviceTouchSlop,
   ) =>
-      landed &&
       super.hasSufficientGlobalDistanceToAccept(
         pointerDeviceKind,
         deviceTouchSlop,
       ) &&
-      may();
+      may(globalDistanceMoved, since);
 }
 
 /// Reads a picture by touch: a steady drag along it, or a tap.
@@ -89,6 +91,8 @@ class SteadyTouch extends StatelessWidget {
       SteadyDrag: GestureRecognizerFactoryWithHandlers<SteadyDrag>(
         () => SteadyDrag(debugOwner: this),
         (drag) => drag
+          // Or the page, which is told, always hears of it first.
+          ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context)
           ..onStart = ((d) => onDrag(d.localPosition.dx))
           ..onUpdate = ((d) => onDrag(d.localPosition.dx))
           ..onEnd = ((_) => onRelease()),

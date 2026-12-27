@@ -350,9 +350,9 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'first. Savings are in a zipped pouch of their own, under their own '
         'total. "Take cards out" on the leather lays every card out whole, '
         'and "Put cards back" returns them. The button beside the plus '
-        'puts every card right down in the leather, out of sight, and they '
-        'stay there until you touch it or the leather again; the totals '
-        'stay on screen. Resting a finger on the cards and sliding goes '
+        'tucks the cards down into the leather until each is one thin line '
+        'with its icon, name and balance, and they stay that way until you '
+        'touch it again. Resting a finger on the cards and sliding goes '
         'through them, and changes nothing. Tapping a card opens '
         'a page of its own, with what it holds, how this month moved it, its '
         'latest entries, and its settings. The icon on a card is the bank\'s '
@@ -394,7 +394,7 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       const HelpProse(
         'Every account is a card, largest balance first, with cash at the '
         'back and savings in their own pouch. Tap a card for its page, take '
-        'them all out, or hide them with the button at the top.',
+        'them all out, or tuck them in with the button at the top.',
       ),
       const HelpHeading('Icons'),
       const HelpProse(
