@@ -7,6 +7,7 @@ import 'package:spendwise/data/local_ledger.dart';
 import 'package:spendwise/features/accounts/accounts_shared.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
 
+import 'support/money.dart';
 import 'support/three_currencies.dart';
 
 /// Everything a screen may ask about currencies, asked the way one would.
@@ -69,17 +70,20 @@ void main() {
       model.transactions.firstWhere((item) => item.id == id);
 
   test('money is a code, then a figure, with its sign before both', () {
-    expect(formatMoney(const MoneyViewData(560000)), 'PKR 5,600');
-    expect(formatMoney(usd(-2050)), '−USD 20.50');
-    expect(formatMoney(usd(2000), signed: true), '+USD 20');
-    expect(formatMoney(const MoneyViewData(35000, currency: 'SAR')), 'SAR 350');
+    expect(formatMoney(const MoneyViewData(560000)), joined('PKR 5,600'));
+    expect(formatMoney(usd(-2050)), joined('−USD 20.50'));
+    expect(formatMoney(usd(2000), signed: true), joined('+USD 20'));
+    expect(
+      formatMoney(const MoneyViewData(35000, currency: 'SAR')),
+      joined('SAR 350'),
+    );
     expect(
       rateWords(usd(2000), rupees(560000)),
-      'works out at PKR 280 per USD',
+      joined('works out at PKR 280 per USD'),
     );
     expect(
       rateWords(rupees(560000), usd(2000)),
-      'works out at PKR 280 per USD',
+      joined('works out at PKR 280 per USD'),
       reason: 'the dearer one is the unit, whichever was charged',
     );
     expect(rateWords(usd(0), rupees(560000)), isNull);
@@ -177,28 +181,31 @@ void main() {
 
       var money = model.moneyOf(entry);
       expect(money.state, CostState.waiting);
-      expect(formatMoney(money.lead), '−USD 20');
+      expect(formatMoney(money.lead), joined('−USD 20'));
       expect((money.beside, money.rate, money.asks), (null, null, 'PKR'));
       expect(money.accountId, on(model, 'Card'));
       expect(model.waitingEntries().single.id, entry.id);
       final review = model.waitingReviews.single;
       expect(review.reason, ReviewReason.unknownCost);
       expect(review.title, 'What did this take from Card?');
-      expect(review.description, startsWith('USD 20 is not in any balance'));
+      expect(
+        review.description,
+        startsWith(joined('USD 20 is not in any balance')),
+      );
 
       final preview = model.uiPreviewCost(entry.id, rupees(560000));
       expect(preview.balances.single.account, 'Card');
       expect(preview.balances.single.before.minorUnits, 10000000);
       expect(preview.balances.single.after.minorUnits, 9440000);
-      expect(preview.rate, 'works out at PKR 280 per USD');
+      expect(preview.rate, joined('works out at PKR 280 per USD'));
       expect((preview.correctedOn, preview.match), (null, null));
 
       final undo = await model.uiPriceTransaction(entry.id, rupees(560000));
       money = model.moneyOf(again(model, entry.id));
       expect(money.state, CostState.answered);
-      expect(formatMoney(money.lead), '−PKR 5,600');
-      expect(formatMoney(money.beside!), 'USD 20');
-      expect(money.rate, 'works out at PKR 280 per USD');
+      expect(formatMoney(money.lead), joined('−PKR 5,600'));
+      expect(formatMoney(money.beside!), joined('USD 20'));
+      expect(money.rate, joined('works out at PKR 280 per USD'));
       expect(model.waitingReviews, isEmpty);
 
       await undo();
@@ -213,7 +220,7 @@ void main() {
       expect(model.uiPreviewCost(second.id, rupees(290000)).unlike, isNull);
       expect(
         model.uiPreviewCost(second.id, rupees(2800000)).unlike,
-        'works out at PKR 280 per USD',
+        joined('works out at PKR 280 per USD'),
       );
     });
 
@@ -292,8 +299,8 @@ void main() {
     expect(model.waitingEntries(accountId: on(model, 'Wallet')), isEmpty);
     await model.uiPriceTransaction(entry.id, rupees(13750000));
     final money = model.moneyOf(again(model, entry.id));
-    expect(formatMoney(money.lead.absolute), 'USD 500');
-    expect(formatMoney(money.beside!), 'PKR 137,500');
+    expect(formatMoney(money.lead.absolute), joined('USD 500'));
+    expect(formatMoney(money.beside!), joined('PKR 137,500'));
   });
 
   test('two halves of one move are offered to each other', () async {

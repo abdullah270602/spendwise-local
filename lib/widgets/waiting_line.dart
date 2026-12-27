@@ -1,0 +1,77 @@
+import 'package:flutter/material.dart';
+
+import '../app/money_words.dart';
+import '../app/theme.dart';
+import '../features/shell/spendwise_view_model.dart';
+import 'glaze_kit.dart';
+import 'money_figure.dart';
+
+/// What answers a figure that is missing: what a payment cost, or what a move
+/// brought.
+String addWords(TransactionViewData entry) =>
+    entry.kind == TransactionKind.transfer ? 'Add amount' : 'Add cost';
+
+/// The words that ask for a missing figure, wherever they stand.
+TextStyle get addStyle => SpendWiseType.rowStrong.copyWith(
+  fontSize: 14.5,
+  color: SpendWiseColors.warning,
+);
+
+/// The one line that says a balance or a month leaves something out, and is
+/// the way to put it right.
+///
+/// [waiting] is never empty: a line saying that nothing waits is not shown.
+class WaitingLine extends StatelessWidget {
+  const WaitingLine({super.key, required this.waiting, required this.onTap});
+
+  final List<TransactionViewData> waiting;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final strong = SpendWiseType.rowStrong.copyWith(color: SpendWiseColors.fg);
+    final one = waiting.length == 1;
+    final action = waiting.every((it) => it.kind == TransactionKind.transfer)
+        ? 'Add amount'
+        : 'Add cost';
+    final money = waiting.first.amount.absolute;
+    final many =
+        '${waiting.length} '
+        '${action == 'Add amount' ? 'amounts' : 'payments'}';
+    final tail = one ? ' is not counted yet' : ' are not counted yet';
+    return Semantics(
+      button: true,
+      label: spoken('${one ? formatMoney(money) : many}$tail. $action'),
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Pressable(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: kMinInteractiveDimension,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      if (one)
+                        moneySpan(money, style: strong)
+                      else
+                        TextSpan(text: many, style: strong),
+                      TextSpan(text: tail),
+                    ],
+                  ),
+                  style: SpendWiseType.body,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Text(action, style: addStyle),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -30,7 +30,8 @@ String formatMinor(int minorUnits, {bool signed = false, bool cents = true}) =>
 ///
 /// The one place money is written in full. The code and never a sign, because
 /// "Rs" and "$" each belong to several countries and this app keeps more than
-/// one of them side by side.
+/// one of them side by side. A no-break space joins the two, so that a line
+/// never ends on the code and leaves its figure to start the next.
 String formatMoney(
   MoneyViewData money, {
   bool signed = false,
@@ -41,7 +42,7 @@ String formatMoney(
       : signed
       ? '+'
       : '';
-  return '$sign${money.currency} ${formatAmount(money, cents: cents)}';
+  return '$sign${money.currency}\u00A0${formatAmount(money, cents: cents)}';
 }
 
 /// What two figures for the same money work out at: "works out at PKR 280 per
@@ -56,7 +57,7 @@ String? rateWords(MoneyViewData a, MoneyViewData b) {
       ? (b.currency, a.currency, ratio)
       : (a.currency, b.currency, 1 / ratio);
   final said = formatAmount(MoneyViewData((rate * 100).round()));
-  return 'works out at $more $said per $per';
+  return 'works out at $more\u00A0$said per $per';
 }
 
 /// How many of [b]'s currency one of [a]'s came to, or null when either is
@@ -65,3 +66,35 @@ double? rateBetween(MoneyViewData a, MoneyViewData b) =>
     a.minorUnits == 0 || b.minorUnits == 0
     ? null
     : b.majorUnits.abs() / a.majorUnits.abs();
+
+/// [words] as they should be read out: "−USD 20" is "minus 20 US dollars".
+///
+/// A screen reader spells a code letter by letter and passes over a minus.
+/// Anything that is not money is left as it was, so a whole sentence can be
+/// handed over.
+String spoken(String words) => words
+    .replaceAllMapped(_named, (match) {
+      final [sign, code, figure] = match.groups([1, 2, 3]);
+      final said = _spokenCurrency(code!, one: figure == '1');
+      return '${sign == '−' ? 'minus ' : ''}$figure $said';
+    })
+    .replaceAllMapped(
+      RegExp(r'\bper ([A-Z]{3})\b'),
+      (match) => 'per ${_spokenCurrency(match[1]!, one: true)}',
+    );
+
+final _named = RegExp(r'([−+])?\b([A-Z]{3})[ \u00A0](\d(?:[\d,.]*\d)?)');
+
+String _spokenCurrency(String code, {required bool one}) {
+  final name = switch (code) {
+    'PKR' => 'Pakistani rupee',
+    'USD' => 'US dollar',
+    'SAR' => 'Saudi riyal',
+    _ => null,
+  };
+  return name == null
+      ? code
+      : one
+      ? name
+      : '${name}s';
+}
