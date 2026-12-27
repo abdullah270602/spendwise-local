@@ -17,12 +17,25 @@ void main() {
     expect(of('Google Some Game 650-'), 'google');
     expect(of('K-Electric bill'), 'k_electric');
     expect(of("McDonald's"), 'mcdonalds');
+    for (final name in [
+      'Claude',
+      'CLAUDE.AI SUBSCRIPTION',
+      'Claude Pro',
+      'Anthropic',
+      'ANTHROPIC, PBC',
+    ]) {
+      expect(of(name), 'claude', reason: name);
+    }
+    expect(of('HOSTINGER INTERNATIONAL'), 'hostinger');
+    expect(of('Hostinger.com'), 'hostinger');
+    expect(of('OPENROUTER, INC'), 'openrouter');
   });
 
   test('a person who shares part of a name is not a company', () {
     for (final name in [
       'Imtiaz Ahmed',
       'Naheed Bibi',
+      'Claude Martin',
       'Shellina',
       'Jazzy',
       '',

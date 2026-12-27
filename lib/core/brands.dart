@@ -20,7 +20,15 @@ const _brands = <String, List<String>>{
   'carrefour': ['carrefour'],
   'cheezious': ['cheezious'],
   'chughtai': ['chughtai lab', 'chughtais lab'],
-  'claude': ['claude ai', 'anthropic'],
+  'claude': [
+    'claude ai',
+    'claude pro',
+    'claude max',
+    'claude team',
+    'claude subscription',
+    'anthropic',
+    'google claude',
+  ],
   'cloudflare': ['cloudflare'],
   'cursor': ['cursor'],
   'daewoo': ['daewoo'],
@@ -40,6 +48,7 @@ const _brands = <String, List<String>>{
   'gourmet': ['gourmet'],
   'grok': ['grok', 'xai', 'x ai', 'spacexai', 'spacex ai', 'spacex xai'],
   'hevy': ['hevy', 'google hevy'],
+  'hostinger': ['hostinger'],
   'imtiaz': ['imtiaz super', 'imtiaz mega', 'imtiaz store'],
   'indrive': ['indrive', 'indriver'],
   'jalal_sons': ['jalal sons'],
@@ -103,6 +112,8 @@ String? brandAsset(String payee) {
       .where((word) => word.isNotEmpty)
       .take(4)
       .toList();
+  // On its own it is the company; with a surname it is somebody.
+  if (words case ['claude']) return 'assets/brands/claude.webp';
   // The longest spelling wins: Google One before Google.
   for (var n = words.length; n > 0; n--) {
     if (_bySpelling[words.take(n).join()] case final brand?) {
