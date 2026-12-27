@@ -114,8 +114,20 @@ void main() {
         report.exchangedMinor,
         report.movedMinor,
         report.keptMinor,
+        report.wholeMinor,
         '${report.byCategory} ${report.byMerchant}',
       ],
+      'report section': [
+        for (final item in ReportData.gather(
+          currency: currency,
+          request: report.request,
+          transactions: model.transactions,
+          accounts: model.accounts,
+          ownEntries: true,
+        ).transactions)
+          '${item.title} ${item.amount.currency} ${item.amount.minorUnits}',
+      ],
+      'exchanged with': '${exchangesIn(model, home)}',
       'loans': loans,
       'flow':
           '${model.flowOf(model.transactions).where((it) => it.currency == currency)}',
@@ -178,8 +190,15 @@ void main() {
     final a = open(plain), b = open(waiting);
     expect(b.waitingEntries(accountId: card.id), hasLength(1));
     for (final currency in ['PKR', 'USD', 'SAR']) {
-      final before = totals(plain, a, currency)..remove('running');
-      final after = totals(waiting, b, currency)..remove('running');
+      // It is on the lists, and in none of what they come to.
+      Map<String, Object?> sums(
+        LocalLedger ledger,
+        SpendWiseController model,
+      ) => totals(ledger, model, currency)
+        ..remove('running')
+        ..remove('report section');
+      final before = sums(plain, a);
+      final after = sums(waiting, b);
       expect(after, before);
     }
   });

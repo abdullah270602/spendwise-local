@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../app/currencies.dart';
 import '../../app/theme.dart';
 import '../../widgets/glaze_kit.dart';
 import '../accounts/wallet/accounts_wallet.dart';
@@ -94,6 +95,11 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
 
   /// Four stops over the live app, in the order money moves through it.
   void startWalkthrough() {
+    final several = widget.viewModel.keepsManyCurrencies;
+    final strip = several && widget.viewModel.homeShowsAllCurrencies
+        ? ' Under them is what you have in each currency. Tap one to turn '
+              'Home to it.'
+        : '';
     Spotlight.run(
       context,
       [
@@ -101,7 +107,8 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
           title: 'Home',
           body:
               'What is still yours, and what has gone, in coins. Drag across '
-              'them to go back through the days.',
+              'them to go back through the days.'
+              '$strip',
           rect: () => _navKey.currentState?.placeOf(0) ?? Rect.zero,
           onEnter: () => _selectPage(0),
         ),
@@ -124,7 +131,8 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
           title: 'Accounts',
           body:
               'Your wallet, a card for each account. Add the last digits and '
-              'alerts file themselves.',
+              'alerts file themselves.'
+              '${several ? ' Tap a total to see one currency.' : ''}',
           rect: () => _navKey.currentState?.placeOf(3) ?? Rect.zero,
           onEnter: () => _selectPage(3),
         ),

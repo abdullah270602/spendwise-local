@@ -55,6 +55,7 @@ If it can't figure something out, it'll ask you to review it.
 
 - Automatically tracks income and expenses.
 - Keeps track of multiple bank accounts, wallets and cash.
+- Keeps accounts in Pakistani rupees, US dollars or Saudi riyals, each with its own totals.
 - Detects duplicate transactions and transfers between your own accounts.
 - Tracks subscriptions, upcoming payments and price changes.
 - Separates savings from money available to spend.
@@ -83,6 +84,7 @@ This is something I wanted to get right.
 | I lent a friend Rs 5,000 | Tracks what they owe me. |
 | Someone sent me money to pass on to a relative | Excludes it from my available balance. |
 | I moved money into savings | Keeps it separate from my spending money. |
+| I turned rupees into dollars | Neither spending nor income. Each currency shows its own side. |
 
 <div align="center">
 <br>
@@ -93,6 +95,12 @@ This is something I wanted to get right.
 <img src="assets/screenshots/review.png" width="30%" alt="Review: a bank alert and a question about it">
 <br><br>
 </div>
+
+## More than one currency
+
+Bank, savings and cash accounts can each be kept in PKR, USD or SAR. You choose which one leads. Home and Insights show one currency at a time and Accounts gives each its own total, because adding rupees to dollars gives a number that means nothing.
+
+If you pay USD 20 with a rupee card and the alert doesn't say what it cost, SpendWise doesn't guess. It has no internet access and so no exchange rates. It asks you what the bank took, and until you answer, the payment isn't counted and says so.
 
 ## Privacy
 

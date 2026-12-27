@@ -83,6 +83,12 @@ A move with one side unknown already counts on the side that is known.
 
 **Changing an account's currency relabels it.** It is allowed only when every entry on the account already has a figure in the new one.
 
+**One currency at a time on screen.** Home, Insights and Accounts each hold which one they are showing. It is not saved, so they open on home, or on everything in the wallet's case. All of it appears only when accounts keep two currencies (`keepsManyCurrencies`); one foreign charge doesn't count. With one, the screens draw exactly what they drew before, and `test/one_currency_looks_as_it_did_test.dart` holds them to a recording of it. Never record that fixture again to make a change pass.
+
+**A figure never counts from one currency to another.** No amount of one is on the way to an amount of the other. Figures crossfade (`Turning` in `lib/widgets/currency_kit.dart`); only things with no currency of their own, the coins, the columns and the pill, travel.
+
+**The report has a section for each.** `ReportData.gather(ownEntries: true)` lists what moved that currency's accounts, and its side of an exchange. The home screen widget stays on the home currency.
+
 ## Loans and held money
 
 A debt records two separate facts: which way the money moved (`direction`), and whether it was ever the owner's (`held`).

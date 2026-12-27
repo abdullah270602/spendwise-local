@@ -144,7 +144,23 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'breakdown always adds up.\n\n'
         'Home shows a change over a window, never a balance, so it will not '
         'match Accounts and is not meant to: Accounts also carries '
-        'everything from before the window opened. Which stretch of time is '
+        'everything from before the window opened.\n\n'
+        'With accounts in more than one currency, Home shows one of them at '
+        'a time and always opens on your home currency. A strip under the '
+        'dots, "Available to spend", has what there is in each, the same '
+        'figures as Accounts. Tap one and everything on Home turns to that '
+        'currency; the large figure then reads "Left in" the month, because '
+        'the strip already says what is available. They are never added '
+        'together and nothing is converted. Money you turned from one '
+        'currency into another is not spending and did not come in: it has '
+        'a line of its own, such as "USD 100 exchanged from PKR 28,000". '
+        'Settings, Appearance, All currencies turns the strip off and leaves '
+        'the home currency alone. Which one leads is Home currency in '
+        'Settings; it changes the order, never an amount.\n\n'
+        'A payment made in a currency its account does not keep is in no '
+        'figure until you say what it cost. Home says so in one line, "USD '
+        '20 is not counted yet", with "Add cost" beside it.\n\n'
+        'Which stretch of time is '
         'yours to choose. A calendar month holds nearly nothing on the 1st '
         'and is full after payday; if you are paid on the 3rd, then on the '
         '1st the money you are spending arrived four weeks ago. Options '
@@ -187,6 +203,12 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         right: 'What you have now, from before it and all.',
       ),
       const HelpProse('The two are meant to differ.'),
+      const HelpHeading('More than one currency'),
+      const HelpProse(
+        'One at a time, your home currency first. Tap another in the strip '
+        'and all of Home turns to it. Nothing is added together or converted.',
+      ),
+      const HelpWhere('Settings · Home currency'),
       const HelpHeading('Savings'),
       const HelpProse(
         'Leave them out of the figure, name them on their own, or keep them '
@@ -227,6 +249,11 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'payments it read the amount of but not the direction. Or drop '
         'them, for the ones that were never transactions: a promotion, a '
         'balance notice, a delivery text.\n\n'
+        'A payment in another currency is a question too: "What did this USD '
+        '20 cost?", because the alert does not say what it took from your '
+        'account. "Add cost" asks for the amount. "I don\'t know yet" takes '
+        'it out of Review for good, and it goes on waiting in Ledger, on its '
+        'account and on Home.\n\n'
         'Dropping offers Undo for a few seconds. Nothing is erased either '
         'way: a dropped alert is set aside, not deleted.\n\n'
         'What the answer reports is counted, not assumed. If some of the '
@@ -243,6 +270,11 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'and leaves when nothing is.',
       ),
       const HelpWhere('Settings · Review'),
+      const HelpHeading('In another currency'),
+      const HelpProse(
+        'It asks what the payment took from your account. Not sure yet? It '
+        'waits, uncounted, in Ledger and on Home.',
+      ),
       const HelpHeading('Entry by entry'),
       const HelpExample(
         framed: false,
@@ -289,6 +321,22 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'and you can add your own categories at the bottom of it. The kind '
         'is where money read as spending becomes income, or a move between '
         'your own accounts.\n\n'
+        'A payment in a currency its account does not keep, such as dollars '
+        'on a rupee card, reads "Not counted yet". SpendWise has no exchange '
+        'rates and will not guess one, so it changes no balance and no total '
+        'until you say what it took. "Add cost", beside it in Ledger and on '
+        'the entry, asks for that amount and shows what the balance becomes. '
+        'If the figure is five times away from last time it asks whether a '
+        'zero is missing, and if the account already has an entry for exactly '
+        'that amount it asks whether the two are the same payment. After '
+        'that the entry counts in the account\'s currency and keeps what was '
+        'charged beside it. Tap either to change it. While any wait, the '
+        'filter sheet has "Not counted yet".\n\n'
+        'A move between accounts in two currencies is an Exchange: neither '
+        'spending nor income. The entry has what left and what arrived, and '
+        'you give the one the alert did not. With accounts in several '
+        'currencies, Ledger gives each its own balance and its own money in '
+        'and out, and never a sum of them.\n\n'
         'An entry SpendWise was unsure of asks to be confirmed at the top. '
         'It already counts in the month while it waits.\n\n'
         'Filing a person or shop under a category files the next one from '
@@ -319,6 +367,17 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       const HelpProse(
         'Your own categories go at the bottom of the picker, and stay. Filing '
         'a payee teaches the next one, unless you switch that off.',
+      ),
+      const HelpHeading('Paid in another currency'),
+      const HelpContrast(
+        leftLabel: 'Not counted yet',
+        left: 'USD 20. In no balance and no total.',
+        rightLabel: 'After Add cost',
+        right: 'PKR 5,600, with USD 20 kept beside it.',
+      ),
+      const HelpProse(
+        'Give what your bank took, fees and tax too. SpendWise has no '
+        'exchange rates and will not guess one.',
       ),
       const HelpHeading('Finding one'),
       const HelpProse(
@@ -370,11 +429,17 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'becomes spending when you say what it bought, because a banknote '
         'changing hands sends no alert to read. Nothing ever takes money out '
         'of Cash on its own. '
-        'A payment in a currency the account does not keep, such as dollars '
-        'on a rupee card, changes no balance and no total until you say what '
-        'it cost, because SpendWise has no exchange rates and will not guess '
-        'one. The account says how many are waiting, and the entry has '
-        '"Enter what it cost". '
+        'Every account is kept in one currency: Pakistani rupees, US dollars '
+        'or Saudi riyals. That goes for savings and cash as well, and dollars '
+        'drawn from a dollar account go into a cash account of their own. '
+        'With more than one currency, each has its own total over the wallet, '
+        'and tapping one shows only its cards; tap it again, or "Show all", '
+        'for the rest. The currency is chosen when an account is added. It '
+        'can be put right later from the account\'s settings, and only if '
+        'every entry already has an amount in the new one: this renames what '
+        'the numbers are, it converts nothing. Otherwise add a second '
+        'account. A payment the account cannot count yet, such as dollars on '
+        'a rupee card, is listed on its page with "Add cost". '
         'When a '
         'balance drifts from what the bank says, correcting it writes a '
         'Balance adjustment entry for the difference rather than quietly '
@@ -400,6 +465,11 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'Every account is a card, largest balance first, with cash at the '
         'back and savings in their own pouch. Tap a card for its page, take '
         'them all out, or tuck them in with the button at the top.',
+      ),
+      const HelpHeading('Currencies'),
+      const HelpProse(
+        'An account keeps rupees, dollars or riyals, and each has its own '
+        'total. Tap a total to see only its cards.',
       ),
       const HelpHeading('Icons'),
       const HelpProse(
@@ -442,7 +512,9 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'that brought it, so a loan half home reads differently from one '
         'nobody has paid into. Cash that '
         'never touched a bank has no entry to attach, so it is recorded as '
-        'an amount on the loan alone. None of the three '
+        'an amount on the loan alone. A loan is settled in the currency it '
+        'was made in; one repaid in another asks how much of it that '
+        'covered. None of the three '
         'counts as spending, because counting them would say you spent money '
         'that was never yours to spend. Anything filed under the wrong one '
         'can be re-filed later from the same sheet, keeping its amount, date '
@@ -519,7 +591,11 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'both are compared against the same number of days in the week or '
         'month before, so early in a month you are not shown a collapse in '
         'spending that is really just a shorter stretch of days. Moves '
-        'between your own accounts are left out. Every choice shows a live '
+        'between your own accounts are left out, and so is money exchanged '
+        'from one currency into another. With accounts in several '
+        'currencies, a switch beside the period chooses which one all of '
+        'this is about; it opens on your home currency. If a payment is '
+        'waiting for its cost, the foot says what is left out. Every choice shows a live '
         'preview drawn from your own figures, in Settings under Appearance '
         'or at the foot of Insights itself. Under the three is a row that '
         'opens Subscriptions, which can be turned off in the same place.',
@@ -540,6 +616,10 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       const HelpProse(
         'This period against the one before, over the same number of days. '
         'Three days are never compared with a whole month. Off until you ask.',
+      ),
+      const HelpProse(
+        'With accounts in several currencies, the switch at the top chooses '
+        'which one you are reading.',
       ),
       const HelpWhere('Settings · Appearance · What Insights shows'),
     ],
@@ -565,7 +645,11 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'The large figure is what they cost a month together, at the price '
         'each last took. A yearly one counts as a twelfth of its price and a '
         'weekly one as 52 weeks spread over twelve months. Different '
-        'currencies are shown side by side and never added together.\n\n'
+        'currencies are shown side by side and never added together. One '
+        'charged in another currency is known by what it charges: USD 20 a '
+        'month stays USD 20, with what it last took from your account under '
+        'it. That moves with the bank\'s rate, so it is never called a price '
+        'rise; only a change in what is charged is.\n\n'
         'Under it is a calendar of five weeks, starting with this one, with '
         'each subscription as a coin on the day it is expected. Drag across '
         'it, or tap a day, and the figure becomes what renews that day. '
@@ -606,6 +690,10 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       const HelpProse(
         'The days come from earlier payments, so one can be a day or two out.',
       ),
+      const HelpProse(
+        'One charged in dollars is listed in dollars, with what it last took '
+        'from your account under it.',
+      ),
       const HelpHeading('When one does not come'),
       const HelpContrast(
         leftLabel: 'Not seen',
@@ -629,7 +717,9 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'A spending report is a PDF of a month, a '
         'quarter or any range you pick, opening with the drawing you read '
         'best (the ribbon, the dial, the desk or the trace), made on '
-        'the phone and saved to a file you choose. An export is the whole '
+        'the phone and saved to a file you choose. With accounts in several '
+        'currencies, each has its own pages, home currency first, and an '
+        'exchange is listed on both sides. An export is the whole '
         'ledger as CSV or JSON, filtered by date, account, kind or category, '
         'optionally including the raw alert behind every entry. Nothing is '
         'uploaded to produce either one, and nothing here is locked in.',
@@ -637,7 +727,8 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       const HelpHeading('A PDF you can hand over'),
       const HelpProse(
         'A month, a quarter or any range. It opens with the drawing you '
-        'choose, and every entry follows underneath. Made on the phone.',
+        'choose, and every entry follows underneath. Each currency has its '
+        'own pages. Made on the phone.',
       ),
       const HelpWhere('Settings · Spending report'),
       const HelpHeading('The whole thing, as data'),

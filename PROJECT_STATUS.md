@@ -1,6 +1,6 @@
 # SpendWise project handoff
 
-Last updated: 2026-12-25
+Last updated: 2026-12-27
 
 ## Current release
 
@@ -25,7 +25,9 @@ Last updated: 2026-12-25
 
 ## Unreleased: several currencies
 
-On `currency/own-and-foreign`, not shipped. Accounts can keep PKR, USD or SAR;
+On `currency/own-and-foreign` (the money layer, Ledger, entries, Review,
+loans, subscriptions) and `currency/home-and-accounts` (Home, Accounts,
+Insights, the report, onboarding, settings, the manual), not shipped. Accounts can keep PKR, USD or SAR;
 `ARCHITECTURE.md` has the rules. The ledger gains two nullable columns,
 `transactions.other_amount_minor` and `other_currency`, and no existing row is
 rewritten. `test/an_upgrade_leaves_every_row_alone_test.dart` opens a ledger
@@ -34,6 +36,14 @@ column. `test/no_currency_leaks_into_another_test.dart` compares every total
 in one currency with the same ledger holding only that one: **add any new
 total to it.** Undo for a cost or a join lasts as long as the message that
 offers it; nothing is stored to undo it later.
+
+Two switches decide what a screen shows: `keepsManyCurrencies` (accounts in two
+currencies) and the owner's `home_currencies` preference. A ledger in one
+currency must look as it always did: `test/one_currency_looks_as_it_did_test.dart`
+holds Home, Accounts and Insights to a recording made before this work.
+Onboarding asks which currency leads; its word budget is still held by
+`test/onboarding_test.dart`. Of the README screenshots, `entry.png` is stale:
+the currency now stands in front of an entry's headline figure.
 
 ## Known reliability issues
 
