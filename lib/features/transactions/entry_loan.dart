@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../app/currencies.dart';
 import '../../app/theme.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
@@ -69,7 +70,7 @@ class AttachedLoan extends StatelessWidget {
               spacing: 7,
               children: [
                 Text(
-                  formatAmount(debt.outstanding),
+                  viewModel.wordsFor(debt.outstanding),
                   style: SpendWiseType.amount.copyWith(
                     color: toneForDebtKind(debt.kind),
                   ),
@@ -79,7 +80,7 @@ class AttachedLoan extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 14),
-          LoanShare(debt: debt),
+          LoanShare(viewModel: viewModel, debt: debt),
           if (paidInto) ...[
             const SizedBox(height: 4),
             Text(switch (debt.kind) {
@@ -147,13 +148,13 @@ class AttachedLoan extends StatelessWidget {
             DateFormat('d MMM').format(item.occurredAt.toLocal()),
             if (item.id == entry.id) 'this entry',
           ].join(', '),
-          figure: formatAmount(item.amount),
+          figure: viewModel.wordsFor(item.amount),
           lit: item.id == entry.id,
         ),
       if (debt.settledByHand.minorUnits > 0)
         _Payment(
           label: 'Recorded by hand',
-          figure: formatAmount(debt.settledByHand),
+          figure: viewModel.wordsFor(debt.settledByHand),
         ),
     ];
   }
@@ -233,13 +234,13 @@ class LoanSuggestion extends StatelessWidget {
           // The reason is on screen because a suggestion nobody can check is
           // an assertion, and this one takes money out of the month.
           Text(
-            '${formatAmount(debt.outstanding)} is ${openWord(debt.kind)}. '
+            '${viewModel.wordsFor(debt.outstanding)} is ${openWord(debt.kind)}. '
             'Suggested because ${match.reason}.',
             style: SpendWiseType.body,
           ),
           if (debt.isPartlyPaid) ...[
             const SizedBox(height: 14),
-            LoanShare(debt: debt),
+            LoanShare(viewModel: viewModel, debt: debt),
           ],
           const SizedBox(height: 16),
           PrimaryAction(

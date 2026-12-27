@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../app/currencies.dart';
 import '../../app/failure_text.dart';
 import '../../app/theme.dart';
 import '../../core/money.dart';
 import '../../widgets/glaze_kit.dart';
+import '../../widgets/money_figure.dart';
 import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
 import '../transactions/entry_parts.dart';
@@ -113,7 +115,11 @@ class _MarkLoanSheetState extends State<_MarkLoanSheet> {
         'It is not yours, so it stays out of what you can spend.',
     },
     children: [
-      _Answer(amount: widget.transaction.amount, tone: toneForDebtKind(kind)),
+      _Answer(
+        viewModel: widget.viewModel,
+        amount: widget.transaction.amount,
+        tone: toneForDebtKind(kind),
+      ),
       const SizedBox(height: 20),
       Eyebrow(kind.partyLabel),
       const SizedBox(height: 8),
@@ -169,8 +175,14 @@ class _MarkLoanSheetState extends State<_MarkLoanSheet> {
 
 /// The amount a sheet is about, as its largest line.
 class _Answer extends StatelessWidget {
-  const _Answer({required this.amount, required this.tone, this.caption});
+  const _Answer({
+    required this.viewModel,
+    required this.amount,
+    required this.tone,
+    this.caption,
+  });
 
+  final SpendWiseViewModel viewModel;
   final MoneyViewData amount;
   final Color tone;
   final String? caption;
@@ -179,14 +191,20 @@ class _Answer extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
-        child: AnimatedMinor(
-          amount.minorUnits.abs(),
+      if (amount.currency != viewModel.homeCurrency)
+        MoneyFigure(
+          amount.absolute,
           style: SpendWiseType.figure.copyWith(color: tone),
+        )
+      else
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: AnimatedMinor(
+            amount.minorUnits.abs(),
+            style: SpendWiseType.figure.copyWith(color: tone),
+          ),
         ),
-      ),
       if (caption case final line?) ...[
         const SizedBox(height: 4),
         Text(line, style: SpendWiseType.body),
@@ -245,6 +263,7 @@ class _DebtSheetState extends State<_DebtSheet> {
       },
       children: [
         _Answer(
+          viewModel: widget.viewModel,
           amount: left > 0 ? current.outstanding : current.principal,
           tone: current.isSettled
               ? SpendWiseColors.dim
@@ -257,7 +276,7 @@ class _DebtSheetState extends State<_DebtSheet> {
               : 'Settled${_closedOn(current)}',
         ),
         const SizedBox(height: 18),
-        LoanShare(debt: current),
+        LoanShare(viewModel: widget.viewModel, debt: current),
         if (note.isNotEmpty) ...[
           const SizedBox(height: 14),
           Text(
@@ -396,7 +415,7 @@ class _DebtSheetState extends State<_DebtSheet> {
             'What went out stays out.',
         children: [
           PrimaryAction(
-            label: 'Write off ${formatAmount(debt.outstanding)}',
+            label: 'Write off ${widget.viewModel.wordsFor(debt.outstanding)}',
             onPressed: () => Navigator.pop(sheet, true),
           ),
         ],
@@ -546,6 +565,7 @@ class _SettleFromEntrySheetState extends State<_SettleFromEntrySheet> {
                 'comes off the loan.',
       children: [
         _Answer(
+          viewModel: widget.viewModel,
           amount: widget.transaction.amount,
           tone: selected == null
               ? SpendWiseColors.fg
@@ -559,7 +579,7 @@ class _SettleFromEntrySheetState extends State<_SettleFromEntrySheet> {
                 ? '${loan.kind.categoryName} on '
                       '${DateFormat('d MMM').format(loan.openedAt)}'
                 : 'Suggested: ${reasons[loan.id]}',
-            trailing: formatAmount(loan.outstanding),
+            trailing: widget.viewModel.wordsFor(loan.outstanding),
             tone: toneForDebtKind(loan.kind),
             selected: loan.id == chosen,
             onTap: () => setState(() => chosen = loan.id),
@@ -573,9 +593,9 @@ class _SettleFromEntrySheetState extends State<_SettleFromEntrySheet> {
                   child: Text(
                     byHand
                         ? 'This replaces the '
-                              '${formatAmount(selected.settledByHand)} you '
+                              '${widget.viewModel.wordsFor(selected.settledByHand)} you '
                               'recorded on this loan by hand.'
-                        : 'That is ${formatMinor(over)} more than is still '
+                        : 'That is ${widget.viewModel.wordsFor(MoneyViewData(over, currency: amount!.currency))} more than is still '
                               'out. All of it stops counting as '
                               '${incoming ? 'income' : 'spending'}, and the '
                               'loan closes.',
@@ -712,7 +732,7 @@ class _MatchingEntries extends StatelessWidget {
                     ),
                     const SizedBox(width: 12),
                     Text(
-                      formatAmount(entry.amount),
+                      viewModel.wordsFor(entry.amount),
                       style: SpendWiseType.rowStrong,
                     ),
                   ],

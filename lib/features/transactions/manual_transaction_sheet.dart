@@ -16,6 +16,8 @@ import '../../widgets/shape_kit.dart';
 import '../accounts/account_mark.dart';
 import '../debts/debt_sheets.dart';
 import '../shell/spendwise_view_model.dart';
+import 'cost_sheet.dart';
+import 'entry_parts.dart';
 
 class ManualTransactionSheet extends StatefulWidget {
   const ManualTransactionSheet({super.key, required this.viewModel});
@@ -28,6 +30,7 @@ class _ManualTransactionSheetState extends State<ManualTransactionSheet> {
   final formKey = GlobalKey<FormState>();
   final title = TextEditingController();
   final amount = TextEditingController();
+  final arrived = TextEditingController();
   final note = TextEditingController();
   TransactionKind kind = TransactionKind.expense;
   String? accountId;
@@ -35,12 +38,23 @@ class _ManualTransactionSheetState extends State<ManualTransactionSheet> {
   /// The currency of the account this entry is being filed against, so
   /// the field is labelled and parsed as the same thing. It used to be
   /// labelled with the account's currency and parsed as rupees.
-  String get _currency =>
-      widget.viewModel.accounts
-          .where((account) => account.id == accountId)
-          .firstOrNull
-          ?.currency ??
-      widget.viewModel.homeCurrency;
+  String get _currency => _keeps(accountId) ?? widget.viewModel.homeCurrency;
+
+  String? _keeps(String? id) => widget.viewModel.accounts
+      .where((account) => account.id == id)
+      .firstOrNull
+      ?.currency;
+
+  /// The currency this arrives in, where that is not the one it left in. No
+  /// rate here could turn one into the other, so what arrived is asked too.
+  String? get _arrivesIn => switch (_keeps(toAccountId)) {
+    final to?
+        when kind == TransactionKind.transfer &&
+            toAccountId != accountId &&
+            to != _currency =>
+      to,
+    _ => null,
+  };
   String? toAccountId;
   String category = 'Other';
   bool saving = false;
@@ -61,6 +75,7 @@ class _ManualTransactionSheetState extends State<ManualTransactionSheet> {
   void dispose() {
     title.dispose();
     amount.dispose();
+    arrived.dispose();
     note.dispose();
     super.dispose();
   }
@@ -99,6 +114,7 @@ class _ManualTransactionSheetState extends State<ManualTransactionSheet> {
                       _AmountField(
                         controller: amount,
                         currency: _currency,
+                        named: widget.viewModel.keepsManyCurrencies,
                         validator: (value) {
                           final parsed = Money.tryParseTyped(
                             value ?? '',
@@ -142,6 +158,21 @@ class _ManualTransactionSheetState extends State<ManualTransactionSheet> {
                                     : null,
                               )
                             : const SizedBox(width: double.infinity),
+                      ),
+                      Reveal(
+                        child: _arrivesIn == null
+                            ? null
+                            : _Line.typed(
+                                label: 'Arrived',
+                                controller: arrived,
+                                hint: 'If you know it',
+                                currency: _arrivesIn,
+                                validator: () =>
+                                    arrived.text.trim().isNotEmpty &&
+                                        _arrived == null
+                                    ? 'Enter a positive amount'
+                                    : null,
+                              ),
                       ),
                       _Line(
                         label: 'Category',
@@ -230,6 +261,15 @@ class _ManualTransactionSheetState extends State<ManualTransactionSheet> {
     );
   }
 
+  MoneyViewData? get _arrived {
+    final currency = _arrivesIn;
+    if (currency == null) return null;
+    final typed = Money.tryParseTyped(arrived.text, currency: currency);
+    return typed == null || typed.isZero || typed.isNegative
+        ? null
+        : MoneyViewData(typed.minorUnits, currency: currency);
+  }
+
   String? _accountName(String? id) => widget.viewModel.accounts
       .where((account) => account.id == id)
       .firstOrNull
@@ -272,6 +312,10 @@ class _ManualTransactionSheetState extends State<ManualTransactionSheet> {
                 if (!destination || account.id != accountId)
                   ChoiceRow(
                     title: account.name,
+                    // Which one is chosen decides what is being typed.
+                    detail: widget.viewModel.keepsManyCurrencies
+                        ? account.currency
+                        : null,
                     leading: AccountMark(
                       viewModel: widget.viewModel,
                       account: account,
@@ -296,6 +340,7 @@ class _ManualTransactionSheetState extends State<ManualTransactionSheet> {
       amount.text,
       currency: _currency,
     )!.minorUnits;
+    final before = {for (final item in widget.viewModel.transactions) item.id};
     try {
       await widget.viewModel.saveManualTransaction(
         ManualTransactionDraft(
@@ -310,25 +355,26 @@ class _ManualTransactionSheetState extends State<ManualTransactionSheet> {
         ),
       );
       if (!mounted) return;
-      if (lending && kind != TransactionKind.transfer) {
-        // The entry has just been written, so the reloaded ledger holds it.
-        // Matched on what was typed rather than on an id, because saving
-        // does not hand one back and widening that signature would reach
-        // every fake that implements the plain view model.
+      final landed = _arrived;
+      if (landed != null || lending && kind != TransactionKind.transfer) {
+        // The one that was not there before. Saving does not hand it back, and
+        // widening that signature would reach every fake that implements the
+        // plain view model.
         final saved = widget.viewModel.transactions
-            .where(
-              (item) =>
-                  item.amount.minorUnits.abs() == units.abs() &&
-                  item.occurredAt == occurredAt &&
-                  item.title == title.text.trim(),
-            )
+            .where((item) => !before.contains(item.id))
             .firstOrNull;
         if (saved != null) {
-          await markAsLoan(
-            context,
-            viewModel: widget.viewModel,
-            transaction: saved,
-          );
+          // It is written. Nothing turns behind the question that follows.
+          setState(() => saving = false);
+          if (landed != null) {
+            await _land(saved, landed);
+          } else {
+            await markAsLoan(
+              context,
+              viewModel: widget.viewModel,
+              transaction: saved,
+            );
+          }
           if (!mounted) return;
         }
       }
@@ -341,6 +387,18 @@ class _ManualTransactionSheetState extends State<ManualTransactionSheet> {
           content: Text(failureText('Could not save transaction', error)),
         ),
       );
+    }
+  }
+
+  /// Says what arrived. Asked about first where the money may already be
+  /// counted: in a balance put right since, or in an entry of its own.
+  Future<void> _land(TransactionViewData saved, MoneyViewData landed) async {
+    final model = widget.viewModel;
+    final preview = model.uiPreviewCost(saved.id, landed);
+    if (preview.correctedOn == null && preview.matches.isEmpty) {
+      await model.uiPriceTransaction(saved.id, landed);
+    } else {
+      await askCost(context, model, saved, given: landed);
     }
   }
 
@@ -382,11 +440,15 @@ class _AmountField extends StatelessWidget {
   const _AmountField({
     required this.controller,
     required this.currency,
+    required this.named,
     required this.validator,
   });
 
   final TextEditingController controller;
   final String currency;
+
+  /// Whether the currency leads, as it does wherever there are several.
+  final bool named;
   final FormFieldValidator<String> validator;
 
   @override
@@ -398,7 +460,7 @@ class _AmountField extends StatelessWidget {
       valueListenable: controller,
       builder: (context, value, _) {
         // Shrinks as it grows, so the whole number is always on screen.
-        final room = MediaQuery.sizeOf(context).width * .82 - 48;
+        final room = MediaQuery.sizeOf(context).width * .82 - (named ? 88 : 48);
         final size = (room / math.max(1, value.text.length) / .66).clamp(
           26.0,
           SpendWiseType.hero.fontSize!,
@@ -424,7 +486,11 @@ class _AmountField extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 76),
             hintText: '0',
             hintStyle: SpendWiseType.hero.copyWith(color: SpendWiseColors.edge),
-            suffixText: currency,
+            prefixText: named ? '$currency ' : null,
+            prefixStyle: SpendWiseType.lead.copyWith(
+              color: SpendWiseColors.dim,
+            ),
+            suffixText: named ? null : currency,
             suffixStyle: SpendWiseType.lead.copyWith(
               color: SpendWiseColors.dim,
             ),
@@ -496,12 +562,14 @@ class _Line extends StatelessWidget {
     required this.onTap,
     this.validator,
   }) : controller = null,
+       currency = null,
        hint = '';
 
   const _Line.typed({
     required this.label,
     required TextEditingController this.controller,
     required this.hint,
+    this.currency,
     this.validator,
   }) : value = null,
        onTap = null;
@@ -511,6 +579,9 @@ class _Line extends StatelessWidget {
   final VoidCallback? onTap;
   final TextEditingController? controller;
   final String hint;
+
+  /// Set when it is a figure being typed, and says which currency it is in.
+  final String? currency;
   final String? Function()? validator;
 
   @override
@@ -522,7 +593,7 @@ class _Line extends StatelessWidget {
         child: Row(
           children: [
             Text(
-              label,
+              [label, ?currency].join(' in '),
               style: SpendWiseType.row.copyWith(color: SpendWiseColors.dim),
             ),
             const SizedBox(width: 16),
@@ -543,6 +614,14 @@ class _Line extends StatelessWidget {
                       controller: controller,
                       textAlign: TextAlign.end,
                       textCapitalization: TextCapitalization.sentences,
+                      inputFormatters: [
+                        if (currency != null) GroupedAmountFormatter(),
+                      ],
+                      keyboardType: currency == null
+                          ? null
+                          : const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
                       style: SpendWiseType.row.copyWith(
                         color: SpendWiseColors.fg,
                       ),

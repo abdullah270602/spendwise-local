@@ -25,6 +25,9 @@ typedef _Answer = ({MoneyViewData cost, bool alreadyInBalance, String? join});
 /// still waiting, a cost to put right, or either side of an exchange, which is
 /// the only entry that has to say which [currency] is meant.
 ///
+/// [given] is a figure already typed somewhere else, where saving it at once
+/// could count the same money twice.
+///
 /// Returns the entry that now holds the money, which after joining two may be
 /// the other one, or null when nothing was saved.
 Future<String?> askCost(
@@ -32,6 +35,7 @@ Future<String?> askCost(
   SpendWiseViewModel viewModel,
   TransactionViewData entry, {
   String? currency,
+  MoneyViewData? given,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
   final answer = await showEntrySheet<_Answer>(
@@ -41,6 +45,7 @@ Future<String?> askCost(
       entry: entry,
       currency:
           currency ?? viewModel.moneyOf(entry).asks ?? entry.amount.currency,
+      given: given,
     ),
   );
   return switch (answer) {
@@ -128,6 +133,7 @@ class CostSheet extends StatefulWidget {
     required this.viewModel,
     required this.entry,
     required this.currency,
+    this.given,
   });
 
   final SpendWiseViewModel viewModel;
@@ -135,6 +141,7 @@ class CostSheet extends StatefulWidget {
 
   /// The currency being asked for.
   final String currency;
+  final MoneyViewData? given;
 
   @override
   State<CostSheet> createState() => _CostSheetState();
@@ -146,7 +153,7 @@ class _CostSheetState extends State<CostSheet> {
       ? null
       : widget.entry.figureIn(widget.currency);
   late final _amount = () {
-    final text = switch (_was) {
+    final text = switch (_was ?? widget.given) {
       final it? => typedAmount(
         Money(minorUnits: it.minorUnits, currency: it.currency),
       ),

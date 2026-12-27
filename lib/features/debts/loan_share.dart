@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../app/currencies.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
-import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
 
 /// The colour a debt kind is drawn in, wherever one is drawn.
@@ -30,8 +30,9 @@ String backWord(DebtKind kind) => switch (kind) {
 
 /// How much of a loan is home, and the figures it is drawn from.
 class LoanShare extends StatelessWidget {
-  const LoanShare({super.key, required this.debt});
+  const LoanShare({super.key, required this.viewModel, required this.debt});
 
+  final SpendWiseViewModel viewModel;
   final DebtViewData debt;
 
   /// The share of the bar that is filled, which is the true one except at the
@@ -82,9 +83,9 @@ class LoanShare extends StatelessWidget {
         Text(
           settled <= 0
               ? 'Nothing ${backWord(debt.kind)} yet, '
-                    'of ${formatAmount(debt.principal)}'
-              : '${formatAmount(debt.settled)} of '
-                    '${formatAmount(debt.principal)} ${backWord(debt.kind)}',
+                    'of ${viewModel.wordsFor(debt.principal)}'
+              : '${viewModel.wordsFor(debt.settled)} of '
+                    '${viewModel.wordsFor(debt.principal)} ${backWord(debt.kind)}',
           style: SpendWiseType.meta,
         ),
       ],

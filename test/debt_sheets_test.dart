@@ -244,6 +244,9 @@ void main() {
 /// this test.
 class _FakeViewModel extends ChangeNotifier
     implements SpendWiseAdvancedViewModel {
+  @override
+  String? viewPreference(String key) => key == 'home_currency' ? 'PKR' : null;
+
   // ignore: prefer_initializing_formals
   _FakeViewModel({required List<DebtViewData> debts}) : _debts = debts;
 
