@@ -173,6 +173,7 @@ const _rules = <_CategoryRule>[
     'claude ai',
     'google one',
     'hostinger',
+    'ionos',
     'godaddy',
     'go daddy',
     'namecheap',

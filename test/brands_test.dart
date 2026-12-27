@@ -29,6 +29,31 @@ void main() {
     expect(of('HOSTINGER INTERNATIONAL'), 'hostinger');
     expect(of('Hostinger.com'), 'hostinger');
     expect(of('OPENROUTER, INC'), 'openrouter');
+    for (final (name, brand) in [
+      ('GOOGLE *YouTubePremium', 'youtube'),
+      ('YouTube Premium', 'youtube'),
+      ('Google YouTube Music', 'youtube_music'),
+      ('Google One', 'google_one'),
+      ('ENGINE', 'engine'),
+      ('ENGINE LAHORE PK', 'engine'),
+      ('ELO', 'elo'),
+      ('Elo Karachi', 'elo'),
+      ('Export Leftovers', 'elo'),
+      ('IONOS Inc', 'ionos'),
+      ('Indrive', 'indrive'),
+      ('Junaid Jamshed', 'junaid_jamshed'),
+      ('Gul Ahmed Textile Mills', 'gul_ahmed'),
+      ('PANDA RIYADH', 'panda'),
+      ('Al Baik', 'albaik'),
+      ('STC Pay', 'stc'),
+      ('Zain KSA', 'zain'),
+      ('Tamara', 'tamara'),
+      ('Amazon Web Services', 'aws'),
+      ('Amazon', 'amazon'),
+      ('Foodpanda', 'foodpanda'),
+    ]) {
+      expect(of(name), brand, reason: name);
+    }
   });
 
   test('a person who shares part of a name is not a company', () {
@@ -36,6 +61,18 @@ void main() {
       'Imtiaz Ahmed',
       'Naheed Bibi',
       'Claude Martin',
+      'Gul Ahmed',
+      'Zain',
+      'Zain Ali',
+      'Tamara Lopez',
+      'Jarir Hassan',
+      'Nishat Fatima',
+      'Lulu',
+      'Engine oil change',
+      'Panda toys',
+      'Pakistan Railways',
+      'Railway Booking',
+      'Extra charges',
       'Shellina',
       'Jazzy',
       '',
