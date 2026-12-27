@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/currencies.dart';
 import '../../app/failure_text.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
@@ -230,7 +231,7 @@ class _AddSheet extends StatefulWidget {
 }
 
 class _AddSheetState extends _SheetState<_AddSheet> {
-  static const _currency = 'PKR';
+  late final _currency = widget.viewModel.homeCurrency;
 
   final _name = TextEditingController();
   final _balance = TextEditingController();

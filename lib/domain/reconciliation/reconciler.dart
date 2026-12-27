@@ -20,7 +20,7 @@ final class Reconciler {
     this.duplicateWindow = const Duration(minutes: 3),
     this.transferWindow = const Duration(minutes: 10),
     this.ownIdentity = const OwnIdentity(),
-    this.cashAccountId,
+    this.cashFor = const {},
     this.cashRoutingFrom,
     this.ownAccountTransferWindow = const Duration(hours: 48),
   });
@@ -39,12 +39,13 @@ final class Reconciler {
   /// confidence within the normal window only.
   final OwnIdentity ownIdentity;
 
-  /// Where withdrawn cash lands, when the ledger keeps a cash account.
+  /// Where cash withdrawn from each account lands: the cash account in the
+  /// currency that account keeps.
   ///
-  /// Null means the owner has no cash account, and a withdrawal stays what it
-  /// has always been: an expense. Nothing here creates one -- the reconciler
-  /// reads a ledger, it does not shape it.
-  final String? cashAccountId;
+  /// An account missing here has no cash account to land in, and a withdrawal
+  /// from it stays what it has always been: an expense. Nothing here creates
+  /// one -- the reconciler reads a ledger, it does not shape it.
+  final Map<String, String> cashFor;
 
   /// The moment cash started being tracked, and the reason this is not simply
   /// "route every withdrawal".
@@ -58,7 +59,7 @@ final class Reconciler {
   final DateTime? cashRoutingFrom;
 
   bool _routesToCash(EventCandidate item) {
-    final cash = cashAccountId;
+    final cash = cashFor[item.accountId];
     final from = cashRoutingFrom;
     if (cash == null || from == null) return false;
     if (item.type != CandidateType.cashWithdrawal) return false;
@@ -416,7 +417,8 @@ final class Reconciler {
   /// amount and a second payment out of the same account. Five conditions,
   /// and every one of them earned:
   ///
-  /// 1. The amount matches exactly.
+  /// 1. The amount matches exactly, in the currency this leg speaks: what
+  ///    left and what arrived are different figures between two currencies.
   /// 2. The leg is not already part of this transfer. The leg the owner
   ///    corrected is still a candidate on every later run; it regenerates
   ///    its own id and is preserved by the merge below, and absorbing it
@@ -440,7 +442,7 @@ final class Reconciler {
         : transferWindow;
 
     final matches = settled.where((transfer) {
-      if (transfer.amount != item.amount) return false;
+      if (transfer.amountIn(item.amount.currency) != item.amount) return false;
       if (_difference(transfer.occurredAt, item.occurredAt) > window) {
         return false;
       }
@@ -527,7 +529,7 @@ final class Reconciler {
         occurredAt: _earliest(leg.candidates),
         evidenceIds: leg.evidenceIds,
         fromAccountId: item.accountId,
-        toAccountId: cashAccountId,
+        toAccountId: cashFor[item.accountId],
         description: item.description,
         needsReview: needsReview || item.confidence < 0.8,
         reconciliationState: needsReview || item.confidence < 0.8

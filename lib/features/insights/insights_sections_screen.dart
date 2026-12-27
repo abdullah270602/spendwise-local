@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/currencies.dart';
 import '../../app/category_tones.dart';
 import '../../app/theme.dart';
 import '../../widgets/chooser_kit.dart';
@@ -53,6 +54,7 @@ class _InsightsSectionsScreenState extends State<InsightsSectionsScreen> {
   Widget build(BuildContext context) {
     final analytics = SpendingAnalytics.calculate(
       transactions: viewModel.transactions,
+      currency: viewModel.homeCurrency,
       resolution: widget.resolution,
     );
     final tones = viewModel.tonesFor(

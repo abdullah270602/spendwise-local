@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/currencies.dart';
 import '../../app/category_tones.dart';
 import '../../app/theme.dart';
 import '../../widgets/entry_mark.dart';
@@ -76,6 +77,7 @@ class DashboardScreen extends StatelessWidget {
     final ownMoves = viewModel.transactions.where((item) {
       final local = item.occurredAt.toLocal();
       return item.kind == TransactionKind.transfer &&
+          item.countsIn(figures.currency) &&
           !local.isBefore(figures.from) &&
           local.isBefore(figures.to);
     }).toList();
@@ -361,7 +363,10 @@ class _SavingsStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final savings = viewModel.accounts.where((a) => !a.isIncluded).toList();
+    final home = savingsIn(viewModel, viewModel.homeCurrency);
+    final savings = viewModel.accounts
+        .where((account) => home.contains(account.id))
+        .toList();
     if (savings.isEmpty) return const SizedBox.shrink();
     final total = savings.fold<int>(
       0,
@@ -444,7 +449,10 @@ class _AsideNotes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final open = viewModel.uiDebts.where((item) => !item.isSettled);
+    final home = viewModel.homeCurrency;
+    final open = viewModel.uiDebts.where(
+      (item) => !item.isSettled && item.outstanding.currency == home,
+    );
     int owing(DebtKind kind) => open
         .where((item) => item.kind == kind)
         .fold<int>(0, (sum, item) => sum + item.outstanding.minorUnits);

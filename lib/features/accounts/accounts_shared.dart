@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/currencies.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../widgets/glaze_kit.dart';
@@ -10,38 +11,40 @@ import 'account_sheets.dart';
 
 /// What Accounts says, worked out once, however it is drawn.
 class AccountsFigures {
-  AccountsFigures(SpendWiseViewModel viewModel)
-    : accounts = [...viewModel.accounts]
-        ..sort((a, b) => b.balance.minorUnits.compareTo(a.balance.minorUnits)),
-      removed = viewModel.uiLastDeletedAccount {
-    // Money you are holding for somebody else sits in the bank looking
-    // exactly like your own. It is the one thing a balance cannot tell you,
-    // so it comes off the top -- a balance is not a permission to spend.
-    // Only what landed in an everyday account. Somebody's funds paid
-    // straight into savings were never part of this total, so subtracting
-    // them from it showed the owner less of their own money than they had.
-    final spendable = {for (final account in everyday) account.id};
-    held = viewModel.uiDebts
-        .where(
-          (item) =>
-              item.isHeld &&
-              !item.isSettled &&
-              (item.accountId == null || spendable.contains(item.accountId)),
-        )
-        .fold<int>(0, (sum, item) => sum + item.outstanding.minorUnits);
-  }
+  /// Every account, with [available], [saved] and [held] in the home currency.
+  /// Given a [currency], only the accounts kept in it, and their own totals.
+  AccountsFigures(SpendWiseViewModel viewModel, {String? currency})
+    : balance = viewModel.balanceIn(currency ?? viewModel.homeCurrency),
+      accounts = [
+        for (final item in _ordered(viewModel))
+          if (currency == null || item.currency == currency) item,
+      ],
+      removed = viewModel.uiLastDeletedAccount;
 
-  /// Largest first.
+  final CurrencyBalance balance;
+
+  /// The leading currency's first, and the largest first within each: fifty
+  /// thousand rupees is not more than two thousand dollars.
   final List<AccountViewData> accounts;
   final DeletedAccountViewData? removed;
 
-  /// Held for somebody else in the everyday accounts.
-  late final int held;
+  static List<AccountViewData> _ordered(SpendWiseViewModel viewModel) {
+    final order = viewModel.currencies;
+    return [...viewModel.accounts]..sort((a, b) {
+      final by = order.indexOf(a.currency).compareTo(order.indexOf(b.currency));
+      return by != 0
+          ? by
+          : b.balance.minorUnits.compareTo(a.balance.minorUnits);
+    });
+  }
 
   late final everyday = accounts.where((item) => item.isIncluded).toList();
   late final savings = accounts.where((item) => !item.isIncluded).toList();
-  int get available => _sum(everyday) - held;
-  int get saved => _sum(savings);
+  int get available => balance.available;
+  int get saved => balance.saved;
+
+  /// Held for somebody else in the everyday accounts.
+  int get held => balance.held;
 
   /// Cash does not count towards having set anything up: it arrives on its
   /// own the moment setup finishes, and counting it would mean nobody is ever
@@ -49,9 +52,6 @@ class AccountsFigures {
   bool get isEmpty =>
       accounts.isEmpty ||
       (removed == null && accounts.every((account) => account.isCash));
-
-  static int _sum(Iterable<AccountViewData> accounts) =>
-      accounts.fold(0, (total, account) => total + account.balance.minorUnits);
 }
 
 /// The screen's name and the way to add to it.
@@ -272,9 +272,20 @@ class _LoansState extends State<OpenLoans> {
         (DebtKind.borrowed, 'You owe'),
         (DebtKind.holding, 'Holding for someone'),
       ])
-        if (debts.where((item) => item.kind == kind).toList() case final items
-            when items.isNotEmpty)
-          (kind, name, items),
+        // Two currencies are two sums, so two lines.
+        for (final currency in {
+          widget.viewModel.homeCurrency,
+          for (final item in debts) item.outstanding.currency,
+        })
+          if (debts
+                  .where(
+                    (item) =>
+                        item.kind == kind &&
+                        item.outstanding.currency == currency,
+                  )
+                  .toList()
+              case final items when items.isNotEmpty)
+            (kind, name, items),
     ];
     if (kinds.isEmpty) return const SizedBox.shrink();
     return Padding(
@@ -299,9 +310,9 @@ class _LoansState extends State<OpenLoans> {
           detail: only == null
               ? '${items.length} open'
               : [only.counterparty, ?_progress(only)].join(' · '),
-          minor: items.fold(
-            0,
-            (sum, item) => sum + item.outstanding.minorUnits,
+          owing: MoneyViewData(
+            items.fold(0, (sum, item) => sum + item.outstanding.minorUnits),
+            currency: items.first.outstanding.currency,
           ),
           onTap: only == null
               ? () => setState(() => _open = open ? null : kind)
@@ -322,7 +333,7 @@ class _LoansState extends State<OpenLoans> {
                         _line(
                           name: item.counterparty,
                           detail: _progress(item),
-                          minor: item.outstanding.minorUnits,
+                          owing: item.outstanding,
                           onTap: () => _show(item),
                         ),
                     ],
@@ -344,7 +355,7 @@ class _LoansState extends State<OpenLoans> {
   Widget _line({
     required String name,
     required String? detail,
-    required int minor,
+    required MoneyViewData owing,
     required VoidCallback onTap,
   }) => Pressable(
     onTap: onTap,
@@ -364,7 +375,7 @@ class _LoansState extends State<OpenLoans> {
               ),
             ),
             const SizedBox(width: 12),
-            RowFigure(formatMinor(minor, cents: false)),
+            RowFigure(widget.viewModel.wordsFor(owing, cents: false)),
           ],
         ),
       ),

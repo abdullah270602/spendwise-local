@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../core/currency.dart';
+import '../core/money.dart';
 import '../core/perf.dart';
 import '../core/source_label.dart';
 import '../data/ledger_exporter.dart';
@@ -17,12 +19,16 @@ import '../features/dashboard/home_widget_snapshot.dart';
 import '../features/shell/spendwise_view_model.dart';
 import '../platform/notification_bridge.dart';
 import '../platform/widget_bridge.dart';
+import 'money_words.dart';
 import 'palette.dart';
 import 'theme.dart';
 
 final class SpendWiseController extends ChangeNotifier
     with WidgetsBindingObserver
-    implements SpendWiseAdvancedViewModel, CategoryLessonSource {
+    implements
+        SpendWiseAdvancedViewModel,
+        CategoryLessonSource,
+        CurrencySource {
   SpendWiseController._(this._ledger, this._bridge, this._snapshot);
 
   @visibleForTesting
@@ -307,6 +313,9 @@ final class SpendWiseController extends ChangeNotifier
       for (final row in _ledger.exportAccounts()) row['id'] as String: row,
     };
     final sources = {for (final source in _ledger.sources()) source.id: source};
+    final pockets = _snapshot.accounts
+        .where((item) => item.type == domain.AccountType.cash)
+        .length;
     return _accountsCache = _snapshot.accounts
         .map((account) {
           final row = rows[account.id] ?? const <String, Object?>{};
@@ -314,14 +323,20 @@ final class SpendWiseController extends ChangeNotifier
               (row['sourceIds'] as List?)?.cast<String>() ?? const [];
           return AccountViewData(
             id: account.id,
-            name: account.name,
+            // "Cash" says enough until there are riyals in the other pocket.
+            name:
+                pockets > 1 &&
+                    account.type == domain.AccountType.cash &&
+                    account.name == 'Cash'
+                ? '${account.currency} Cash'
+                : account.name,
             type: account.type.name,
             isIncluded: account.type != domain.AccountType.savings,
             balance: MoneyViewData(
               _snapshot.accountBalanceMinor(account.id),
-              currency: row['currency'] as String? ?? 'PKR',
+              currency: account.currency,
             ),
-            currency: row['currency'] as String? ?? 'PKR',
+            currency: account.currency,
             institution: row['institution'] as String? ?? '',
             suffix: row['suffix'] as String? ?? '',
             sources: sourceIds
@@ -346,7 +361,7 @@ final class SpendWiseController extends ChangeNotifier
       .any((item) => item.type == domain.AccountType.savings);
 
   String _accountName(String? id) =>
-      _snapshot.accounts
+      accounts
           .where((item) => item.id == id)
           .map((item) => item.name)
           .firstOrNull ??
@@ -361,7 +376,6 @@ final class SpendWiseController extends ChangeNotifier
     // every entry there is, and doing it inside the map would make drawing a
     // list quadratic in the size of somebody's history.
     final running = _snapshot.accountRunningBalances();
-    final uncounted = _snapshot.uncountedIds;
     return _transactionsCache = _snapshot.transactions
         .map((item) {
           final kind = switch (item.kind) {
@@ -374,6 +388,20 @@ final class SpendWiseController extends ChangeNotifier
               : _accountName(item.accountId);
           final evidence = _ledger.evidenceForTransaction(item.id);
           final transactionKind = item.kind;
+          final asks = _snapshot.asks(item);
+          String keeps(String? id) =>
+              _snapshot.currencies[id] ?? _snapshot.homeCurrency;
+          final own =
+              item.amountIn(keeps(item.fromAccountId ?? item.accountId)) ??
+              item.amount;
+          final other = own == item.amount ? item.other : item.amount;
+          final between =
+              item.kind == domain.TransactionKind.transfer &&
+                  item.fromAccountId != null &&
+                  item.toAccountId != null &&
+                  keeps(item.fromAccountId) != keeps(item.toAccountId)
+              ? (from: keeps(item.fromAccountId), to: keeps(item.toAccountId))
+              : null;
           return TransactionViewData(
             id: item.id,
             title: item.description?.trim().isNotEmpty == true
@@ -395,10 +423,18 @@ final class SpendWiseController extends ChangeNotifier
             subtitle: accountLabel,
             amount: MoneyViewData(
               item.kind == domain.TransactionKind.expense
-                  ? -item.amount.minorUnits.abs()
-                  : item.amount.minorUnits.abs(),
-              currency: item.amount.currency,
+                  ? -own.minorUnits.abs()
+                  : own.minorUnits.abs(),
+              currency: own.currency,
             ),
+            other: other == null
+                ? null
+                : MoneyViewData(
+                    other.minorUnits.abs(),
+                    currency: other.currency,
+                  ),
+            asks: asks,
+            between: between,
             kind: kind,
             occurredAt: item.occurredAt.toLocal(),
             category:
@@ -442,7 +478,7 @@ final class SpendWiseController extends ChangeNotifier
             isReviewed: !item.needsReview,
             isLocked: item.locked,
             debtId: item.debtId,
-            uncounted: uncounted.contains(item.id),
+            uncounted: asks != null,
             balances: [
               for (final entry
                   in (running[item.id] ?? const <String, int>{}).entries)
@@ -453,7 +489,8 @@ final class SpendWiseController extends ChangeNotifier
                   // before is that, less what this entry did to it -- so the
                   // two figures cannot disagree with each other or with the
                   // amount printed between them.
-                  beforeMinor: entry.value - _effectOn(item, entry.key),
+                  beforeMinor:
+                      entry.value - (_snapshot.effectOn(item, entry.key) ?? 0),
                   afterMinor: entry.value,
                 ),
             ],
@@ -461,21 +498,6 @@ final class SpendWiseController extends ChangeNotifier
         })
         .toList(growable: false);
   }
-
-  /// What one entry did to one account's balance.
-  ///
-  /// The same rule `LedgerSnapshot.accountBalanceMinor` applies, kept in one
-  /// place so a balance and the change printed beside it cannot come apart.
-  static int _effectOn(domain.CanonicalTransaction item, String accountId) =>
-      switch (item.kind) {
-        domain.TransactionKind.expense =>
-          item.accountId == accountId ? -item.amount.minorUnits : 0,
-        domain.TransactionKind.income =>
-          item.accountId == accountId ? item.amount.minorUnits : 0,
-        domain.TransactionKind.transfer =>
-          (item.fromAccountId == accountId ? -item.amount.minorUnits : 0) +
-              (item.toAccountId == accountId ? item.amount.minorUnits : 0),
-      };
 
   /// What was spent per category over an arbitrary window.
   ///
@@ -488,14 +510,25 @@ final class SpendWiseController extends ChangeNotifier
   List<CategorySpendViewData> categorySpendingIn({
     required DateTime from,
     required DateTime to,
+  }) => categorySpendingOf(_snapshot.homeCurrency, from: from, to: to);
+
+  @override
+  List<CategorySpendViewData> categorySpendingOf(
+    String currency, {
+    required DateTime from,
+    required DateTime to,
   }) {
-    final totals = _ledger.spendingByCategory(from: from, to: to);
+    final totals = _ledger.spendingByCategory(
+      from: from,
+      to: to,
+      currency: currency,
+    );
     final largest = totals.values.fold<int>(0, (a, b) => a > b ? a : b);
     return [
       for (final entry in totals.entries)
         CategorySpendViewData(
           category: entry.key,
-          amount: MoneyViewData(entry.value),
+          amount: MoneyViewData(entry.value, currency: currency),
           fraction: largest == 0 ? 0 : entry.value / largest,
         ),
     ];
@@ -507,47 +540,32 @@ final class SpendWiseController extends ChangeNotifier
     if (cached != null) return cached;
     final now = DateTime.now();
     final (from, to) = homePeriod.resolve(now);
+    final home = _snapshot.homeCurrency;
+    MoneyViewData money(int minor) => MoneyViewData(minor, currency: home);
     var income = 0, spending = 0;
-    final uncounted = _snapshot.uncountedIds;
-    for (final item in _snapshot.transactions) {
-      if (uncounted.contains(item.id)) continue;
-      final local = item.occurredAt.toLocal();
+    for (final item in transactions) {
+      if (!item.countsIn(home)) continue;
+      final local = item.occurredAt;
       if (local.isBefore(from) || !local.isBefore(to)) continue;
       // Money lent out is still yours and money borrowed is not: neither
       // belongs in the month's income or spending. They get their own line.
       if (item.debtId != null) continue;
-      if (item.kind == domain.TransactionKind.income) {
-        income += item.amount.minorUnits;
-      }
-      if (item.kind == domain.TransactionKind.expense) {
-        spending += item.amount.minorUnits;
-      }
+      final amount = item.amount.minorUnits.abs();
+      if (item.kind == TransactionKind.income) income += amount;
+      if (item.kind == TransactionKind.expense) spending += amount;
     }
     final change = income == 0
         ? (spending == 0 ? 0.0 : -100.0)
         : ((income - spending) / income) * 100;
-    final categoryTotals = _ledger.spendingByCategory(from: from, to: to);
-    final maxCategory = categoryTotals.values.fold<int>(
-      0,
-      (a, b) => a > b ? a : b,
-    );
     return _dashboardCache = DashboardViewData(
-      netWorth: MoneyViewData(_snapshot.netWorthMinor),
-      spendableBalance: MoneyViewData(_snapshot.spendableBalanceMinor),
-      savingsBalance: MoneyViewData(_snapshot.savingsBalanceMinor),
-      incomeThisMonth: MoneyViewData(income),
-      spendingThisMonth: MoneyViewData(spending),
+      netWorth: money(_snapshot.netWorthMinor),
+      spendableBalance: money(_snapshot.spendableBalanceMinor),
+      savingsBalance: money(_snapshot.savingsBalanceMinor),
+      incomeThisMonth: money(income),
+      spendingThisMonth: money(spending),
       monthlyChangePercent: change,
-      netCashFlow: MoneyViewData(income - spending),
-      categorySpending: categoryTotals.entries
-          .map(
-            (entry) => CategorySpendViewData(
-              category: entry.key,
-              amount: MoneyViewData(entry.value),
-              fraction: maxCategory == 0 ? 0 : entry.value / maxCategory,
-            ),
-          )
-          .toList(growable: false),
+      netCashFlow: money(income - spending),
+      categorySpending: categorySpendingOf(home, from: from, to: to),
       recentTransfers: transactions
           .where((item) => item.kind == TransactionKind.transfer)
           .take(5)
@@ -690,20 +708,26 @@ final class SpendWiseController extends ChangeNotifier
     _ledger.addAccount(
       name: name,
       type: accountType,
+      currency: _offered(openingBalance.currency),
       openingBalanceMinor: openingBalance.minorUnits,
     );
     _reload();
+  }
+
+  /// An account opens in one of the currencies on offer or not at all.
+  static String _offered(String currency) {
+    final code = currency.toUpperCase();
+    if (ledgerCurrencies.contains(code)) return code;
+    throw FormatException(
+      'SpendWise keeps accounts in ${ledgerCurrencies.join(', ')} for now.',
+    );
   }
 
   @override
   Future<void> addDetailedAccount(
     AccountCreationDraft draft,
   ) => _runBusy(() async {
-    if (draft.currency.toUpperCase() != 'PKR') {
-      throw const FormatException(
-        'This release supports PKR accounts only. Mixed-currency totals require explicit exchange rates.',
-      );
-    }
+    final currency = _offered(draft.currency);
     final accountType = switch (draft.type.toLowerCase()) {
       String value when value.contains('saving') => domain.AccountType.savings,
       String value when value.contains('wallet') => domain.AccountType.wallet,
@@ -747,7 +771,7 @@ final class SpendWiseController extends ChangeNotifier
     _ledger.addAccount(
       name: draft.name,
       type: accountType,
-      currency: draft.currency,
+      currency: currency,
       institutionName: draft.institution.trim().isEmpty
           ? null
           : draft.institution.trim(),
@@ -842,6 +866,7 @@ final class SpendWiseController extends ChangeNotifier
     _ledger.addManualTransaction(
       kind: kind,
       amountMinor: draft.amount.minorUnits.abs(),
+      currency: draft.amount.currency,
       occurredAt: draft.occurredAt,
       accountId: kind == domain.TransactionKind.transfer
           ? null
@@ -1053,11 +1078,7 @@ final class SpendWiseController extends ChangeNotifier
                   .where((item) => item.id == id)
                   .firstOrNull;
               if (entry == null) continue;
-              _ledger.settleDebt(
-                debtId: debtId,
-                amountMinor: entry.amount.minorUnits.abs(),
-                transactionId: id,
-              );
+              _settle(debtId, id);
             }
           case ReviewDecisionKind.categorize:
             _ledger.categorizeTransactions(
@@ -1250,14 +1271,135 @@ final class SpendWiseController extends ChangeNotifier
     required MoneyViewData amount,
     String? transactionId,
     bool replacingByHand = false,
-  }) => _runBusy(() async {
+  }) => _runBusy(
+    () async => _settle(
+      debtId,
+      transactionId,
+      amount: amount,
+      replacingByHand: replacingByHand,
+    ),
+  );
+
+  /// Puts money against a loan in the loan's own currency: the figure given,
+  /// or the one the entry carries. An entry with none is a question -- how
+  /// much of the hundred dollars did these rupees settle -- and only the owner
+  /// can answer it.
+  void _settle(
+    String debtId,
+    String? entryId, {
+    MoneyViewData? amount,
+    bool replacingByHand = false,
+  }) {
+    final currency = _ledger.debt(debtId)?.currency;
+    final figure = amount?.currency == currency
+        ? amount
+        : transactions
+              .where((item) => item.id == entryId)
+              .firstOrNull
+              ?.figureIn(currency ?? '');
+    if (figure == null) {
+      throw FormatException(
+        'Say how much of the loan this settles, in $currency.',
+      );
+    }
     _ledger.settleDebt(
       debtId: debtId,
-      amountMinor: amount.minorUnits.abs(),
-      transactionId: transactionId,
+      amountMinor: figure.minorUnits.abs(),
+      currency: figure.currency,
+      transactionId: entryId,
       replacingByHand: replacingByHand,
     );
-  });
+  }
+
+  @override
+  CostPreviewData previewCost(String id, MoneyViewData cost) {
+    final preview = _ledger.previewCost(id, _money(cost), on: _snapshot);
+    TransactionViewData find(String id) =>
+        transactions.firstWhere((item) => item.id == id);
+    final entry = find(id);
+    final charge = [
+      entry.amount.absolute,
+      ?entry.other,
+    ].where((it) => it.currency != cost.currency).lastOrNull;
+    final rate = charge == null ? null : rateBetween(charge, cost);
+    // The last time these two currencies met, whichever way round.
+    final last = charge == null
+        ? null
+        : transactions
+              .where(
+                (item) =>
+                    item.id != id &&
+                    item.other != null &&
+                    item.figureIn(charge.currency) != null &&
+                    item.figureIn(cost.currency) != null,
+              )
+              .firstOrNull;
+    final was = last?.figureIn(charge!.currency);
+    final then = last?.figureIn(cost.currency);
+    final off = rate == null || was == null || then == null
+        ? 1.0
+        : rate / (rateBetween(was, then) ?? rate);
+    final corrected = preview.balances
+        .map((it) => it.correctionId)
+        .nonNulls
+        .firstOrNull;
+    return CostPreviewData(
+      balances: [
+        for (final move in preview.balances)
+          (
+            account: _accountName(move.accountId),
+            before: MoneyViewData(move.beforeMinor, currency: move.currency),
+            after: MoneyViewData(move.afterMinor, currency: move.currency),
+          ),
+      ],
+      correctedOn: corrected == null ? null : find(corrected).occurredAt,
+      match: preview.matchId == null ? null : find(preview.matchId!),
+      rate: charge == null ? null : rateWords(charge, cost),
+      unlike: off >= 5 || off <= .2 ? rateWords(was!, then!) : null,
+    );
+  }
+
+  static Money _money(MoneyViewData money) =>
+      Money(minorUnits: money.minorUnits.abs(), currency: money.currency);
+
+  @override
+  Future<Undo> priceTransaction(
+    String id,
+    MoneyViewData cost, {
+    bool alreadyInBalance = false,
+  }) => _undoable(
+    () => _ledger.priceTransaction(
+      id,
+      _money(cost),
+      alreadyInBalance: alreadyInBalance,
+    ),
+  );
+
+  @override
+  Future<Undo> joinTransactions(String a, String b) =>
+      _undoable(() => _ledger.joinTransactions(a, b));
+
+  Future<Undo> _undoable(void Function() Function() change) async {
+    late final void Function() undo;
+    await _runBusy(() async => undo = change());
+    return () => _runBusy(() async => undo());
+  }
+
+  @override
+  String? currencyChangeRefusal(String accountId, String currency) {
+    final entries = _ledger.entriesWithout(accountId, currency, on: _snapshot);
+    return entries == 0 ? null : refusalToKeep(currency, entries);
+  }
+
+  @override
+  Future<void> changeAccountCurrency(String accountId, MoneyViewData balance) =>
+      _runBusy(
+        () async => _ledger.changeAccountCurrency(
+          id: accountId,
+          currency: _offered(balance.currency),
+          balanceMinor: balance.minorUnits,
+        ),
+      );
 
   @override
   Future<void> closeDebt(String id) => _runBusy(() async {
@@ -1329,13 +1471,16 @@ final class SpendWiseController extends ChangeNotifier
   void setViewPreference(String key, String value) {
     if (_ledger.viewPreference(key) == value) return;
     _ledger.setViewPreference(key, value);
-    notifyListeners();
+    // Which currency leads decides which entries count, so it is not only
+    // drawing that has to happen again.
+    key == 'home_currency' ? _reload() : notifyListeners();
   }
 
   @override
   Future<void> exportData() async {
     final buffer = StringBuffer(
-      'date,type,description,amount_minor,currency,account\r\n',
+      'date,type,description,amount_minor,currency,other_amount_minor,'
+      'other_currency,account\r\n',
     );
     for (final item in transactions) {
       String escaped(String value) => '"${value.replaceAll('"', '""')}"';
@@ -1346,6 +1491,8 @@ final class SpendWiseController extends ChangeNotifier
           escaped(item.title),
           item.amount.minorUnits,
           item.amount.currency,
+          item.other?.minorUnits ?? '',
+          item.other?.currency ?? '',
           escaped(item.accountName),
         ].join(','),
       );
@@ -1364,12 +1511,8 @@ final class SpendWiseController extends ChangeNotifier
     await _bridge.clear();
     await _ledger.wipe();
     _ledger = await LocalLedger.open();
-    _snapshot = _ledger.snapshot();
     _nativeSources = const [];
-    notifyListeners();
+    _homePeriodCache = null;
+    _reload();
   }
-}
-
-extension<T> on Iterable<T> {
-  T? get firstOrNull => isEmpty ? null : first;
 }

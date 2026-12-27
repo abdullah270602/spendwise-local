@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../app/currencies.dart';
 import '../../app/category_tones.dart';
 import '../../app/failure_text.dart';
 import '../../app/motion.dart';
@@ -74,8 +75,7 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
     final transfer = entry.kind == TransactionKind.transfer;
     final cash = transfer && (_account(entry.toAccountId)?.isCash ?? false);
     final files = _model.uiFilesItself(entry.title);
-    final keeps = _account(entry.accountId)?.currency;
-    final foreign = keeps != null && keeps != entry.amount.currency;
+    final asks = _model.moneyOf(entry).asks;
     final matches = debtMatchesFor(transaction: entry, debts: _model.uiDebts);
 
     return Scaffold(
@@ -169,12 +169,12 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
                 'Still yours, in a pocket. It becomes spending when you record '
                 'what the cash went on.',
               ),
-            if (foreign)
+            if (asks != null)
               _Aside(
                 'Charged in ${entry.amount.currency}, and this account keeps '
-                '$keeps. SpendWise will not guess a rate, so your balance and '
+                '$asks. SpendWise will not guess a rate, so your balance and '
                 'totals leave this out until you say what it cost.',
-                action: 'Enter what it cost in $keeps',
+                action: 'Enter what it cost in $asks',
                 onAction: () => _changeAmount(atHome: true),
               ),
             if (debt != null) ...[
@@ -228,7 +228,7 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
       title: 'How much was it?',
       action: 'Change the amount',
       current: current,
-      homeCurrency: _account(entry.accountId)?.currency,
+      homeCurrency: _model.moneyOf(entry).asks,
       startAtHome: atHome,
     );
     if (amount == null ||

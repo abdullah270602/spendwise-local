@@ -239,6 +239,14 @@ const currencyTable = <Currency>[
   Currency(code: 'UZS', minorDigits: 2, markers: {'UZS'}),
 ];
 
+/// The currencies an account may be opened in, for now.
+///
+/// Shorter than [currencyTable] on purpose. Reading a yen out of an alert and
+/// keeping an account in yen are different promises, and these three share no
+/// marker, so no account anybody can open makes another one's alerts
+/// ambiguous.
+const ledgerCurrencies = ['PKR', 'USD', 'SAR'];
+
 final _byCode = {for (final currency in currencyTable) currency.code: currency};
 
 /// The currency with this ISO code, or null.

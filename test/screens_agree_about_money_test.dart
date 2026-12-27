@@ -119,6 +119,7 @@ void main() {
 
   ReportData reportFor(SpendWiseController controller, HomeFigures home) =>
       ReportData.gather(
+        currency: 'PKR',
         request: ReportRequest(
           from: home.from,
           // Home's window is half-open and the report's is inclusive of its
@@ -227,6 +228,7 @@ void main() {
 
     final home = homeFigures(controller);
     final shared = periodFigures(
+      currency: 'PKR',
       transactions: controller.transactions,
       from: home.from,
       to: home.to,
@@ -248,6 +250,7 @@ void main() {
       now: DateTime(month.year, month.month - 1, 15, 12),
     );
     final sharedBefore = periodFigures(
+      currency: 'PKR',
       transactions: controller.transactions,
       from: before.from,
       to: before.to,

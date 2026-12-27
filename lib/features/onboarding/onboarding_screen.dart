@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../app/currencies.dart';
 import '../../app/failure_text.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
@@ -546,11 +547,9 @@ class _LandingState extends State<_Landing> {
 
   SpendWiseViewModel get viewModel => widget.viewModel;
 
-  /// The currency this first account will be opened in. There is no
-  /// account to read it from yet, and an existing one is the best
-  /// available answer -- a second account is rarely in a new currency.
-  String get _openingCurrency =>
-      viewModel.accounts.firstOrNull?.balance.currency ?? 'PKR';
+  /// The currency this account is opened in: the one that leads, which is the
+  /// first account's until somebody chooses.
+  String get _openingCurrency => viewModel.homeCurrency;
 
   @override
   void dispose() {
@@ -588,7 +587,11 @@ class _LandingState extends State<_Landing> {
         AccountCreationDraft(
           name: name.text.trim(),
           type: type,
-          openingBalance: MoneyViewData(opening?.minorUnits ?? 0),
+          currency: _openingCurrency,
+          openingBalance: MoneyViewData(
+            opening?.minorUnits ?? 0,
+            currency: _openingCurrency,
+          ),
           suffix: suffix.text.trim(),
           sourcePackages: {...attached},
         ),

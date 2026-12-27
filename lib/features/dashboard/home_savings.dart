@@ -1,3 +1,4 @@
+import '../../app/currencies.dart';
 import '../../app/period_figures.dart';
 import '../shell/spendwise_view_model.dart';
 
@@ -151,21 +152,31 @@ int savedInWindow({
   required Set<String> savingsAccountIds,
   required DateTime from,
   required DateTime to,
+  required String currency,
 }) {
   if (savingsAccountIds.isEmpty) return 0;
   var net = 0;
   for (final item in transactions) {
-    if (item.uncounted) continue;
     final local = item.occurredAt.toLocal();
     if (local.isBefore(from) || !local.isBefore(to)) continue;
-    final amount = item.amount.minorUnits.abs();
+    final between = item.between;
+    if (between == null && !item.countsIn(currency)) continue;
+    final amount = item.figureIn(currency)?.minorUnits.abs();
+    if (amount == null) continue;
     switch (item.kind) {
       case TransactionKind.transfer:
         // A transfer's `accountId` is the leg it left from; `toAccountId` is
         // where it landed. A transfer between two savings accounts therefore
         // cancels itself out, which is right -- nothing new was put away.
-        if (savingsAccountIds.contains(item.toAccountId)) net += amount;
-        if (savingsAccountIds.contains(item.accountId)) net -= amount;
+        // Between two currencies only one side is this one's.
+        if (savingsAccountIds.contains(item.toAccountId) &&
+            (between == null || between.to == currency)) {
+          net += amount;
+        }
+        if (savingsAccountIds.contains(item.accountId) &&
+            (between == null || between.from == currency)) {
+          net -= amount;
+        }
       case TransactionKind.income:
         if (savingsAccountIds.contains(item.accountId)) net += amount;
       case TransactionKind.expense:
@@ -195,11 +206,12 @@ int debtOutflowInWindow({
   required Iterable<TransactionViewData> transactions,
   required DateTime from,
   required DateTime to,
+  required String currency,
   Set<String> heldDebtIds = const {},
 }) {
   var total = 0;
   for (final item in transactions) {
-    if (item.uncounted || item.debtId == null) continue;
+    if (!item.countsIn(currency) || item.debtId == null) continue;
     if (heldDebtIds.contains(item.debtId)) continue;
     if (item.kind != TransactionKind.expense) continue;
     final local = item.occurredAt.toLocal();
@@ -228,11 +240,12 @@ int debtInflowInWindow({
   required Iterable<TransactionViewData> transactions,
   required DateTime from,
   required DateTime to,
+  required String currency,
   Set<String> heldDebtIds = const {},
 }) {
   var total = 0;
   for (final item in transactions) {
-    if (item.uncounted || item.debtId == null) continue;
+    if (!item.countsIn(currency) || item.debtId == null) continue;
     if (heldDebtIds.contains(item.debtId)) continue;
     if (item.kind != TransactionKind.income) continue;
     final local = item.occurredAt.toLocal();
@@ -266,6 +279,8 @@ class HomeFigures {
     required this.held,
     required this.from,
     required this.to,
+    required this.currency,
+    this.exchanged = 0,
   });
 
   /// Everything that arrived: earnings, plus debt money that genuinely landed
@@ -285,9 +300,28 @@ class HomeFigures {
 
   final DateTime from;
   final DateTime to;
+
+  /// The one currency every figure here is in.
+  final String currency;
+
+  /// Net into another currency of the owner's own: not spending, and already
+  /// off [kept]. Below zero when more arrived than left.
+  final int exchanged;
 }
 
-HomeFigures homeFigures(SpendWiseViewModel viewModel, {DateTime? now}) {
+/// The savings accounts kept in [currency].
+Set<String> savingsIn(SpendWiseViewModel viewModel, String currency) => {
+  for (final account in viewModel.accounts)
+    if (!account.isIncluded && account.currency == currency) account.id,
+};
+
+/// Home's figures in one [currency], the home one unless another is asked for.
+HomeFigures homeFigures(
+  SpendWiseViewModel viewModel, {
+  DateTime? now,
+  String? currency,
+}) {
+  final counted = currency ?? viewModel.homeCurrency;
   final (from, to) = viewModel.uiHomePeriod.resolve(now ?? DateTime.now());
   final heldDebtIds = {
     for (final debt in viewModel.uiDebts)
@@ -302,28 +336,24 @@ HomeFigures homeFigures(SpendWiseViewModel viewModel, {DateTime? now}) {
     transactions: viewModel.transactions,
     from: from,
     to: to,
+    currency: counted,
     heldDebtIds: heldDebtIds,
   );
-  final received = figures.received;
-  final spent = figures.spent;
-  final outflow = figures.loanOut;
 
   return HomeFigures(
-    received: received,
-    spent: spent,
-    kept: received - spent - outflow,
+    received: figures.received,
+    spent: figures.spent,
+    kept: figures.kept,
+    exchanged: figures.exchanged,
+    currency: counted,
     saved: savedInWindow(
       transactions: viewModel.transactions,
-      savingsAccountIds: {
-        for (final account in viewModel.accounts)
-          if (!account.isIncluded) account.id,
-      },
+      savingsAccountIds: savingsIn(viewModel, counted),
       from: from,
       to: to,
+      currency: counted,
     ),
-    held: viewModel.accounts
-        .where((account) => !account.isIncluded)
-        .fold<int>(0, (sum, account) => sum + account.balance.minorUnits),
+    held: viewModel.balanceIn(counted).saved,
     from: from,
     to: to,
   );

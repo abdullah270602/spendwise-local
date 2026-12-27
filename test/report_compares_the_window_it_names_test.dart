@@ -42,6 +42,7 @@ void main() {
     required DateTime now,
     List<TransactionViewData> transactions = const [],
   }) => ReportData.gather(
+    currency: 'PKR',
     request: ReportRequest.forRange(range, ReportTemplate.trace, now: now),
     transactions: transactions,
     accounts: const [],
@@ -129,6 +130,7 @@ void main() {
 
   group('a part-month window is never given a whole month\'s name', () {
     ReportData halfSeptember() => ReportData.gather(
+      currency: 'PKR',
       request: ReportRequest.forRange(
         ReportRange.custom,
         ReportTemplate.trace,
@@ -160,6 +162,7 @@ void main() {
     /// 100,000 came in, 20,000 was spent, 200,000 was lent out and is not
     /// back. Nothing was overspent; "still yours" is negative all the same.
     ReportData lentMore() => ReportData.gather(
+      currency: 'PKR',
       request: ReportRequest.forRange(
         ReportRange.thisMonth,
         ReportTemplate.ribbon,
@@ -209,6 +212,7 @@ void main() {
 
     test('and a real overspend still says so', () {
       final data = ReportData.gather(
+        currency: 'PKR',
         request: ReportRequest.forRange(
           ReportRange.thisMonth,
           ReportTemplate.ribbon,

@@ -313,6 +313,7 @@ void main() {
 
       expect(
         debtInflowInWindow(
+          currency: 'PKR',
           transactions: ledger,
           from: from,
           to: to,
@@ -322,6 +323,7 @@ void main() {
       );
       expect(
         debtOutflowInWindow(
+          currency: 'PKR',
           transactions: ledger,
           from: from,
           to: to,
@@ -345,6 +347,7 @@ void main() {
       ];
       expect(
         debtInflowInWindow(
+          currency: 'PKR',
           transactions: ledger,
           from: from,
           to: to,
@@ -353,7 +356,12 @@ void main() {
         0,
       );
       expect(
-        debtInflowInWindow(transactions: ledger, from: from, to: to),
+        debtInflowInWindow(
+          currency: 'PKR',
+          transactions: ledger,
+          from: from,
+          to: to,
+        ),
         16800000,
         reason: 'filed as an ordinary borrowing it would have counted',
       );
@@ -370,6 +378,7 @@ void main() {
       ];
       expect(
         debtOutflowInWindow(
+          currency: 'PKR',
           transactions: ledger,
           from: from,
           to: to,

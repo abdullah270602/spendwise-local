@@ -39,6 +39,16 @@ class DebtMatch {
   final String reason;
 }
 
+/// What [transaction] is worth against [debt], in the loan's own currency.
+///
+/// Null when the entry has no figure in it: a dollar loan repaid in rupees.
+/// How much of the loan that settles is a question for the owner, and never a
+/// sum this app can do.
+MoneyViewData? settlementOf(
+  TransactionViewData transaction,
+  DebtViewData debt,
+) => transaction.figureIn(debt.principal.currency);
+
 /// Open loans this entry could be a payment against, strongest first.
 ///
 /// Returns nothing rather than something weak: a list of maybes attached to
@@ -55,8 +65,6 @@ List<DebtMatch> debtMatchesFor({
   // A move between the owner's own accounts is not a repayment to anybody.
   if (transaction.kind == TransactionKind.transfer) return const [];
 
-  final amount = transaction.amount.minorUnits.abs();
-  if (amount == 0) return const [];
   final incoming = transaction.kind == TransactionKind.income;
   final words = _words(transaction.title);
 
@@ -67,7 +75,8 @@ List<DebtMatch> debtMatchesFor({
     // Money coming in settles what was lent out; money going out settles what
     // was borrowed, or passes on what was only ever being held.
     if (incoming != debt.lent) continue;
-    if (debt.principal.currency != transaction.amount.currency) continue;
+    final amount = settlementOf(transaction, debt)?.minorUnits ?? 0;
+    if (amount == 0) continue;
     // Nothing can repay a loan that did not exist yet. Compared as days
     // rather than instants: a loan opened at noon and repaid that morning is
     // an ordering the owner cannot see and would not accept as a reason.
@@ -207,7 +216,7 @@ List<TransactionViewData> entriesMatching({
     if (item.debtId != null) continue;
     if (item.kind == TransactionKind.transfer) continue;
     if ((item.kind == TransactionKind.income) != debt.lent) continue;
-    final amount = item.amount.minorUnits.abs();
+    final amount = settlementOf(item, debt)?.minorUnits ?? 0;
     if (amount == 0 || amount > outstanding) continue;
     if (debtMatchesFor(transaction: item, debts: [debt]).isEmpty) continue;
     found.add(item);

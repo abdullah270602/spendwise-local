@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../../app/currencies.dart';
 import '../../app/motion.dart';
 import '../../app/subscriptions.dart';
 import '../../app/theme.dart';
@@ -51,7 +52,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
 
   Widget _page(BuildContext context) {
     final today = renewalToday();
-    final home = homeCurrency(widget.viewModel);
+    final home = widget.viewModel.homeCurrency;
     final found = subscriptionsOf(widget.viewModel);
     final all = [
       for (final item in found)

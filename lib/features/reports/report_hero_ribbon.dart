@@ -229,7 +229,9 @@ class RibbonHero implements ReportHero {
         paper.money(0),
         overspend > 0
             ? 'spent ${paper.money(overspend)} more than came in'
-            : '${paper.money(data.loanOutMinor)} went out on loans',
+            : data.loanOutMinor > 0
+            ? '${paper.money(data.loanOutMinor)} went out on loans'
+            : '${paper.money(data.exchangedMinor)} became another currency',
         paper.ink,
         paper,
       );

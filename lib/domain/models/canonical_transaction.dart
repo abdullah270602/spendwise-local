@@ -43,6 +43,7 @@ final class CanonicalTransaction {
     this.reconciliationState,
     this.decisionIds = const {},
     this.debtId,
+    this.other,
   });
 
   final String id;
@@ -66,28 +67,54 @@ final class CanonicalTransaction {
   final String? debtId;
   final Set<String> decisionIds;
 
+  /// The same movement in a second currency, once somebody has said both: what
+  /// a card was charged beside what it cost, or what arrived beside what left.
+  final Money? other;
+
+  /// This entry's figure in [currency], or null: nobody has said.
+  ///
+  /// The one rule for what an entry does to an account. An account moves by
+  /// the figure in the currency it keeps, and by nothing else.
+  Money? amountIn(String currency) => amount.currency == currency
+      ? amount
+      : other?.currency == currency
+      ? other
+      : null;
+
   ReconciliationState get effectiveReconciliationState =>
       reconciliationState ??
       (needsReview
           ? ReconciliationState.needsReview
           : ReconciliationState.confirmed);
 
+  /// The same entry with its figures said again.
+  CanonicalTransaction restated(Money amount, Money? other) =>
+      _with(amount: amount, other: other);
+
   CanonicalTransaction copyWith({Set<String>? evidenceIds}) =>
-      CanonicalTransaction(
-        id: id,
-        kind: kind,
-        amount: amount,
-        occurredAt: occurredAt,
-        evidenceIds: evidenceIds ?? this.evidenceIds,
-        accountId: accountId,
-        fromAccountId: fromAccountId,
-        toAccountId: toAccountId,
-        description: description,
-        note: note,
-        needsReview: needsReview,
-        locked: locked,
-        origin: origin,
-        reconciliationState: reconciliationState,
-        decisionIds: decisionIds,
-      );
+      _with(amount: amount, other: other, evidenceIds: evidenceIds);
+
+  CanonicalTransaction _with({
+    required Money amount,
+    required Money? other,
+    Set<String>? evidenceIds,
+  }) => CanonicalTransaction(
+    id: id,
+    kind: kind,
+    amount: amount,
+    occurredAt: occurredAt,
+    evidenceIds: evidenceIds ?? this.evidenceIds,
+    accountId: accountId,
+    fromAccountId: fromAccountId,
+    toAccountId: toAccountId,
+    description: description,
+    note: note,
+    needsReview: needsReview,
+    locked: locked,
+    origin: origin,
+    reconciliationState: reconciliationState,
+    decisionIds: decisionIds,
+    debtId: debtId,
+    other: other,
+  );
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/currencies.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../widgets/entry_mark.dart';
@@ -38,6 +39,7 @@ class CategoryEntriesScreen extends StatelessWidget {
         // Asked again each time, so an entry recategorised from here leaves.
         final analytics = SpendingAnalytics.calculate(
           transactions: viewModel.transactions,
+          currency: viewModel.homeCurrency,
           resolution: resolution,
           category: category,
         );

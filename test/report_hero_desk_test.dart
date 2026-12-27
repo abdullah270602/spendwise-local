@@ -63,6 +63,7 @@ void main() {
 
   ReportData dataFor(List<TransactionViewData> transactions) =>
       ReportData.gather(
+        currency: 'PKR',
         request: ReportRequest.forRange(
           ReportRange.thisMonth,
           hero.ReportTemplate.ribbon,

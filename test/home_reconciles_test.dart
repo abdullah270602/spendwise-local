@@ -71,11 +71,13 @@ void main() {
     const received = 17680000;
     const spent = 3574159; // debt-linked movements are not spending
     final debtOutflow = debtOutflowInWindow(
+      currency: 'PKR',
       transactions: ledger,
       from: from,
       to: to,
     );
     final saved = savedInWindow(
+      currency: 'PKR',
       transactions: ledger,
       savingsAccountIds: savingsIds,
       from: from,
@@ -88,7 +90,12 @@ void main() {
     // 31 August, inside the opening balance. That accident is the only reason
     // this month reconciled while the inflow half was still missing.
     expect(
-      debtInflowInWindow(transactions: ledger, from: from, to: to),
+      debtInflowInWindow(
+        currency: 'PKR',
+        transactions: ledger,
+        from: from,
+        to: to,
+      ),
       0,
       reason: 'the arriving leg fell outside the window',
     );
@@ -137,8 +144,14 @@ void main() {
     const spent = 3574159;
 
     final ignored =
-        debtOutflowInWindow(transactions: ledger, from: from, to: to) +
+        debtOutflowInWindow(
+          currency: 'PKR',
+          transactions: ledger,
+          from: from,
+          to: to,
+        ) +
         savedInWindow(
+          currency: 'PKR',
           transactions: ledger,
           savingsAccountIds: savingsIds,
           from: from,
@@ -160,9 +173,18 @@ void main() {
       at(2, kind: TransactionKind.income, minor: 17680000, account: 'meezan'),
       at(3, kind: TransactionKind.expense, minor: 3574159, account: 'meezan'),
     ];
-    expect(debtOutflowInWindow(transactions: ledger, from: from, to: to), 0);
+    expect(
+      debtOutflowInWindow(
+        currency: 'PKR',
+        transactions: ledger,
+        from: from,
+        to: to,
+      ),
+      0,
+    );
     expect(
       savedInWindow(
+        currency: 'PKR',
         transactions: ledger,
         savingsAccountIds: savingsIds,
         from: from,
@@ -186,13 +208,27 @@ void main() {
         debtId: 'kashif',
       ),
     ];
-    expect(debtOutflowInWindow(transactions: ledger, from: from, to: to), 0);
     expect(
-      debtInflowInWindow(transactions: ledger, from: from, to: to),
+      debtOutflowInWindow(
+        currency: 'PKR',
+        transactions: ledger,
+        from: from,
+        to: to,
+      ),
+      0,
+    );
+    expect(
+      debtInflowInWindow(
+        currency: 'PKR',
+        transactions: ledger,
+        from: from,
+        to: to,
+      ),
       4000000,
     );
 
     final received = debtInflowInWindow(
+      currency: 'PKR',
       transactions: ledger,
       from: from,
       to: to,
@@ -200,7 +236,12 @@ void main() {
     final available =
         received -
         0 -
-        debtOutflowInWindow(transactions: ledger, from: from, to: to);
+        debtOutflowInWindow(
+          currency: 'PKR',
+          transactions: ledger,
+          from: from,
+          to: to,
+        );
     expect(available, 4000000, reason: '40,000 landed, so Home must say so');
   });
 
@@ -225,6 +266,7 @@ void main() {
       ),
     ];
     final received = debtInflowInWindow(
+      currency: 'PKR',
       transactions: ledger,
       from: from,
       to: to,
@@ -232,7 +274,12 @@ void main() {
     final available =
         received -
         0 -
-        debtOutflowInWindow(transactions: ledger, from: from, to: to);
+        debtOutflowInWindow(
+          currency: 'PKR',
+          transactions: ledger,
+          from: from,
+          to: to,
+        );
     expect(available, 0, reason: 'in and straight back out is not a loss');
   });
 
@@ -248,9 +295,22 @@ void main() {
         debtId: 'kashif',
       ),
     ];
-    expect(debtInflowInWindow(transactions: ledger, from: from, to: to), 0);
     expect(
-      debtOutflowInWindow(transactions: ledger, from: from, to: to),
+      debtInflowInWindow(
+        currency: 'PKR',
+        transactions: ledger,
+        from: from,
+        to: to,
+      ),
+      0,
+    );
+    expect(
+      debtOutflowInWindow(
+        currency: 'PKR',
+        transactions: ledger,
+        from: from,
+        to: to,
+      ),
       4000000,
     );
   });
@@ -267,6 +327,7 @@ void main() {
     ];
     expect(
       debtOutflowInWindow(
+        currency: 'PKR',
         transactions: ledger,
         from: DateTime(2026, 9, 10),
         to: DateTime(2026, 9, 17),

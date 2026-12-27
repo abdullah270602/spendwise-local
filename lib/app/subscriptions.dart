@@ -45,8 +45,16 @@ extension SubscriptionsFor on SpendWiseViewModel {
             payee: item.title,
             hint: _merchantOf(item),
             at: item.occurredAt,
-            minor: item.amount.minorUnits.abs(),
-            currency: item.amount.currency,
+            // The price is what was charged. What it cost drifts with the
+            // rate, and a steady $20 would read as a price that never settles.
+            minor: (item.other ?? item.amount).minorUnits.abs(),
+            currency: (item.other ?? item.amount).currency,
+            took: item.other == null
+                ? null
+                : (
+                    minor: item.amount.minorUnits.abs(),
+                    currency: item.amount.currency,
+                  ),
             category: item.category,
             accountId: item.accountId,
           ),

@@ -149,6 +149,7 @@ final class SpendingAnalytics {
       if (item.category == category &&
           item.kind == TransactionKind.expense &&
           !item.isLoanMovement &&
+          item.countsIn(currency) &&
           !item.occurredAt.toLocal().isBefore(buckets.first.start) &&
           item.occurredAt.toLocal().isBefore(endExclusive))
         item,
@@ -166,6 +167,7 @@ final class SpendingAnalytics {
   static SpendingAnalytics calculate({
     required List<TransactionViewData> transactions,
     required AnalyticsResolution resolution,
+    required String currency,
     String? category,
     DateTime? now,
   }) {
@@ -212,19 +214,16 @@ final class SpendingAnalytics {
       previousStart.month,
       previousStart.day + 1,
     );
-    final counted = transactions.where((item) => !item.uncounted);
-    var currency =
-        (counted.firstOrNull ?? transactions.firstOrNull)?.amount.currency ??
-        'PKR';
 
     for (final transaction in transactions) {
       comparable |= transaction.occurredAt.toLocal().isBefore(recordedBy);
       // Lending is not spending and borrowing is not income, on this screen
       // for the same reason as on Home: the money is coming back.
-      if (transaction.isLoanMovement || transaction.uncounted) continue;
+      if (transaction.isLoanMovement || !transaction.countsIn(currency)) {
+        continue;
+      }
       final occurred = transaction.occurredAt.toLocal();
       final amount = transaction.amount.minorUnits.abs();
-      currency = transaction.amount.currency;
       final categoryMatches =
           category == null || transaction.category == category;
       if (transaction.kind == TransactionKind.expense &&
@@ -441,8 +440,4 @@ final class SpendingAnalytics {
         ][value.month - 1],
         AnalyticsResolution.years => '${value.year}',
       };
-}
-
-extension<T> on Iterable<T> {
-  T? get firstOrNull => isEmpty ? null : first;
 }

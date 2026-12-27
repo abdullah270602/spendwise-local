@@ -167,6 +167,7 @@ void main() {
 
     test('is not made against a month the ledger was started partway into', () {
       SpendingAnalytics read(int firstDay) => SpendingAnalytics.calculate(
+        currency: 'PKR',
         transactions: [
           _InsightsModel._spent('Now', 100, 'Food', DateTime(2026, 3, 20)),
           _InsightsModel._spent(

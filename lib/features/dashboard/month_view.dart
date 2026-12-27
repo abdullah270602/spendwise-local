@@ -6,7 +6,13 @@ import 'home_savings.dart';
 import 'month_trail.dart';
 
 /// Everything counted from the start of the period to one evening of it.
-typedef MonthSum = ({int received, int spent, int kept, int saved});
+typedef MonthSum = ({
+  int received,
+  int spent,
+  int kept,
+  int saved,
+  int exchanged,
+});
 
 /// Everything the top of Home has to say.
 @immutable
@@ -50,6 +56,7 @@ class MonthView {
           spent: spent += day.spent,
           kept: day.kept,
           saved: day.saved,
+          exchanged: day.exchanged,
         ),
     ];
   }();
@@ -61,6 +68,7 @@ class MonthView {
           spent: figures.spent,
           kept: figures.kept,
           saved: figures.saved,
+          exchanged: figures.exchanged,
         )
       : evenings[day];
 
@@ -71,11 +79,14 @@ class MonthView {
 
   /// Gone out on a loan, which is neither left nor spent.
   int loanOf(MonthSum at) {
-    final out = at.received - at.spent - at.kept;
+    final out = at.received - at.spent - at.exchanged - at.kept;
     return out < 0 ? 0 : out;
   }
 
-  int asideOf(MonthSum at) => savingOf(at) + loanOf(at);
+  /// Turned into another currency: still the owner's, and no longer this.
+  int exchangedOf(MonthSum at) => at.exchanged < 0 ? 0 : at.exchanged;
+
+  int asideOf(MonthSum at) => savingOf(at) + loanOf(at) + exchangedOf(at);
   int leftOf(MonthSum at) => at.kept - savingOf(at);
 
   /// What the third place is called, or null when it is not needed. Named for
@@ -90,11 +101,11 @@ class MonthView {
         if (loans.contains(DebtKind.lent) || loans.isEmpty) 'lent',
         if (loans.contains(DebtKind.borrowed)) 'paid back',
       ],
+      if (evenings.any((at) => exchangedOf(at) > 0)) 'exchanged',
     ];
     if (names.isEmpty) return null;
-    final name = names.length < 3
-        ? names.join(' or ')
-        : '${names[0]}, ${names[1]} or ${names[2]}';
+    final last = names.removeLast();
+    final name = names.isEmpty ? last : '${names.join(', ')} or $last';
     return name[0].toUpperCase() + name.substring(1);
   }();
 

@@ -48,6 +48,7 @@ void main() {
     WidgetTester tester, {
     double textScale = 1,
     double keyboard = 0,
+    _Model? model,
   }) async {
     tester.view.physicalSize = const Size(360 * 3, 800 * 3);
     tester.view.devicePixelRatio = 3;
@@ -55,7 +56,7 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    final model = _Model();
+    model ??= _Model();
     addTearDown(model.ledger.close);
     await tester.pumpWidget(
       MaterialApp(
@@ -68,7 +69,7 @@ void main() {
                 isScrollControlled: true,
                 showDragHandle: true,
                 useSafeArea: true,
-                builder: (_) => ManualTransactionSheet(viewModel: model),
+                builder: (_) => ManualTransactionSheet(viewModel: model!),
               ),
               child: const Text('open'),
             ),
@@ -121,6 +122,18 @@ void main() {
     expect(find.byType(ManualTransactionSheet), findsNothing);
   });
 
+  testWidgets('an entry is in the currency of the account it is on', (
+    tester,
+  ) async {
+    final model = await open(tester, model: _Dollars());
+    await tester.enterText(find.byType(TextField).first, '20');
+    await tester.enterText(find.byType(TextField).last, 'A SHOP');
+    await tester.tap(find.text('Add expense'));
+    await tester.pumpAndSettle();
+    expect(model.saved!.amount.currency, 'USD');
+    expect(model.saved!.amount.minorUnits, 2000);
+  });
+
   testWidgets('a category does not follow into a kind it cannot be', (
     tester,
   ) async {
@@ -166,4 +179,17 @@ class _Model extends LightModeFixture {
   @override
   Future<void> saveManualTransaction(ManualTransactionDraft draft) async =>
       saved = draft;
+}
+
+class _Dollars extends _Model {
+  @override
+  List<AccountViewData> get accounts => const [
+    AccountViewData(
+      id: 'wallet',
+      name: 'Travel wallet',
+      type: 'Wallet',
+      currency: 'USD',
+      balance: MoneyViewData(50000, currency: 'USD'),
+    ),
+  ];
 }

@@ -513,7 +513,6 @@ class _SettleFromEntrySheetState extends State<_SettleFromEntrySheet> {
   @override
   Widget build(BuildContext context) {
     final incoming = widget.transaction.kind == TransactionKind.income;
-    final amount = widget.transaction.amount.minorUnits.abs();
     final reasons = _reasons;
     final loans =
         debtsOpenTo(
@@ -530,9 +529,12 @@ class _SettleFromEntrySheetState extends State<_SettleFromEntrySheet> {
     final byHand = selected != null && selected.outstanding.minorUnits <= 0;
     // Not asked of a loan settled by hand: nothing is out on one of those by
     // definition, so any entry at all would read as too much.
-    final over = selected == null || byHand
+    final amount = selected == null
+        ? null
+        : settlementOf(widget.transaction, selected);
+    final over = selected == null || amount == null || byHand
         ? 0
-        : amount - selected.outstanding.minorUnits;
+        : amount.minorUnits - selected.outstanding.minorUnits;
 
     return EntrySheet(
       title: incoming ? 'Money coming back' : 'Money going back',
@@ -595,11 +597,29 @@ class _SettleFromEntrySheetState extends State<_SettleFromEntrySheet> {
   }
 
   Future<void> _record(DebtViewData loan) async {
+    var amount = settlementOf(widget.transaction, loan);
+    if (amount == null) {
+      // Lent in one currency and repaid in another. Nobody here can work out
+      // what that settles, so it is asked.
+      final said = await askAmount(
+        context,
+        title:
+            'How much of the ${formatMoney(loan.outstanding)} does '
+            '${formatMoney(widget.transaction.amount.absolute)} settle?',
+        action: 'Record it',
+        current: Money(
+          minorUnits: loan.outstanding.minorUnits,
+          currency: loan.outstanding.currency,
+        ),
+      );
+      if (said == null || !mounted) return;
+      amount = MoneyViewData(said.minorUnits, currency: said.currency);
+    }
     setState(() => saving = true);
     try {
       await widget.viewModel.uiSettleDebt(
         debtId: loan.id,
-        amount: widget.transaction.amount,
+        amount: amount,
         transactionId: widget.transaction.id,
         // Nothing left out means the loan was settled by hand. Without this
         // the loan would count the same money twice: once as the amount

@@ -29,6 +29,7 @@ void main() {
   );
 
   int saved(List<TransactionViewData> items) => savedInWindow(
+    currency: 'PKR',
     transactions: items,
     savingsAccountIds: savings,
     from: from,
@@ -157,6 +158,7 @@ void main() {
     ];
     expect(
       savedInWindow(
+        currency: 'PKR',
         transactions: items,
         savingsAccountIds: savings,
         from: DateTime(2026, 9, 10),
@@ -170,6 +172,7 @@ void main() {
   test('with no savings accounts there is nothing to put away', () {
     expect(
       savedInWindow(
+        currency: 'PKR',
         transactions: [
           move(
             kind: TransactionKind.transfer,

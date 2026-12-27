@@ -137,6 +137,7 @@ void main() {
     ReportTemplate template, {
     List<TransactionViewData>? of,
   }) => ReportData.gather(
+    currency: 'PKR',
     request: ReportRequest.forRange(
       ReportRange.thisMonth,
       template,
@@ -182,6 +183,7 @@ void main() {
       'a period with nothing before it reports no comparison, not a crash',
       () {
         final data = ReportData.gather(
+          currency: 'PKR',
           request: ReportRequest.forRange(
             ReportRange.thisMonth,
             ReportTemplate.trace,
@@ -289,6 +291,7 @@ void main() {
     ];
 
     ReportData read() => ReportData.gather(
+      currency: 'PKR',
       request: ReportRequest.forRange(
         ReportRange.thisMonth,
         ReportTemplate.ribbon,
@@ -347,6 +350,7 @@ void main() {
       // Spending against no income is a real month. The percentages have no
       // denominator, and the page has to say so rather than print 0%.
       final data = ReportData.gather(
+        currency: 'PKR',
         request: ReportRequest.forRange(
           ReportRange.thisMonth,
           ReportTemplate.ribbon,

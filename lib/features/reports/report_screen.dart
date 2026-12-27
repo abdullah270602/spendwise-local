@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../app/currencies.dart';
 import '../../app/failure_text.dart';
 import '../../app/theme.dart';
 import '../../widgets/chooser_kit.dart';
@@ -79,6 +80,7 @@ class _ReportScreenState extends State<ReportScreen> {
       request: request,
       transactions: widget.viewModel.transactions,
       accounts: widget.viewModel.accounts,
+      currency: widget.viewModel.homeCurrency,
       debts: widget.viewModel.uiDebts,
     );
 

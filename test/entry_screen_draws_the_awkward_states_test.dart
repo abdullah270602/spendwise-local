@@ -54,6 +54,8 @@ void main() {
     isLocked: isLocked,
     evidence: evidence,
     evidenceCount: evidenceCount ?? evidence.length,
+    // What the ledger says of any entry its account has no figure for.
+    uncounted: amount.currency != 'PKR',
     balances: balances,
   );
 

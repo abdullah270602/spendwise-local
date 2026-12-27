@@ -15,6 +15,7 @@ void main() {
     int saved = 0,
     int held = 0,
   }) => HomeFigures(
+    currency: 'PKR',
     received: received,
     spent: spent,
     kept: kept,

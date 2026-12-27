@@ -33,6 +33,7 @@ class SubscriptionCharge {
     this.category = '',
     this.accountId,
     this.hint = '',
+    this.took,
   });
 
   final String id;
@@ -50,6 +51,10 @@ class SubscriptionCharge {
   /// The merchant as the alert printed it, which can say more than [payee]:
   /// "Company *Product Subscr" is filed as the company alone.
   final String hint;
+
+  /// What it took from the account, where that was in another currency and is
+  /// known.
+  final ({int minor, String currency})? took;
 }
 
 /// Something that takes money again and again without being asked.
@@ -91,7 +96,10 @@ class Subscription {
     return spread < 2 || spread > 8 ? null : (days.first, days.last);
   }
 
-  /// What it last took.
+  /// What it last took from the account, where that was in another currency.
+  ({int minor, String currency})? get lastTook => charges.last.took;
+
+  /// What it last charged.
   int get minor => charges.last.minor;
   String get currency => charges.last.currency;
 }

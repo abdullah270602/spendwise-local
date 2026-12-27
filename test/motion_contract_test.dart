@@ -36,6 +36,7 @@ void main() {
   Widget coins(int kept) => HomeCoins(
     view: MonthView(
       figures: HomeFigures(
+        currency: 'PKR',
         received: 10000,
         spent: 10000 - kept,
         kept: kept,

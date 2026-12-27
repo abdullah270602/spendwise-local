@@ -7,6 +7,7 @@ void main() {
     'daily analytics calculates spend, income, change, and excludes transfers',
     () {
       final analytics = SpendingAnalytics.calculate(
+        currency: 'PKR',
         now: DateTime(2026, 8, 22, 18),
         resolution: AnalyticsResolution.thisWeek,
         transactions: [
@@ -65,6 +66,7 @@ void main() {
     'category filtering changes the trend without corrupting category shares',
     () {
       final analytics = SpendingAnalytics.calculate(
+        currency: 'PKR',
         now: DateTime(2026, 8, 22),
         resolution: AnalyticsResolution.months,
         category: 'Entertainment',
@@ -99,6 +101,7 @@ void main() {
 
   test('year resolution covers ledger history with stable year labels', () {
     final analytics = SpendingAnalytics.calculate(
+      currency: 'PKR',
       now: DateTime(2026, 8, 22),
       resolution: AnalyticsResolution.years,
       transactions: [

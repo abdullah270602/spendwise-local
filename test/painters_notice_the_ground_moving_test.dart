@@ -49,6 +49,7 @@ void main() {
                   HomeCoins(
                     view: MonthView(
                       figures: HomeFigures(
+                        currency: 'PKR',
                         received: 400000,
                         spent: 150000,
                         kept: 250000,

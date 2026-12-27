@@ -54,6 +54,7 @@ class MonthDemo extends StatelessWidget {
         held: 0,
         from: trail.first.day,
         to: DateTime(2026, 9, 21),
+        currency: 'PKR',
       ),
       trail: trail,
       days: 30,

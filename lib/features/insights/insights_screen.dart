@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/currencies.dart';
 import '../../app/category_tones.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
@@ -164,6 +165,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final viewModel = widget.viewModel;
     final analytics = SpendingAnalytics.calculate(
       transactions: viewModel.transactions,
+      currency: viewModel.homeCurrency,
       resolution: resolution,
       category: category,
     );

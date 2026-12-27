@@ -24,6 +24,7 @@ void main() {
   final anchor = DateTime(2026, 3, 18);
 
   SpendingAnalytics read({String? category}) => SpendingAnalytics.calculate(
+    currency: 'PKR',
     now: anchor,
     resolution: AnalyticsResolution.thisMonth,
     category: category,
@@ -102,6 +103,7 @@ void main() {
     // but it was never anybody's here, so it must not create a category the
     // rest of the screen has no figures for.
     final analytics = SpendingAnalytics.calculate(
+      currency: 'PKR',
       now: anchor,
       resolution: AnalyticsResolution.thisMonth,
       transactions: [
@@ -136,6 +138,7 @@ void main() {
     for (final resolution in AnalyticsResolution.values) {
       expect(
         () => SpendingAnalytics.calculate(
+          currency: 'PKR',
           now: DateTime(2026, 12, 31),
           resolution: resolution,
           transactions: [spend('Groceries', 100000, DateTime(2027, 1, 1))],
@@ -150,6 +153,7 @@ void main() {
     // Not crashing is not the same as counting it. Money that has not been
     // spent yet must not appear in a period that has already happened.
     final analytics = SpendingAnalytics.calculate(
+      currency: 'PKR',
       now: DateTime(2026, 12, 31),
       resolution: AnalyticsResolution.years,
       transactions: [

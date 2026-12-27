@@ -22,6 +22,7 @@ class PeriodFigures {
     required this.spent,
     required this.loanIn,
     required this.loanOut,
+    required this.exchanged,
     required this.from,
     required this.to,
   });
@@ -51,6 +52,14 @@ class PeriodFigures {
   /// what is kept without ever entering what was spent.
   final int loanOut;
 
+  /// Money that left this currency for another of the owner's own accounts,
+  /// net of any that arrived from one. Below zero when more arrived.
+  ///
+  /// Not spending: it is still theirs, as something else. But rupees turned
+  /// into dollars are no longer rupees, so it comes off what is kept here, and
+  /// what arrives on the other side is not something that "came in".
+  final int exchanged;
+
   final DateTime from;
   final DateTime to;
 
@@ -58,7 +67,7 @@ class PeriodFigures {
   ///
   /// The figure that has to agree with the balance, which is why it, and not
   /// [received], is the one nothing is allowed to redefine.
-  int get kept => received - spent - loanOut;
+  int get kept => received - spent - loanOut - exchanged;
 
   /// How much of what came in is still there, for a screen that draws a
   /// share. Zero when nothing came in, rather than a confident half.
@@ -66,7 +75,10 @@ class PeriodFigures {
       received <= 0 ? 0 : (kept / received).clamp(0.0, 1.0);
 }
 
-/// Works out [PeriodFigures] for `[from, to)`.
+/// Works out [PeriodFigures] for `[from, to)`, in one [currency].
+///
+/// Entries in any other are left out rather than converted. Asked once for each
+/// currency there is, the answers cover everything between them.
 ///
 /// [heldDebtIds] are loans of money that was never the owner's -- somebody
 /// else's funds passing through. Both legs are dropped rather than netted:
@@ -82,14 +94,23 @@ PeriodFigures periodFigures({
   required Iterable<TransactionViewData> transactions,
   required DateTime from,
   required DateTime to,
+  required String currency,
   Set<String> heldDebtIds = const {},
 }) {
-  var received = 0, spent = 0, loanIn = 0, loanRaw = 0;
+  var received = 0, spent = 0, loanIn = 0, loanRaw = 0, exchanged = 0;
 
   for (final item in transactions) {
-    if (item.uncounted) continue;
     final at = item.occurredAt.toLocal();
     if (at.isBefore(from) || !at.isBefore(to)) continue;
+    if (item.between case final between?) {
+      // Each side of a move moved its own account the moment its figure was
+      // known, whether or not the other side is.
+      final figure = item.figureIn(currency)?.minorUnits ?? 0;
+      if (between.from == currency) exchanged += figure;
+      if (between.to == currency) exchanged -= figure;
+      continue;
+    }
+    if (!item.countsIn(currency)) continue;
     final amount = item.amount.minorUnits.abs();
     final debtId = item.debtId;
 
@@ -125,6 +146,7 @@ PeriodFigures periodFigures({
     spent: spent,
     loanIn: net > 0 ? net : 0,
     loanOut: net < 0 ? -net : 0,
+    exchanged: exchanged,
     from: from,
     to: to,
   );

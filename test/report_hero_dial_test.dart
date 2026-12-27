@@ -135,6 +135,7 @@ void main() {
   );
 
   ReportData dataFor(List<TransactionViewData> items) => ReportData.gather(
+    currency: 'PKR',
     request: ReportRequest.forRange(
       ReportRange.thisMonth,
       ReportTemplate.ribbon,

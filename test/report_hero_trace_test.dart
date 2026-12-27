@@ -121,6 +121,7 @@ spend.ReportData _dataFor({
       ),
   ];
   return spend.ReportData.gather(
+    currency: 'PKR',
     request: request,
     transactions: transactions,
     accounts: const [],

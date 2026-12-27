@@ -708,7 +708,7 @@ void main() {
       currency: 'USD',
       balance: MoneyViewData(120000, currency: 'USD'),
     );
-    expect(faceBalance(account, 120000), 'USD 1,200');
+    expect(faceBalance(account, 120000, 'PKR'), 'USD 1,200');
   });
 
   test('a yellow bank is not olive, and red with yellow is red', () {

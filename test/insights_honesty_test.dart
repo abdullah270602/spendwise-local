@@ -52,6 +52,7 @@ void main() {
 
     test('unfiltered, the buckets carry the income', () {
       final all = SpendingAnalytics.calculate(
+        currency: 'PKR',
         transactions: ledger,
         resolution: AnalyticsResolution.thisMonth,
         now: anchor,
@@ -64,6 +65,7 @@ void main() {
 
     test('filtered, they carry none — so no net may be drawn from them', () {
       final filtered = SpendingAnalytics.calculate(
+        currency: 'PKR',
         transactions: ledger,
         resolution: AnalyticsResolution.thisMonth,
         category: 'Entertainment',

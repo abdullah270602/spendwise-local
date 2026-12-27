@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../app/currencies.dart';
 import '../../app/category_tones.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
@@ -391,20 +392,13 @@ class _LedgerScreenState extends State<LedgerScreen> {
     }).toList()..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
 
     final days = <DateTime, List<TransactionViewData>>{};
-    var moneyIn = 0, moneyOut = 0;
     for (final item in visible) {
       final local = item.occurredAt.toLocal();
       days
           .putIfAbsent(DateTime(local.year, local.month, local.day), () => [])
           .add(item);
-      if (item.uncounted) continue;
-      final minor = item.amount.minorUnits.abs();
-
-      if (item.kind == TransactionKind.income) moneyIn += minor;
-      if (item.kind == TransactionKind.expense) {
-        moneyOut += minor;
-      }
     }
+    final (moneyIn, moneyOut) = _flow(visible);
     final dayList = days.entries.toList();
     final tones = widget.viewModel.tonesFor(
       visible.map((item) => item.category),
@@ -550,18 +544,23 @@ class _LedgerScreenState extends State<LedgerScreen> {
     );
   }
 
-  Widget _dayHeader(DateTime day, List<TransactionViewData> rows) => ColoredBox(
-    color: SpendWiseColors.bg,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: SpendWiseTheme.gutter),
-      child: RegisterDay(
-        // Out of the month scope no month is named anywhere else on screen.
-        label: DateFormat(scoped ? 'EEE d' : 'EEE d MMM yyyy').format(day),
-        // A day of one entry is already its own total.
-        total: rows.length == 1 ? '' : formatMinor(_net(rows), signed: true),
+  Widget _dayHeader(DateTime day, List<TransactionViewData> rows) {
+    final (moneyIn, moneyOut) = _flow(rows);
+    return ColoredBox(
+      color: SpendWiseColors.bg,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: SpendWiseTheme.gutter),
+        child: RegisterDay(
+          // Out of the month scope no month is named anywhere else on screen.
+          label: DateFormat(scoped ? 'EEE d' : 'EEE d MMM yyyy').format(day),
+          // A day of one entry is already its own total.
+          total: rows.length == 1
+              ? ''
+              : formatMinor(moneyIn - moneyOut, signed: true),
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _row(
     TransactionViewData item, {
@@ -580,7 +579,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
                 item.category,
                 if (item.accountName.isNotEmpty) item.accountName,
               ].join(' · '),
-        amount: formatAmount(item.amount),
+        amount: widget.viewModel.wordsFor(item.amount.absolute),
         amountColor: switch (item.kind) {
           TransactionKind.income => SpendWiseColors.keep,
           TransactionKind.transfer => SpendWiseColors.mine,
@@ -642,26 +641,19 @@ class _LedgerScreenState extends State<LedgerScreen> {
   /// have. A holding whose opening entry reached no account at all is
   /// counted, because the alternative is losing it entirely and a balance
   /// that is too high is the more dangerous of the two mistakes.
-  int get _heldForOthers {
-    final spendable = {
-      for (final account in widget.viewModel.accounts)
-        if (account.isIncluded) account.id,
-    };
-    return widget.viewModel.uiDebts
-        .where(
-          (item) =>
-              item.isHeld &&
-              !item.isSettled &&
-              (item.accountId == null || spendable.contains(item.accountId)),
-        )
-        .fold<int>(0, (sum, item) => sum + item.outstanding.minorUnits);
-  }
+  int get _heldForOthers =>
+      widget.viewModel.balanceIn(widget.viewModel.homeCurrency).held;
 
-  int _net(List<TransactionViewData> rows) => rows.fold<int>(0, (sum, item) {
-    if (item.kind == TransactionKind.transfer || item.uncounted) return sum;
-    final sign = item.kind == TransactionKind.income ? 1 : -1;
-    return sum + sign * item.amount.minorUnits.abs();
-  });
+  /// In and out in the home currency.
+  // ponytail: other currencies are left off these sums until the screen has
+  // somewhere to name them; `flowOf` already returns every one.
+  (int, int) _flow(List<TransactionViewData> rows) => switch (widget.viewModel
+      .flowOf(rows)
+      .where((it) => it.currency == widget.viewModel.homeCurrency)
+      .firstOrNull) {
+    final flow? => (flow.inMinor, flow.outMinor),
+    null => (0, 0),
+  };
 
   bool _matches(TransactionViewData item, LedgerFilter by) {
     if (by.kind != null && item.kind != by.kind) return false;

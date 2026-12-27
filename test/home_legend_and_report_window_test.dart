@@ -158,6 +158,7 @@ void main() {
 
   group('a monthly report compares against the whole month before', () {
     ReportData reportOf(List<TransactionViewData> items) => ReportData.gather(
+      currency: 'PKR',
       request: ReportRequest(
         from: DateTime(2026, 9),
         to: DateTime(2026, 9, 30),

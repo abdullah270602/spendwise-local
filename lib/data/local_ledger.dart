@@ -248,6 +248,8 @@ final class LedgerSnapshot {
     required this.openingBalances,
     required this.unparsedCount,
     required this.onboardingComplete,
+    required this.currencies,
+    required this.homeCurrency,
   });
 
   final List<Account> accounts;
@@ -256,36 +258,31 @@ final class LedgerSnapshot {
   final int unparsedCount;
   final bool onboardingComplete;
 
+  /// The currency every account keeps, archived ones included: putting an
+  /// account away does not change what its entries were counted in.
+  final Map<String, String> currencies;
+
+  /// The currency that leads. A choice the owner made, or the one stamped for
+  /// them, and never read back from whichever account happens to come first.
+  final String homeCurrency;
+
   int get reviewCount =>
       unparsedCount + transactions.where((item) => item.needsReview).length;
 
-  int get netWorthMinor {
-    var total = 0;
-    for (final account in accounts) {
-      total += accountBalanceMinor(account.id);
-    }
-    return total;
-  }
+  /// What the live accounts keeping [currency] hold between them: all of them,
+  /// or only the savings, or only the rest. Never two currencies in one sum.
+  int balanceIn(String currency, {bool? savings}) => accounts
+      .where(
+        (account) =>
+            account.currency == currency &&
+            (savings == null ||
+                savings == (account.type == AccountType.savings)),
+      )
+      .fold(0, (sum, account) => sum + accountBalanceMinor(account.id));
 
-  int get spendableBalanceMinor {
-    var total = 0;
-    for (final account in accounts.where(
-      (account) => account.type != AccountType.savings,
-    )) {
-      total += accountBalanceMinor(account.id);
-    }
-    return total;
-  }
-
-  int get savingsBalanceMinor {
-    var total = 0;
-    for (final account in accounts.where(
-      (account) => account.type == AccountType.savings,
-    )) {
-      total += accountBalanceMinor(account.id);
-    }
-    return total;
-  }
+  int get netWorthMinor => balanceIn(homeCurrency);
+  int get spendableBalanceMinor => balanceIn(homeCurrency, savings: false);
+  int get savingsBalanceMinor => balanceIn(homeCurrency, savings: true);
 
   /// What each account held immediately after each entry that touched it,
   /// keyed by entry id and then by account id.
@@ -306,83 +303,101 @@ final class LedgerSnapshot {
   /// after all of them does not.
   Map<String, Map<String, int>> accountRunningBalances() {
     final running = <String, int>{...openingBalances};
-    final keeps = _currencies;
     final result = <String, Map<String, int>>{};
     // `transactions` arrives newest-first, so this reads it from the far end.
     for (final item in transactions.reversed) {
-      void touch(String? accountId, int delta) {
-        if (accountId == null) return;
-        if (_foreignTo(keeps[accountId], item)) return;
-        final now = (running[accountId] ?? 0) + delta;
-        running[accountId] = now;
-        (result[item.id] ??= <String, int>{})[accountId] = now;
-      }
-
-      switch (item.kind) {
-        case TransactionKind.expense:
-          touch(item.accountId, -item.amount.minorUnits);
-        case TransactionKind.income:
-          touch(item.accountId, item.amount.minorUnits);
-        case TransactionKind.transfer:
-          touch(item.fromAccountId, -item.amount.minorUnits);
-          touch(item.toAccountId, item.amount.minorUnits);
+      for (final id in _touched(item)) {
+        final effect = effectOn(item, id);
+        if (effect == null) continue;
+        final now = (running[id] ?? 0) + effect;
+        running[id] = now;
+        (result[item.id] ??= <String, int>{})[id] = now;
       }
     }
     return result;
   }
 
-  Map<String, String> get _currencies => {
-    for (final account in accounts) account.id: account.currency,
+  static Set<String> _touched(CanonicalTransaction item) => {
+    for (final id
+        in item.kind == TransactionKind.transfer
+            ? [item.fromAccountId, item.toAccountId]
+            : [item.accountId])
+      ?id,
   };
 
+  /// What [item] did to one account it touched, or null while nobody has said.
+  ///
   /// Five dollars are not five rupees. There is no rate to convert them with
-  /// and none is guessed, so an account only moves by amounts in the currency
+  /// and none is guessed, so an account only moves by a figure in the currency
   /// it keeps; the rest wait for the owner to say what they cost.
-  static bool _foreignTo(String? keeps, CanonicalTransaction item) =>
-      keeps != null && keeps != item.amount.currency;
-
-  /// Entries whose cost, in the currency of the account they touched, nobody
-  /// has said yet. No balance and no total may include one. An entry on no
-  /// account is held to the currency of the first account.
-  Set<String> get uncountedIds {
-    final keeps = _currencies;
-    final String? home = accounts.isEmpty ? null : accounts.first.currency;
-    return {
-      for (final item in transactions)
-        if (<String?>[
-              for (final id in [
-                item.accountId,
-                item.fromAccountId,
-                item.toAccountId,
-              ])
-                if (id != null) keeps[id] ?? home,
-            ]
-            case final touched)
-          if (touched.isEmpty
-              ? _foreignTo(home, item)
-              : touched.any((currency) => _foreignTo(currency, item)))
-            item.id,
+  int? effectOn(CanonicalTransaction item, String accountId) {
+    final figure = item
+        .amountIn(currencies[accountId] ?? homeCurrency)
+        ?.minorUnits;
+    if (figure == null) return null;
+    return switch (item.kind) {
+      TransactionKind.expense => item.accountId == accountId ? -figure : 0,
+      TransactionKind.income => item.accountId == accountId ? figure : 0,
+      TransactionKind.transfer =>
+        (item.toAccountId == accountId ? figure : 0) -
+            (item.fromAccountId == accountId ? figure : 0),
     };
   }
 
-  int accountBalanceMinor(String accountId) {
-    var value = openingBalances[accountId] ?? 0;
-    final keeps = _currencies[accountId];
-    for (final item in transactions) {
-      if (_foreignTo(keeps, item)) continue;
-      if (item.kind == TransactionKind.expense && item.accountId == accountId) {
-        value -= item.amount.minorUnits;
-      } else if (item.kind == TransactionKind.income &&
-          item.accountId == accountId) {
-        value += item.amount.minorUnits;
-      } else if (item.kind == TransactionKind.transfer) {
-        if (item.fromAccountId == accountId) value -= item.amount.minorUnits;
-        if (item.toAccountId == accountId) value += item.amount.minorUnits;
-      }
-    }
-    return value;
+  /// The currency [item] still needs a figure in, or null when every account
+  /// it touched has moved. An entry on no account is held to the home one.
+  String? asks(CanonicalTransaction item) {
+    final touched = _touched(item);
+    final keeps = touched.isEmpty
+        ? [homeCurrency]
+        : touched.map((id) => currencies[id] ?? homeCurrency);
+    return keeps.where((it) => item.amountIn(it) == null).firstOrNull;
   }
+
+  /// Entries whose cost, in the currency of the account they touched, nobody
+  /// has said yet. No balance and no total may include one.
+  Set<String> get uncountedIds => {
+    for (final item in transactions)
+      if (asks(item) != null) item.id,
+  };
+
+  int accountBalanceMinor(String accountId) => transactions.fold(
+    openingBalances[accountId] ?? 0,
+    (sum, item) => sum + (effectOn(item, accountId) ?? 0),
+  );
 }
+
+/// What a cost would do to one account it touches.
+///
+/// [correctionId] is the first balance correction made on that account after
+/// the charge, if there was one: the entry that may already hold the cost.
+typedef BalanceMove = ({
+  String accountId,
+  String currency,
+  int beforeMinor,
+  int afterMinor,
+  String? correctionId,
+});
+
+/// What there is to know before a cost is saved.
+final class CostPreview {
+  const CostPreview({required this.balances, this.matchId});
+
+  /// Empty when the figure changes no balance.
+  final List<BalanceMove> balances;
+
+  /// An entry of exactly this amount already on the same account, which is
+  /// probably the bank's own alert for the same money.
+  final String? matchId;
+
+  bool get hasCorrection => balances.any((it) => it.correctionId != null);
+}
+
+/// Why an account cannot keep [currency] instead.
+String refusalToKeep(String currency, int entries) =>
+    '$entries ${entries == 1 ? 'entry has' : 'entries have'} no $currency '
+    'figure, so this account cannot become a $currency one. '
+    'Add a $currency account instead.';
 
 /// The ledger is on disk but its key is not where it was left.
 ///
@@ -451,6 +466,14 @@ final class LocalLedger {
     ledger._db.execute('PRAGMA foreign_keys = ON');
     ledger._migrate();
     return ledger;
+  }
+
+  /// Opens a database somebody else built, so a test can hand this one the
+  /// schema an older release wrote and see what opening it does.
+  @visibleForTesting
+  static LocalLedger openForTests(Database db) {
+    db.execute('PRAGMA foreign_keys = ON');
+    return LocalLedger._(db, ':memory:').._migrate();
   }
 
   @visibleForTesting
@@ -550,7 +573,10 @@ final class LocalLedger {
     // Creating it changes no figure: an account with nothing in it holds
     // nothing. What decides whether history is rewritten is the routing
     // stamp, which is deliberately a separate thing.
-    if (_onboardingComplete()) _ensureCashAccount();
+    if (_onboardingComplete()) {
+      _stampHomeCurrency();
+      _ensureCashAccount(homeCurrency);
+    }
   }
 
   void _migrateSchema() {
@@ -863,6 +889,10 @@ final class LocalLedger {
     _addColumn('transactions', 'updated_at', 'INTEGER');
     _addColumn('transactions', 'category_rule_id', 'TEXT');
     _addColumn('transactions', 'note', 'TEXT');
+    // The same movement in a second currency. Both or neither, and nothing
+    // fills them in for a row that is already here: no old row says two.
+    _addColumn('transactions', 'other_amount_minor', 'INTEGER');
+    _addColumn('transactions', 'other_currency', 'TEXT');
     // The link that takes a transaction out of the spending figures: it is
     // either the moment a loan was made, or a payment against one.
     _addColumn(
@@ -1316,6 +1346,11 @@ final class LocalLedger {
       unparsedCount: unparsed,
       onboardingComplete:
           onboarding.isNotEmpty && onboarding.first['value'] == 'true',
+      currencies: {
+        for (final row in _db.select('SELECT id, currency FROM accounts'))
+          row['id'] as String: row['currency'] as String,
+      },
+      homeCurrency: homeCurrency,
     );
   }
 
@@ -1614,11 +1649,38 @@ final class LocalLedger {
       row['currency'] as String,
   };
 
+  /// The currency that leads: the one chosen, or stamped, or -- before either
+  /// has happened -- whatever the first account was opened in.
+  String get homeCurrency {
+    final chosen = viewPreference('home_currency');
+    if (chosen != null) return chosen;
+    final first = _db.select(
+      "SELECT currency FROM accounts ORDER BY archived, type = 'cash', "
+      'created_at, name LIMIT 1',
+    );
+    return first.isEmpty ? 'PKR' : first.first['currency'] as String;
+  }
+
+  /// Writes down which currency leads, once, from the oldest account in use.
+  ///
+  /// Nobody is asked: the ledger already says. Written down rather than read
+  /// off the accounts each time because putting that first account away would
+  /// otherwise change which currency leads and which entries count.
+  void _stampHomeCurrency() {
+    if (viewPreference('home_currency') != null) return;
+    final oldest = _db.select(
+      "SELECT currency FROM accounts WHERE archived = 0 AND type != 'cash' "
+      'ORDER BY created_at, name LIMIT 1',
+    );
+    if (oldest.isEmpty) return;
+    setViewPreference('home_currency', oldest.first['currency'] as String);
+  }
+
   /// The parser, carrying whatever definitions the table holds and whatever
   /// currencies the ledger is denominated in.
   NotificationParser get _parser => NotificationParser(
     registry: parserRegistry,
-    currencies: heldCurrencies.isEmpty ? const {'PKR'} : heldCurrencies,
+    currencies: heldCurrencies.isEmpty ? {homeCurrency} : heldCurrencies,
   );
 
   /// What the parser is managing, per source.
@@ -2008,7 +2070,8 @@ final class LocalLedger {
     _db.execute(
       "INSERT OR REPLACE INTO app_settings(key, value) VALUES ('onboarding_complete', 'true')",
     );
-    _ensureCashAccount();
+    _stampHomeCurrency();
+    _ensureCashAccount(homeCurrency);
   }
 
   bool _onboardingComplete() {
@@ -2142,12 +2205,17 @@ final class LocalLedger {
   /// the debt alone, for cash that never touched a tracked account.
   /// Records money coming back against a loan.
   ///
+  /// [amountMinor] is in the loan's own currency. Rupees put against a dollar
+  /// loan close it for a hundredth of what it was, so [currency] is refused
+  /// unless it is the one the loan was made in.
+  ///
   /// Pass [replacingByHand] when this entry is the same money somebody
   /// already recorded as a bare amount. Without it the loan would count the
   /// repayment twice over: once by hand and once by entry.
   void settleDebt({
     required String debtId,
     required int amountMinor,
+    String? currency,
     String? transactionId,
     DateTime? at,
     bool replacingByHand = false,
@@ -2158,6 +2226,9 @@ final class LocalLedger {
     final existing = debt(debtId);
     if (existing == null) {
       throw ArgumentError.value(debtId, 'debtId', 'No such debt');
+    }
+    if (currency != null && currency != existing.currency) {
+      throw FormatException('This loan is in ${existing.currency}.');
     }
     _db.execute(
       'INSERT INTO debt_settlements(id,debt_id,transaction_id,amount_minor,'
@@ -2284,10 +2355,11 @@ final class LocalLedger {
   /// Subtracted from what the user can spend. A balance is not a permission:
   /// money you are holding for somebody else shows in the bank the same as your
   /// own, and the only thing that knows the difference is this.
-  int heldOutstandingMinor() =>
-      debts(includeSettled: false)
-          .where((item) => item.isHeld)
-          .fold<int>(0, (sum, item) => sum + item.outstandingMinor);
+  int heldOutstandingMinor({String? currency}) => debts(includeSettled: false)
+      .where(
+        (item) => item.isHeld && item.currency == (currency ?? homeCurrency),
+      )
+      .fold<int>(0, (sum, item) => sum + item.outstandingMinor);
 
   StoredDebt? debt(String id) {
     final rows = _debtQuery('WHERE d.id = ?', [id]);
@@ -2459,6 +2531,8 @@ final class LocalLedger {
             'type': row['kind'],
             'amountMinor': row['amount_minor'],
             'currency': row['currency'],
+            'otherAmountMinor': row['other_amount_minor'],
+            'otherCurrency': row['other_currency'],
             'description': row['description'],
             'note': row['note'],
             'categoryId': row['category_id'] ?? row['category'],
@@ -2520,7 +2594,11 @@ final class LocalLedger {
     DateTime? month,
     DateTime? from,
     DateTime? to,
+    String? currency,
   }) {
+    // An entry counts in the currency its account keeps, archived or not, and
+    // only once it has a figure in it.
+    final home = homeCurrency;
     // Either a month, or any window Home's period setting resolves to.
     final start = from ?? DateTime(month!.year, month.month);
     final end = to ?? DateTime(month!.year, month.month + 1);
@@ -2530,16 +2608,16 @@ final class LocalLedger {
         SELECT COALESCE(c.name,t.category,'Other') AS category_name,
                SUM(t.amount_minor) AS total
         FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
-        LEFT JOIN accounts a ON a.id = t.account_id AND a.archived = 0
+        LEFT JOIN accounts a ON a.id = t.account_id
         WHERE t.deleted_at IS NULL AND t.kind = 'expense'
           AND t.debt_id IS NULL
-          AND t.currency = COALESCE(a.currency, (
-            SELECT currency FROM accounts WHERE archived = 0
-            ORDER BY created_at, name LIMIT 1), t.currency)
+          AND t.currency = ? AND COALESCE(a.currency, ?) = t.currency
           AND t.occurred_at >= ? AND t.occurred_at < ?
         GROUP BY COALESCE(c.name,t.category,'Other') ORDER BY total DESC
         ''',
         [
+          currency ?? home,
+          home,
           start.toUtc().millisecondsSinceEpoch,
           end.toUtc().millisecondsSinceEpoch,
         ],
@@ -2909,7 +2987,7 @@ final class LocalLedger {
   String addAccount({
     required String name,
     required AccountType type,
-    String currency = 'PKR',
+    String? currency,
     String? institutionName,
     String? accountSuffix,
     int openingBalanceMinor = 0,
@@ -2928,7 +3006,7 @@ final class LocalLedger {
         id,
         name.trim(),
         type.name,
-        currency.toUpperCase(),
+        currency?.toUpperCase() ?? homeCurrency,
         sourcePackage,
         institutionName?.trim(),
         accountSuffix?.trim(),
@@ -2937,6 +3015,7 @@ final class LocalLedger {
         _now,
       ],
     );
+    if (_onboardingComplete()) _stampHomeCurrency();
     for (final sourceId in sourceIds) {
       attachSource(accountId: id, sourceId: sourceId);
     }
@@ -3492,7 +3571,9 @@ final class LocalLedger {
     String? toAccountId,
     String? description,
     String? note,
-    String currency = 'PKR',
+
+    /// Left out, it is the currency of the account the money moved on.
+    String? currency,
     String? categoryId,
   }) {
     if (amountMinor <= 0) throw ArgumentError.value(amountMinor, 'amountMinor');
@@ -3503,7 +3584,7 @@ final class LocalLedger {
         id,
         kind.name,
         amountMinor,
-        currency,
+        currency ?? _keeps(fromAccountId ?? accountId),
         occurredAt.toUtc().millisecondsSinceEpoch,
         accountId,
         fromAccountId,
@@ -3605,11 +3686,12 @@ final class LocalLedger {
     return now;
   }
 
-  /// The cash account, if the owner has one. Never creates it.
-  _CashAccount? _existingCashAccount() {
+  /// The cash account in [currency], if the owner has one. Never creates it.
+  _CashAccount? _existingCashAccount(String currency) {
     final rows = _db.select(
       "SELECT id, created_at FROM accounts WHERE type = 'cash' "
-      'AND archived = 0 ORDER BY created_at LIMIT 1',
+      'AND archived = 0 AND currency = ? ORDER BY created_at LIMIT 1',
+      [currency],
     );
     if (rows.isEmpty) return null;
     return _CashAccount(
@@ -3620,15 +3702,16 @@ final class LocalLedger {
     );
   }
 
-  /// The cash account, made if it is not there yet.
+  /// The cash account in [currency], made if it is not there yet. Notes in
+  /// two currencies are two pockets, so there is one of these for each.
   ///
   /// Its creation time is the cutoff the reconciler uses. Reconciliation
   /// rebuilds automatic transactions from stored evidence, so without one the
   /// first run after cash arrived would reach back through every withdrawal
   /// ever made and call the lot of it money still in a pocket. The account
   /// starts the day it starts.
-  _CashAccount _ensureCashAccount() {
-    final existing = _existingCashAccount();
+  _CashAccount _ensureCashAccount(String currency) {
+    final existing = _existingCashAccount(currency);
     if (existing != null) return existing;
     final id = _ids.v4();
     final now = DateTime.now();
@@ -3641,9 +3724,9 @@ final class LocalLedger {
       ''',
       [
         id,
-        'Cash',
+        currency == homeCurrency ? 'Cash' : '$currency Cash',
         AccountType.cash.name,
-        _defaultCurrency(),
+        currency,
         now.millisecondsSinceEpoch,
         now.millisecondsSinceEpoch,
       ],
@@ -3651,13 +3734,12 @@ final class LocalLedger {
     return _CashAccount(id: id, createdAt: now);
   }
 
-  /// Whatever the rest of the ledger is denominated in, so a cash account
-  /// does not arrive in a currency nothing else uses.
-  String _defaultCurrency() {
-    final rows = _db.select(
-      'SELECT currency FROM accounts WHERE archived = 0 LIMIT 1',
-    );
-    return rows.isEmpty ? 'PKR' : rows.first['currency'] as String;
+  /// The currency an account keeps, or the home one for no account.
+  String _keeps(String? accountId) {
+    final rows = _db.select('SELECT currency FROM accounts WHERE id = ?', [
+      accountId,
+    ]);
+    return rows.isEmpty ? homeCurrency : rows.first['currency'] as String;
   }
 
   OwnIdentity _ownIdentity() {
@@ -3857,7 +3939,7 @@ final class LocalLedger {
       // Money taken out of the bank is not money spent, and the cash bucket
       // is where the app puts it. An empty one reading zero at the top of
       // Accounts says nothing about that; a real balance shows the idea.
-      final cash = _existingCashAccount();
+      final cash = _existingCashAccount(homeCurrency);
       if (cash != null) {
         transactionIds.add(
           addManualTransaction(
@@ -3958,17 +4040,29 @@ final class LocalLedger {
       _now,
       id,
     ]);
-    final row = _db.select(
+    final rows = _db.select(
       'SELECT kind,account_id,from_account_id,to_account_id,amount_minor,'
-      'occurred_at FROM transactions WHERE id = ? LIMIT 1',
+      'other_amount_minor,occurred_at FROM transactions WHERE id = ? LIMIT 1',
       [id],
     );
-    _db.execute(
+    void bury(String key, String? fingerprint) => _db.execute(
       'INSERT OR REPLACE INTO deleted_transactions(id,fingerprint,deleted_at) '
       'VALUES (?,?,?)',
-      [id, row.isEmpty ? null : _deletionFingerprint(row.first), _now],
+      [key, fingerprint, _now],
     );
+    final row = rows.firstOrNull;
+    bury(id, row == null ? null : _deletionFingerprint(row));
+    // The alert behind an answered charge still says what was charged, not
+    // what it cost, so both figures have to stay deleted.
+    if (row?['other_amount_minor'] case final int other) {
+      bury(
+        _otherTombstone(id),
+        _deletionFingerprint({...row!, 'amount_minor': other}),
+      );
+    }
   }
+
+  static String _otherTombstone(String id) => '$id:other';
 
   /// What the deletion was actually about: this money, on this account, at
   /// this moment.
@@ -3992,12 +4086,21 @@ final class LocalLedger {
   /// even when a reconcile has already hard-deleted the row: the evidence is
   /// still there, so the next pass rebuilds it.
   void restoreTransaction(String id) {
-    _db.execute('DELETE FROM deleted_transactions WHERE id = ?', [id]);
+    _exhume([id]);
     _db.execute('UPDATE transactions SET deleted_at = NULL WHERE id = ?', [id]);
     if (_db.select('SELECT 1 FROM transactions WHERE id = ? LIMIT 1', [
       id,
     ]).isEmpty) {
       _reconcile();
+    }
+  }
+
+  void _exhume(Iterable<String> ids) {
+    for (final id in ids) {
+      _db.execute('DELETE FROM deleted_transactions WHERE id IN (?,?)', [
+        id,
+        _otherTombstone(id),
+      ]);
     }
   }
 
@@ -4097,6 +4200,7 @@ final class LocalLedger {
       "WHERE kind != 'transfer' AND id IN ($holes)",
       [accountId, ...list],
     );
+    _leadWithTheAccountsFigure(list);
   }
 
   /// Re-reads a batch as money out (or in) without touching anything else --
@@ -4190,7 +4294,7 @@ final class LocalLedger {
     required String description,
     required DateTime occurredAt,
     required int amountMinor,
-    String currency = 'PKR',
+    String? currency,
     String? accountId,
     String? fromAccountId,
     String? toAccountId,
@@ -4225,6 +4329,16 @@ final class LocalLedger {
     if (rememberCategory == false) {
       forgetCategoryRule(description);
     }
+    final transfer = kind == TransactionKind.transfer;
+    final kept = {
+      for (final id in transfer ? [fromAccountId, toAccountId] : [accountId])
+        _keeps(id),
+    };
+    final stated = Money(
+      minorUnits: amountMinor,
+      currency: currency ?? kept.first,
+    );
+    final other = _otherFigure(_entry(id), stated, kept);
     final learnedRuleId = categoryId == null || rememberCategory != true
         ? null
         : _rememberUserCategoryRule(
@@ -4236,7 +4350,8 @@ final class LocalLedger {
     _db.execute(
       '''
       UPDATE transactions SET
-        kind=?,amount_minor=?,currency=?,occurred_at=?,account_id=?,
+        kind=?,amount_minor=?,currency=?,other_amount_minor=?,
+        other_currency=?,occurred_at=?,account_id=?,
         from_account_id=?,to_account_id=?,description=?,category_id=?,
         category=?,category_rule_id=CASE WHEN ? THEN category_rule_id ELSE ? END,
         needs_review=0,locked=1,reconcile_state='confirmed',
@@ -4245,12 +4360,14 @@ final class LocalLedger {
       ''',
       [
         kind.name,
-        amountMinor,
-        currency,
+        stated.minorUnits,
+        stated.currency,
+        other?.minorUnits,
+        other?.currency,
         occurredAt.toUtc().millisecondsSinceEpoch,
-        kind == TransactionKind.transfer ? null : accountId,
-        kind == TransactionKind.transfer ? fromAccountId : null,
-        kind == TransactionKind.transfer ? toAccountId : null,
+        transfer ? null : accountId,
+        transfer ? fromAccountId : null,
+        transfer ? toAccountId : null,
         description.trim(),
         categoryId,
         categoryId,
@@ -4260,6 +4377,368 @@ final class LocalLedger {
         id,
       ],
     );
+    _leadWithTheAccountsFigure([id]);
+  }
+
+  CanonicalTransaction? _entry(String id) => _db
+      .select('SELECT * FROM transactions WHERE id = ?', [id])
+      .map(_transactionFromRow)
+      .firstOrNull;
+
+  /// The figure to keep beside [stated], from what the entry already says.
+  ///
+  /// Saying what a charge cost adds to it: the card was charged twenty dollars
+  /// and that stays true. So does the cost, when it is the charge being put
+  /// right. But a lone rupee figure restated as dollars was simply misread,
+  /// and what it used to say is not worth keeping.
+  static Money? _otherFigure(
+    CanonicalTransaction? was,
+    Money stated,
+    Set<String> kept,
+  ) {
+    if (was == null) return null;
+    if (was.other == null && !kept.contains(stated.currency)) return null;
+    return [
+      was.amount,
+      ?was.other,
+    ].where((it) => it.currency != stated.currency).lastOrNull;
+  }
+
+  /// Puts the figure in the account's own currency first, wherever both are
+  /// known: for a move, the account the money left. Everything that adds up
+  /// `amount_minor` is then adding up what the account actually moved by.
+  void _leadWithTheAccountsFigure(Iterable<String> ids) {
+    final list = ids.toList(growable: false);
+    _db.execute(
+      '''
+      UPDATE transactions SET
+        amount_minor = other_amount_minor, currency = other_currency,
+        other_amount_minor = amount_minor, other_currency = currency
+      WHERE id IN (${List.filled(list.length, '?').join(',')})
+        AND other_currency = COALESCE((
+          SELECT a.currency FROM accounts a
+          WHERE a.id = COALESCE(from_account_id, account_id)), ?)
+      ''',
+      [...list, homeCurrency],
+    );
+  }
+
+  // ---- what a charge cost ----------------------------------------------
+
+  /// What [id] would do to the balances it touches once [cost] is its figure
+  /// in that currency, and what is worth knowing before it is saved.
+  ///
+  /// Two ways to count the same money twice, and both look perfectly
+  /// reasonable afterwards. A balance corrected since the charge may already
+  /// hold the cost; and the bank may have sent its own alert for it, which is
+  /// already an entry.
+  CostPreview previewCost(String id, Money cost, {LedgerSnapshot? on}) {
+    final book = on ?? snapshot();
+    final was = book.transactions.where((item) => item.id == id).firstOrNull;
+    if (was == null) throw StateError('That entry is no longer here.');
+    final touched = LedgerSnapshot._touched(was);
+    final kept = {for (final it in touched) book.currencies[it] ?? ''};
+    if (kept.isEmpty) kept.add(book.homeCurrency);
+    if (cost.minorUnits <= 0 || !kept.contains(cost.currency)) {
+      throw FormatException('Say what it was in ${kept.join(' or ')}.');
+    }
+    final now = was.restated(cost, _otherFigure(was, cost, kept));
+    final corrections = {
+      for (final row in _db.select(
+        "SELECT id FROM transactions WHERE category_id = 'balance-adjustment'",
+      ))
+        row['id'] as String,
+    };
+    final balances = <BalanceMove>[];
+    String? match;
+    for (final account in touched) {
+      final effect = book.effectOn(now, account);
+      if (effect == null) continue;
+      final before = book.effectOn(was, account) ?? 0;
+      if (effect == before) continue;
+      final standing = book.accountBalanceMinor(account);
+      balances.add((
+        accountId: account,
+        currency: cost.currency,
+        beforeMinor: standing,
+        afterMinor: standing + effect - before,
+        // The first correction after the charge is the one that took it in.
+        correctionId: book.transactions.reversed
+            .where(
+              (item) =>
+                  item.accountId == account &&
+                  corrections.contains(item.id) &&
+                  item.occurredAt.isAfter(was.occurredAt) &&
+                  book.effectOn(item, account) != null,
+            )
+            .firstOrNull
+            ?.id,
+      ));
+      // The bank's own alert can beat the wallet's by a few minutes, so this
+      // looks from the start of that day.
+      final at = was.occurredAt.toLocal();
+      final from = DateTime(at.year, at.month, at.day);
+      final until = at.add(const Duration(days: 35));
+      match ??= book.transactions.reversed
+          .where(
+            (item) =>
+                item.id != id &&
+                item.kind != TransactionKind.transfer &&
+                item.accountId == account &&
+                item.debtId == null &&
+                item.other == null &&
+                !corrections.contains(item.id) &&
+                book.effectOn(item, account) == effect &&
+                !item.occurredAt.isBefore(from) &&
+                !item.occurredAt.isAfter(until),
+          )
+          .firstOrNull
+          ?.id;
+    }
+    return CostPreview(balances: balances, matchId: match);
+  }
+
+  /// Records what a charge cost, or the missing side of a move, and hands back
+  /// the way to undo it.
+  ///
+  /// [alreadyInBalance] is somebody saying the balance they set by hand since
+  /// had this in it. The cost then comes out of that correction rather than
+  /// off the account, so the balance stays where they put it.
+  void Function() priceTransaction(
+    String id,
+    Money cost, {
+    bool alreadyInBalance = false,
+  }) {
+    final book = snapshot();
+    final preview = previewCost(id, cost, on: book);
+    if (alreadyInBalance && !preview.hasCorrection) {
+      throw StateError('No later balance correction to take this out of.');
+    }
+    final was = book.transactions.firstWhere((item) => item.id == id);
+    final undo = _remember([
+      id,
+      if (alreadyInBalance)
+        for (final move in preview.balances) ?move.correctionId,
+    ]);
+    runAtomic(() {
+      final kept = {
+        for (final move in LedgerSnapshot._touched(was)) _keeps(move),
+        if (LedgerSnapshot._touched(was).isEmpty) homeCurrency,
+      };
+      _setFigures(id, cost, _otherFigure(was, cost, kept));
+      if (!alreadyInBalance) return;
+      for (final move in preview.balances) {
+        final correction = move.correctionId;
+        if (correction == null) continue;
+        final standing = book.effectOn(
+          book.transactions.firstWhere((item) => item.id == correction),
+          move.accountId,
+        )!;
+        final left = standing - (move.afterMinor - move.beforeMinor);
+        if (left == 0) {
+          _db.execute('DELETE FROM transactions WHERE id = ?', [correction]);
+        } else {
+          _db.execute(
+            'UPDATE transactions SET kind = ?, amount_minor = ?, '
+            'updated_at = ? WHERE id = ?',
+            [left < 0 ? 'expense' : 'income', left.abs(), _now, correction],
+          );
+        }
+      }
+    });
+    return undo;
+  }
+
+  /// Every answer about money is the owner's, so it locks what it answers.
+  void _setFigures(String id, Money amount, Money? other) {
+    _db.execute(
+      'UPDATE transactions SET amount_minor = ?, currency = ?, '
+      'other_amount_minor = ?, other_currency = ?, needs_review = 0, '
+      "locked = 1, reconcile_state = 'confirmed', confidence = 100, "
+      'updated_at = ? WHERE id = ?',
+      [
+        amount.minorUnits,
+        amount.currency,
+        other?.minorUnits,
+        other?.currency,
+        _now,
+        id,
+      ],
+    );
+    _leadWithTheAccountsFigure([id]);
+  }
+
+  /// Makes one entry of two that report the same movement in two currencies,
+  /// and hands back the way to undo it.
+  ///
+  /// A charge and what the bank took for it become the bank's entry, with the
+  /// charge as its other figure. Money out of one account and into another
+  /// become a move between them, holding what left and what arrived. Whichever
+  /// goes is remembered as deleted, so the next alert cannot bring it back.
+  void Function() joinTransactions(String a, String b) {
+    final book = snapshot();
+    CanonicalTransaction find(String id) =>
+        book.transactions.firstWhere((item) => item.id == id);
+    final pair = [find(a), find(b)];
+    if (a == b || pair.any((item) => item.debtId != null)) {
+      throw const FormatException('These two cannot be made into one.');
+    }
+    Money? own(CanonicalTransaction item) =>
+        item.amountIn(book.currencies[item.accountId] ?? book.homeCurrency);
+    CanonicalTransaction? of(TransactionKind kind) =>
+        pair.where((item) => item.kind == kind).firstOrNull;
+
+    final move = of(TransactionKind.transfer);
+    final out = of(TransactionKind.expense), into = of(TransactionKind.income);
+    late final CanonicalTransaction keep, drop;
+    late final Money amount, other;
+    if (move != null) {
+      final leg = pair.firstWhere((item) => item != move);
+      final figure = own(leg);
+      final fits = switch (leg.kind) {
+        TransactionKind.expense => leg.accountId == move.fromAccountId,
+        TransactionKind.income => leg.accountId == move.toAccountId,
+        TransactionKind.transfer => false,
+      };
+      if (!fits || figure == null || figure.currency == move.amount.currency) {
+        throw const FormatException('These two cannot be made into one.');
+      }
+      (keep, drop, amount, other) = (move, leg, figure, move.amount);
+    } else if (out != null && into != null) {
+      final left = own(out), arrived = own(into);
+      if (left == null ||
+          arrived == null ||
+          left.currency == arrived.currency ||
+          out.accountId == null ||
+          into.accountId == null) {
+        throw const FormatException('These two cannot be made into one.');
+      }
+      (keep, drop, amount, other) = (out, into, left, arrived);
+    } else {
+      final charge = pair.where((item) => own(item) == null).firstOrNull;
+      final bank = pair.where((item) => item != charge).firstOrNull;
+      final figure = bank == null ? null : own(bank);
+      if (charge == null ||
+          bank == null ||
+          figure == null ||
+          bank.other != null ||
+          charge.accountId != bank.accountId) {
+        throw const FormatException('These two cannot be made into one.');
+      }
+      (keep, drop, amount, other) = (
+        bank,
+        charge,
+        figure,
+        charge.other ?? charge.amount,
+      );
+    }
+
+    final undo = _remember([a, b]);
+    runAtomic(() {
+      if (out != null && into != null) {
+        _db.execute(
+          "UPDATE transactions SET kind = 'transfer', account_id = NULL, "
+          'from_account_id = ?, to_account_id = ?, category = NULL, '
+          'category_id = NULL, category_rule_id = NULL WHERE id = ?',
+          [out.accountId, into.accountId, keep.id],
+        );
+      }
+      _setFigures(keep.id, amount, other);
+      deleteTransaction(drop.id);
+      // What the bank wrote about the one that went is still about this money.
+      _db.execute(
+        'UPDATE transaction_evidence SET transaction_id = ? '
+        'WHERE transaction_id = ?',
+        [keep.id, drop.id],
+      );
+    });
+    return undo;
+  }
+
+  /// Remembers entries exactly as they stand and hands back the way to put
+  /// them back, the lock with them: an entry nobody had answered goes back to
+  /// being one the next alert may still improve.
+  void Function() _remember(List<String> ids) {
+    final holes = List.filled(ids.length, '?').join(',');
+    final rows = [
+      for (final row in _db.select(
+        'SELECT * FROM transactions WHERE id IN ($holes)',
+        ids,
+      ))
+        Map<String, Object?>.of(row),
+    ];
+    final links = [
+      for (final row in _db.select(
+        'SELECT * FROM transaction_evidence WHERE transaction_id IN ($holes)',
+        ids,
+      ))
+        [row['transaction_id'], row['observation_id']],
+    ];
+    return () => runAtomic(() {
+      _exhume(ids);
+      for (final row in rows) {
+        final columns = row.keys.toList();
+        _db.execute(
+          'INSERT INTO transactions(${columns.join(',')}) '
+          'VALUES (${List.filled(columns.length, '?').join(',')}) '
+          'ON CONFLICT(id) DO UPDATE SET '
+          '${columns.map((it) => '$it = excluded.$it').join(', ')}',
+          row.values.toList(),
+        );
+      }
+      for (final link in links) {
+        _db.execute(
+          'INSERT INTO transaction_evidence(transaction_id,observation_id) '
+          'VALUES (?,?) ON CONFLICT(observation_id) '
+          'DO UPDATE SET transaction_id = excluded.transaction_id',
+          link,
+        );
+      }
+    });
+  }
+
+  /// How many entries on an account have no figure in [currency], which is
+  /// how many stand in the way of it keeping that currency instead.
+  int entriesWithout(String accountId, String currency, {LedgerSnapshot? on}) =>
+      (on ?? snapshot()).transactions
+          .where(
+            (item) =>
+                LedgerSnapshot._touched(item).contains(accountId) &&
+                item.amountIn(currency) == null,
+          )
+          .length;
+
+  /// Says an account was in another currency all along.
+  ///
+  /// Never a relabelling: fifty thousand rupees must not become fifty thousand
+  /// dollars. It is allowed when every entry already has a figure in the new
+  /// currency -- a wallet added as rupees whose alerts all came in dollars --
+  /// and the balance is asked for again, because the old one was in neither.
+  void changeAccountCurrency({
+    required String id,
+    required String currency,
+    required int balanceMinor,
+  }) {
+    final waiting = entriesWithout(id, currency);
+    if (waiting > 0) {
+      throw FormatException(refusalToKeep(currency, waiting));
+    }
+    runAtomic(() {
+      _db.execute(
+        'UPDATE accounts SET currency = ?, updated_at = ? WHERE id = ?',
+        [currency, _now, id],
+      );
+      final book = snapshot();
+      _leadWithTheAccountsFigure([
+        for (final item in book.transactions)
+          if (LedgerSnapshot._touched(item).contains(id)) item.id,
+      ]);
+      _db.execute(
+        'UPDATE accounts SET opening_balance_minor = opening_balance_minor + ? '
+        'WHERE id = ?',
+        [balanceMinor - book.accountBalanceMinor(id), id],
+      );
+    });
   }
 
   String? _rememberUserCategoryRule({
@@ -4781,13 +5260,29 @@ final class LocalLedger {
     // A cash account is made the moment the first withdrawal is seen, and
     // never before: somebody who only ever pays by card should not find an
     // account they did not ask for sitting in their list.
-    final wantsCash = candidates.any(
-      (item) => item.type == CandidateType.cashWithdrawal,
-    );
-    final cash = wantsCash ? _ensureCashAccount() : _existingCashAccount();
+    //
+    // Drawn from a riyal account, notes are riyals. Drawn abroad on a rupee
+    // card they still cost rupees, so they too follow the account.
+    final keeps = {
+      for (final row in _db.select('SELECT id, currency FROM accounts'))
+        row['id'] as String: row['currency'] as String,
+    };
+    final drawn = {
+      for (final item in candidates)
+        if (item.type == CandidateType.cashWithdrawal) ?keeps[item.accountId],
+    };
+    final cash = {
+      for (final currency in keeps.values.toSet())
+        currency: drawn.contains(currency)
+            ? _ensureCashAccount(currency).id
+            : _existingCashAccount(currency)?.id,
+    };
     final result = Reconciler(
       ownIdentity: _ownIdentity(),
-      cashAccountId: cash?.id,
+      cashFor: {
+        for (final MapEntry(key: id, value: currency) in keeps.entries)
+          id: ?cash[currency],
+      },
       cashRoutingFrom: _cashRoutingFrom(),
     ).reconcile(candidates, existing: existingLocked);
     // Everything the user has already thrown away. Reconcile is free to
@@ -5063,6 +5558,12 @@ final class LocalLedger {
     locked: row['locked'] == 1,
     origin: TransactionOrigin.values.byName(row['origin'] as String),
     debtId: row['debt_id'] as String?,
+    other: row['other_amount_minor'] == null || row['other_currency'] == null
+        ? null
+        : Money(
+            minorUnits: row['other_amount_minor'] as int,
+            currency: row['other_currency'] as String,
+          ),
     reconciliationState: ReconciliationState.values.byName(
       row['reconcile_state'] as String? ??
           (row['needs_review'] == 1 ? 'needsReview' : 'confirmed'),
@@ -5110,10 +5611,6 @@ final class LocalLedger {
   void close() => _db.close();
 
   static int get _now => DateTime.now().toUtc().millisecondsSinceEpoch;
-}
-
-extension on Iterable<Object?> {
-  Object? get firstOrNull => isEmpty ? null : first;
 }
 
 /// The cash account and the day it began, which is also the day cash routing

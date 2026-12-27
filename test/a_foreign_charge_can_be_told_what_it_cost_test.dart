@@ -73,6 +73,8 @@ void main() {
     );
     expect(corrected.amount.currency, 'PKR');
     expect(corrected.amount.minorUnits, 150268);
+    // It used to be replaced outright, and what was charged was gone.
+    expect(corrected.other, const Money(minorUnits: 500, currency: 'USD'));
     expect(
       ledger.snapshot().accountBalanceMinor(account.id),
       500000 - 150268,
@@ -191,6 +193,7 @@ void main() {
           uncounted: uncounted,
         );
     final figures = periodFigures(
+      currency: 'PKR',
       transactions: [spent(500, 'USD', true), spent(90000, 'PKR', false)],
       from: DateTime(2026, 11),
       to: DateTime(2026, 12),

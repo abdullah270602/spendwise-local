@@ -179,6 +179,7 @@ void main() {
     // the shared rules, asked directly, over Home's own dates.
     for (final home in [before, after]) {
       final shared = periodFigures(
+        currency: 'PKR',
         transactions: controller.transactions,
         from: home.from,
         to: home.to,
@@ -193,6 +194,7 @@ void main() {
       expect(
         home.saved,
         savedInWindow(
+          currency: 'PKR',
           transactions: controller.transactions,
           savingsAccountIds: {
             for (final account in controller.accounts)

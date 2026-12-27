@@ -10,6 +10,7 @@ class DayClose {
     required this.saved,
     required this.received,
     required this.spent,
+    this.exchanged = 0,
   });
 
   final DateTime day;
@@ -17,6 +18,7 @@ class DayClose {
   /// Running, from the start of the period to the end of this day.
   final int kept;
   final int saved;
+  final int exchanged;
 
   /// This day alone.
   final int received;
@@ -33,10 +35,7 @@ List<DayClose> monthTrail(SpendWiseViewModel viewModel, HomeFigures figures) {
     for (final debt in viewModel.uiDebts)
       if (debt.isHeld) debt.id,
   };
-  final savings = {
-    for (final account in viewModel.accounts)
-      if (!account.isIncluded) account.id,
-  };
+  final savings = savingsIn(viewModel, figures.currency);
   final inside = [
     for (final item in viewModel.transactions)
       if (!item.occurredAt.toLocal().isBefore(figures.from) &&
@@ -53,6 +52,7 @@ List<DayClose> monthTrail(SpendWiseViewModel viewModel, HomeFigures figures) {
       transactions: inside,
       from: figures.from,
       to: next,
+      currency: figures.currency,
       heldDebtIds: held,
     );
     trail.add(
@@ -64,7 +64,9 @@ List<DayClose> monthTrail(SpendWiseViewModel viewModel, HomeFigures figures) {
           savingsAccountIds: savings,
           from: figures.from,
           to: next,
+          currency: figures.currency,
         ),
+        exchanged: until.exchanged,
         received: until.received - received,
         spent: until.spent - spent,
       ),
@@ -82,6 +84,7 @@ Set<DebtKind> loansIn(SpendWiseViewModel viewModel, HomeFigures figures) {
   return {
     for (final item in viewModel.transactions)
       if (item.kind == TransactionKind.expense &&
+          item.countsIn(figures.currency) &&
           !item.occurredAt.toLocal().isBefore(figures.from) &&
           item.occurredAt.toLocal().isBefore(figures.to))
         ?kinds[item.debtId],

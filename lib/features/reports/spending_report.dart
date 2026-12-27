@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../app/money_words.dart';
 import '../../app/category_tones.dart';
 import '../../app/palette.dart';
 import '../../app/period_figures.dart';
@@ -123,6 +124,7 @@ class _Totals {
     required this.received,
     required this.spent,
     required this.loanOut,
+    required this.exchanged,
     required this.moved,
     required this.byCategory,
     required this.byMerchant,
@@ -135,6 +137,9 @@ class _Totals {
   /// this from what is still yours; the report did not, and was out by
   /// exactly a loan.
   final int loanOut;
+
+  /// Net into another currency of the owner's own.
+  final int exchanged;
   final int moved;
   final List<MapEntry<String, int>> byCategory;
   final List<MapEntry<String, int>> byMerchant;
@@ -149,12 +154,14 @@ class _Totals {
     List<TransactionViewData> items, {
     required DateTime from,
     required DateTime to,
+    required String currency,
     required Set<String> heldDebtIds,
   }) {
     final figures = periodFigures(
       transactions: items,
       from: from,
       to: to.add(const Duration(seconds: 1)),
+      currency: currency,
       heldDebtIds: heldDebtIds,
     );
     var moved = 0;
@@ -167,7 +174,7 @@ class _Totals {
       // not, so a month in which money passed through on its way to a
       // relative reported it as income on arrival and as spending on the way
       // out, and "Transfer" could outrank every real category on the page.
-      if (item.isLoanMovement || item.uncounted) continue;
+      if (item.isLoanMovement || !item.countsIn(currency)) continue;
       final amount = item.amount.minorUnits.abs();
       switch (item.kind) {
         case TransactionKind.income:
@@ -193,6 +200,7 @@ class _Totals {
       received: figures.received,
       spent: figures.spent,
       loanOut: figures.loanOut,
+      exchanged: figures.exchanged,
       moved: moved,
       byCategory: ranked(categories),
       byMerchant: ranked(merchants),
@@ -208,6 +216,7 @@ class ReportData {
     required this.receivedMinor,
     required this.spentMinor,
     required this.loanOutMinor,
+    required this.exchangedMinor,
     required this.movedMinor,
     required this.byCategory,
     required this.byMerchant,
@@ -228,6 +237,10 @@ class ReportData {
   /// spending nor still in hand, so it comes off what is kept without ever
   /// joining what was spent -- exactly as it does on Home.
   final int loanOutMinor;
+
+  /// Net into another currency of the owner's own: not spent, and no longer
+  /// kept in this one.
+  final int exchangedMinor;
   final int movedMinor;
   final List<MapEntry<String, int>> byCategory;
   final List<MapEntry<String, int>> byMerchant;
@@ -242,7 +255,8 @@ class ReportData {
   final String currency;
   final List<AccountViewData> accounts;
 
-  int get keptMinor => receivedMinor - spentMinor - loanOutMinor;
+  int get keptMinor =>
+      receivedMinor - spentMinor - loanOutMinor - exchangedMinor;
 
   double get keptFraction =>
       receivedMinor <= 0 ? 0 : (keptMinor / receivedMinor).clamp(0.0, 1.0);
@@ -267,6 +281,7 @@ class ReportData {
     required ReportRequest request,
     required List<TransactionViewData> transactions,
     required List<AccountViewData> accounts,
+    required String currency,
     // Money the owner is holding for somebody else is not theirs on either
     // leg, and the report has to drop it for the same reason Home does.
     List<DebtViewData> debts = const [],
@@ -338,12 +353,14 @@ class ReportData {
       within,
       from: request.from,
       to: to,
+      currency: currency,
       heldDebtIds: heldDebtIds,
     );
     final previous = _Totals.of(
       previousWithin,
       from: previousFrom,
       to: previousTo,
+      currency: currency,
       heldDebtIds: heldDebtIds,
     );
 
@@ -353,6 +370,7 @@ class ReportData {
       receivedMinor: current.received,
       spentMinor: current.spent,
       loanOutMinor: current.loanOut,
+      exchangedMinor: current.exchanged,
       movedMinor: current.moved,
       byCategory: current.byCategory,
       byMerchant: current.byMerchant,
@@ -360,12 +378,7 @@ class ReportData {
       previousReceivedMinor: previous.received,
       previousSpentMinor: previous.spent,
       previousByCategory: previous.byCategory,
-      currency:
-          (within.where((item) => !item.uncounted).firstOrNull ??
-                  within.firstOrNull)
-              ?.amount
-              .currency ??
-          'PKR',
+      currency: currency,
       accounts: accounts,
     );
   }
@@ -684,7 +697,7 @@ class SpendingReport {
     for (final item in data.transactions) {
       final at = item.occurredAt.toLocal();
       final day = DateTime(at.year, at.month, at.day);
-      final row = _registerRow(item, medium, mono);
+      final row = _registerRow(item, data.currency, medium, mono);
       if (day != lastDay) {
         lastDay = day;
         // Glued to the day's first row, so a break can only ever fall
@@ -727,6 +740,7 @@ class SpendingReport {
 
   pw.Widget _registerRow(
     TransactionViewData item,
+    String currency,
     pw.Font medium,
     pw.Font mono,
   ) {
@@ -782,7 +796,11 @@ class SpendingReport {
           pw.Expanded(
             flex: 2,
             child: pw.Text(
-              _money(item.amount.minorUnits.abs()),
+              // One in another currency is on the list and in none of the
+              // figures, so it has to say which it is.
+              item.amount.currency == currency
+                  ? _money(item.amount.minorUnits.abs())
+                  : formatMoney(item.amount.absolute),
               textAlign: pw.TextAlign.right,
               style: pw.TextStyle(font: medium, fontSize: 9.5, color: tone),
             ),

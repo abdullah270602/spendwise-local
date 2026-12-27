@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../../app/currencies.dart';
 import '../../app/failure_text.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
@@ -39,7 +40,7 @@ class _ManualTransactionSheetState extends State<ManualTransactionSheet> {
           .where((account) => account.id == accountId)
           .firstOrNull
           ?.currency ??
-      'PKR';
+      widget.viewModel.homeCurrency;
   String? toAccountId;
   String category = 'Other';
   bool saving = false;
@@ -299,7 +300,7 @@ class _ManualTransactionSheetState extends State<ManualTransactionSheet> {
       await widget.viewModel.saveManualTransaction(
         ManualTransactionDraft(
           title: title.text.trim(),
-          amount: MoneyViewData(units),
+          amount: MoneyViewData(units, currency: _currency),
           kind: kind,
           accountId: accountId!,
           toAccountId: toAccountId,

@@ -500,6 +500,7 @@ void main() {
         final trail = monthTrail(
           model,
           HomeFigures(
+            currency: 'PKR',
             received: 0,
             spent: 0,
             kept: 0,
@@ -515,6 +516,7 @@ void main() {
 
     test('knows how much of the period is still to come', () {
       HomeFigures upTo(DateTime from, DateTime to) => HomeFigures(
+        currency: 'PKR',
         received: 0,
         spent: 0,
         kept: 0,

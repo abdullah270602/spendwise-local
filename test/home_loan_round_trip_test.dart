@@ -273,6 +273,9 @@ class _Fake extends ChangeNotifier implements SpendWiseAdvancedViewModel {
     required this.loans,
   });
 
+  @override
+  String? viewPreference(String key) => null;
+
   final int income;
   final int spending;
   final List<DebtViewData> loans;

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/currencies.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../widgets/chooser_kit.dart';
@@ -43,6 +44,7 @@ class _InsightsPeriodScreenState extends State<InsightsPeriodScreen> {
     // cannot describe a period the screen would then draw differently.
     final analytics = SpendingAnalytics.calculate(
       transactions: widget.viewModel.transactions,
+      currency: widget.viewModel.homeCurrency,
       resolution: resolution,
     );
 

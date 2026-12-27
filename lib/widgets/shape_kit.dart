@@ -2,33 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../app/money_words.dart';
 import '../app/motion.dart';
 import '../app/theme.dart';
-import '../features/shell/spendwise_view_model.dart';
 import 'glaze_kit.dart';
 
-/// Amount without the currency code. Every dense surface in the redesign shows
-/// bare figures -- the currency is stated once per screen, not once per row,
-/// which is what let the register get twice as tight.
-String formatAmount(
-  MoneyViewData money, {
-  bool signed = false,
-  bool cents = true,
-}) {
-  final value = money.majorUnits.abs();
-  final fixed = value.toStringAsFixed(2);
-  final pieces = fixed.split('.');
-  final grouped = pieces.first.replaceAllMapped(
-    RegExp(r'\B(?=(\d{3})+(?!\d))'),
-    (_) => ',',
-  );
-  final decimals = !cents || pieces.last == '00' ? '' : '.${pieces.last}';
-  final sign = signed ? (money.minorUnits < 0 ? '−' : '+') : '';
-  return '$sign$grouped$decimals';
-}
-
-String formatMinor(int minorUnits, {bool signed = false, bool cents = true}) =>
-    formatAmount(MoneyViewData(minorUnits), signed: signed, cents: cents);
+export '../app/money_words.dart' show formatAmount, formatMinor, formatMoney;
 
 /// Uppercase tracked label. The only kind of section header in the app.
 class Eyebrow extends StatelessWidget {

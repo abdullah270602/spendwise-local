@@ -211,6 +211,9 @@ void main() {
 class _Fake extends ChangeNotifier implements SpendWiseAdvancedViewModel {
   _Fake(this.preferences);
 
+  @override
+  List<AccountViewData> get accounts => const [];
+
   /// Capture is live in these tests. Review and Insights now say out loud
   /// when nothing is being read, and a fake that refuses the question would
   /// drop every test here into the capture-off state rather than the one it

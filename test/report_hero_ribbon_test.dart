@@ -17,6 +17,7 @@ ReportData _dataFrom(
   int month = 9,
   int year = 2026,
 }) => ReportData.gather(
+  currency: 'PKR',
   request: ReportRequest.forRange(
     ReportRange.custom,
     ReportTemplate.ribbon,

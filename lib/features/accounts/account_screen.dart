@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../app/currencies.dart';
 import '../../app/category_tones.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
@@ -61,9 +62,8 @@ Route<void> accountRoute(
 
 /// What one entry did to one account: the rule the balance itself is made by.
 int _effect(TransactionViewData item, AccountViewData keeper) {
-  if (item.amount.currency != keeper.currency) return 0;
   final account = keeper.id;
-  final amount = item.amount.minorUnits.abs();
+  final amount = item.figureIn(keeper.currency)?.minorUnits ?? 0;
   return switch (item.kind) {
     TransactionKind.income => item.accountId == account ? amount : 0,
     TransactionKind.expense => item.accountId == account ? -amount : 0,
@@ -154,9 +154,7 @@ class _AccountScreenState extends State<AccountScreen> {
       moved > 0 ? came += moved : went -= moved;
     }
 
-    final waiting = entries
-        .where((item) => item.amount.currency != account.currency)
-        .toList();
+    final waiting = viewModel.waitingEntries(accountId: account.id);
     final shown = _all ? entries : entries.take(_few).toList();
     final tones = viewModel.tonesFor(entries.map((item) => item.category));
     final marks = EntryMarks(viewModel);

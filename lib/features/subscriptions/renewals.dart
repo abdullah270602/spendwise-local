@@ -132,9 +132,6 @@ Cost costAMonth(Iterable<Subscription> items, String home) => [
 Cost costOf(Iterable<Subscription> items, String home) =>
     _add(items, home, (item) => item.minor);
 
-String homeCurrency(SpendWiseViewModel model) =>
-    model.accounts.firstOrNull?.currency ?? 'PKR';
-
 /// Small sums keep their cents; "19" for 19.99 would be a lie.
 bool showsCents(int minor) => minor < 100000;
 

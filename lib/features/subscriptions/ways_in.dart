@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/currencies.dart';
 import '../../app/category_tones.dart';
 import '../../app/motion.dart';
 import '../../app/subscriptions.dart';
@@ -162,7 +163,7 @@ class SubscriptionsDoor extends StatelessWidget {
     final all = subscriptionsOf(viewModel);
     final kept = all.where(isKept).toList();
     final guesses = all.where((item) => !item.sure).length;
-    late final home = homeCurrency(viewModel);
+    late final home = viewModel.homeCurrency;
     return MergeSemantics(
       child: Semantics(
         button: true,

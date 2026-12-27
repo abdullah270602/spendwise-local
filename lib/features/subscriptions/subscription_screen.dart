@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../app/currencies.dart';
 import '../../app/motion.dart';
 import '../../app/subscriptions.dart';
 import '../../app/theme.dart';
@@ -44,7 +45,7 @@ class SubscriptionScreen extends StatelessWidget {
 
   Widget _page(BuildContext context, Subscription item) {
     final today = renewalToday();
-    final home = homeCurrency(viewModel);
+    final home = viewModel.homeCurrency;
     final faces = SubscriptionFaces(viewModel);
     final entries = {
       for (final entry in viewModel.transactions) entry.id: entry,

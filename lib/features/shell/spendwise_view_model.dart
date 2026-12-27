@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../app/home_period.dart';
+import '../../core/currency.dart';
 import '../../core/debt_kind.dart';
 import '../../data/local_ledger.dart' show CategoryLesson;
 import '../../data/parser_health.dart';
@@ -16,6 +17,7 @@ enum ReviewReason {
   needsCategory,
   lowConfidence,
   parseFailed,
+  unknownCost,
 }
 
 enum SourceHealth { healthy, idle, stale, permissionRequired, error }
@@ -32,7 +34,10 @@ class MoneyViewData {
   const MoneyViewData(this.minorUnits, {this.currency = 'PKR'});
   final int minorUnits;
   final String currency;
-  double get majorUnits => minorUnits / 100;
+  double get majorUnits =>
+      minorUnits / (currencyForCode(currency)?.multiplier ?? 100);
+  MoneyViewData get absolute =>
+      MoneyViewData(minorUnits.abs(), currency: currency);
 }
 
 @immutable
@@ -56,10 +61,16 @@ class TransactionViewData {
     this.debtId,
     this.balances = const [],
     this.uncounted = false,
+    this.other,
+    this.asks,
+    this.between,
   });
   final String id;
   final String title;
   final String subtitle;
+
+  /// What the account moved by, or what was charged while nobody has said what
+  /// it moved by. For a move, what left.
   final MoneyViewData amount;
   final TransactionKind kind;
   final DateTime occurredAt;
@@ -90,6 +101,32 @@ class TransactionViewData {
   /// Charged in a currency its account does not keep, and nobody has said yet
   /// what it cost there. Every balance and total leaves it out until then.
   final bool uncounted;
+
+  /// The same money in a second currency, never negative: what was charged,
+  /// once [amount] is what it cost, or what arrived when [amount] is what left.
+  final MoneyViewData? other;
+
+  /// The currency this entry still needs a figure in, or null when it needs
+  /// none.
+  final String? asks;
+
+  /// The currencies either side of a move between accounts that keep two
+  /// different ones, or null for every other entry. Such a move is an
+  /// exchange: rupees fall and dollars rise, and neither is spending or income.
+  final ({String from, String to})? between;
+
+  /// This entry's figure in [currency], never negative, or null while nobody
+  /// has said one.
+  MoneyViewData? figureIn(String currency) => amount.currency == currency
+      ? amount.absolute
+      : other?.currency == currency
+      ? other
+      : null;
+
+  /// Whether this belongs in a total of [currency]. Every sum of entries asks
+  /// this first: a figure carries no reminder of what it is a figure of.
+  bool countsIn(String currency) =>
+      !uncounted && between == null && amount.currency == currency;
 
   /// What each account this entry touched held before and after it.
   ///
@@ -633,6 +670,74 @@ abstract class CategoryLessonSource {
   bool filesItself(String merchant);
 }
 
+/// Undoes the change that handed it back.
+typedef Undo = Future<void> Function();
+
+/// What a cost would do, worked out before it is saved.
+@immutable
+class CostPreviewData {
+  const CostPreviewData({
+    this.balances = const [],
+    this.correctedOn,
+    this.match,
+    this.rate,
+    this.unlike,
+  });
+
+  /// Every balance it would move, as it stands and as it would read.
+  final List<({String account, MoneyViewData before, MoneyViewData after})>
+  balances;
+
+  /// The day the balance was next corrected by hand after the charge, if it
+  /// was. That correction may already hold the cost, which is the only time
+  /// "Already in my balance" is worth offering.
+  final DateTime? correctedOn;
+
+  /// An entry of exactly this amount already on the same account: probably the
+  /// bank's own alert for the same money. Joining the two counts it once.
+  final TransactionViewData? match;
+
+  /// The two figures read back: "works out at PKR 280 per USD".
+  final String? rate;
+
+  /// What the last pair of these currencies worked out at, only when this one
+  /// is five times off it or more. That is what a slipped zero looks like.
+  final String? unlike;
+}
+
+/// A view model that keeps accounts in more than one currency.
+///
+/// Its own interface for the reason [CategoryLessonSource] is: the test fakes
+/// of the big one have no opinion about it.
+abstract class CurrencySource {
+  List<CategorySpendViewData> categorySpendingOf(
+    String currency, {
+    required DateTime from,
+    required DateTime to,
+  });
+
+  CostPreviewData previewCost(String id, MoneyViewData cost);
+
+  /// Records what a charge cost, or the missing side of a move. With
+  /// [alreadyInBalance] the cost comes out of the correction made since, so
+  /// the balance stays as it is.
+  Future<Undo> priceTransaction(
+    String id,
+    MoneyViewData cost, {
+    bool alreadyInBalance = false,
+  });
+
+  /// Makes one entry of two that are the same money in two currencies.
+  Future<Undo> joinTransactions(String a, String b);
+
+  /// Why an account cannot keep [currency] instead, or null when it can.
+  String? currencyChangeRefusal(String accountId, String currency);
+
+  /// Says an account was in another currency all along. [balance] is what it
+  /// holds now, in that currency.
+  Future<void> changeAccountCurrency(String accountId, MoneyViewData balance);
+}
+
 abstract class SpendWiseAdvancedViewModel implements SpendWiseViewModel {
   bool get busy;
   String? get errorMessage;
@@ -850,9 +955,43 @@ extension SpendWiseAdvancedAccess on SpendWiseViewModel {
   List<CategorySpendViewData> uiCategorySpendingIn({
     required DateTime from,
     required DateTime to,
-  }) =>
+    String? currency,
+  }) => switch (this) {
+    final CurrencySource source when currency != null =>
+      source.categorySpendingOf(currency, from: from, to: to),
+    _ =>
       _advanced?.categorySpendingIn(from: from, to: to) ??
-      dashboard.categorySpending;
+          dashboard.categorySpending,
+  };
+
+  CurrencySource? get _currencies => switch (this) {
+    final CurrencySource source => source,
+    _ => null,
+  };
+  CostPreviewData uiPreviewCost(String id, MoneyViewData cost) =>
+      _currencies?.previewCost(id, cost) ?? const CostPreviewData();
+  Future<Undo> uiPriceTransaction(
+    String id,
+    MoneyViewData cost, {
+    bool alreadyInBalance = false,
+  }) =>
+      _currencies?.priceTransaction(
+        id,
+        cost,
+        alreadyInBalance: alreadyInBalance,
+      ) ??
+      Future.error(UnsupportedError('Costs cannot be recorded'));
+  Future<Undo> uiJoinTransactions(String a, String b) =>
+      _currencies?.joinTransactions(a, b) ??
+      Future.error(UnsupportedError('Entries cannot be joined'));
+  String? uiCurrencyChangeRefusal(String accountId, String currency) =>
+      _currencies?.currencyChangeRefusal(accountId, currency);
+  Future<void> uiChangeAccountCurrency(
+    String accountId,
+    MoneyViewData balance,
+  ) =>
+      _currencies?.changeAccountCurrency(accountId, balance) ??
+      Future.error(UnsupportedError('Account editing is not available'));
   Future<void> uiOpenDebt({
     required String transactionId,
     required DebtKind kind,

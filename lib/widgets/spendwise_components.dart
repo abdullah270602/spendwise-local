@@ -2,25 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../app/motion.dart';
 import '../app/theme.dart';
-import '../features/shell/spendwise_view_model.dart';
 import 'glaze_kit.dart';
 import 'shape_kit.dart';
 
-String formatMoney(MoneyViewData money, {bool signed = false}) {
-  final value = money.majorUnits.abs();
-  final fixed = value.toStringAsFixed(2);
-  final pieces = fixed.split('.');
-  final whole = pieces.first;
-  final grouped = whole.replaceAllMapped(
-    RegExp(r'\B(?=(\d{3})+(?!\d))'),
-    (m) => ',',
-  );
-  final decimals = pieces.last == '00' ? '' : '.${pieces.last}';
-  final prefix = signed
-      ? (money.minorUnits < 0 ? '−' : '+')
-      : (money.minorUnits < 0 ? '−' : '');
-  return '$prefix${money.currency} $grouped$decimals';
-}
+export '../app/money_words.dart' show formatMoney;
 
 String titleCase(String value) {
   if (value.isEmpty) return value;
