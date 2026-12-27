@@ -409,7 +409,9 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'bank\'s colour, with its name and balance on the edge that shows. '
         'Cash is banknotes at the back; the cards follow, largest balance '
         'first. Savings are in a wallet of their own, under their own '
-        'total. Settings, Appearance changes the colour of either wallet. Tapping the leather closes a wallet: its cards drop in and '
+        'total. Settings, Appearance changes the colour of either wallet. '
+        'Tapping the leather closes a wallet, which is what the small arrow '
+        'pressed into its snap points out: its cards drop in and '
         'the strap snaps down over them, with no icon, name or balance to be '
         'read. Tapping it again opens it. Each wallet stays as you left it, '
         'and the totals stay on screen either way. "Take cards out", the '
@@ -418,7 +420,8 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'Resting a finger on the cards and sliding goes '
         'through them, and changes nothing. Tapping a card opens '
         'a page of its own, with what it holds, how this month moved it, its '
-        'latest entries, and its settings. The icon on a card is the bank\'s '
+        'latest entries, and its settings. Pulling that page down from its '
+        'top, or going back, puts the card back in the wallet. The icon on a card is the bank\'s '
         'own app\'s, read from this phone; no bank artwork comes with '
         'SpendWise. Icon, on the account\'s page, picks another installed '
         'app\'s or none, and an account without one goes by its first letter, '
@@ -468,7 +471,8 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       const HelpProse(
         'Every account is a card, largest balance first, with cash at the '
         'back and savings in a wallet of their own. Tap a card for its '
-        'page. Tap the leather to close the wallet, and again to open it. The '
+        'page, and pull it down to put it back. Tap the leather to close the '
+        'wallet, and again to open it. The '
         'button at the top takes every card out.',
       ),
       const HelpHeading('Currencies'),

@@ -30,7 +30,7 @@ class AccountsWallet extends StatefulWidget {
 
 class _AccountsWalletState extends State<AccountsWallet>
     with SingleTickerProviderStateMixin {
-  late final _clock = WalletClock(this, onRest: _keep);
+  late final _clock = WalletClock(this, onRest: _rest);
   final _page = ScrollController();
 
   SpendWiseViewModel get viewModel => widget.viewModel;
@@ -49,6 +49,11 @@ class _AccountsWalletState extends State<AccountsWallet>
 
   /// Those with their cards laid out.
   final _out = <String>{};
+
+  /// Said when either of those has changed. Only the wallets and the button that
+  /// empties them listen: drawing the whole page again was most of the frame a
+  /// tap has to answer in.
+  final _turned = ValueNotifier<int>(0);
 
   void _close(String which, bool closed) {
     if (closed == _closed.contains(which)) return;
@@ -74,20 +79,43 @@ class _AccountsWalletState extends State<AccountsWallet>
   }
 
   /// The leather was touched. Closing it puts its cards back on the way.
-  void _toggle(String which) => setState(() {
+  void _toggle(String which) {
     _out.remove(which);
     _close(which, !_closed.contains(which));
-  });
+    _turn();
+  }
+
+  /// Between a tap and the frame that answers it the wallets have not heard of
+  /// it, and being still says nothing.
+  bool _unheard = false;
+
+  void _turn() {
+    _turned.value++;
+    _unheard = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _unheard = false);
+  }
+
+  void _rest() {
+    if (!_unheard) _keep();
+  }
+
+  /// Nobody has closed or opened a wallet yet. [_keep] is what ends it.
+  bool get _untouched =>
+      !_unkept &&
+      viewModel.uiViewPreference(_wallet) == null &&
+      viewModel.uiViewPreference(_pouch) == null;
 
   void _takeOut(List<String> from) {
     HapticFeedback.selectionClick();
-    setState(() {
-      if (from.any(_out.contains)) return _out.clear();
+    if (from.any(_out.contains)) {
+      _out.clear();
+    } else {
       for (final which in from) {
         _close(which, false);
         _out.add(which);
       }
-    });
+    }
+    _turn();
   }
 
   /// Shows one currency's cards alone, or all of them again.
@@ -125,6 +153,7 @@ class _AccountsWalletState extends State<AccountsWallet>
     // Left while it was still moving.
     scheduleMicrotask(_keep);
     _clock.dispose();
+    _turned.dispose();
     _page.dispose();
     super.dispose();
   }
@@ -171,22 +200,27 @@ class _AccountsWalletState extends State<AccountsWallet>
     final saved = savings.where(shows).length;
     final both = up > 0 && saved > 0;
     final seen = [if (up > 0) _wallet, if (saved > 0) _pouch];
+    final purse = [
+      ...everyday.where((account) => account.isCash),
+      ...everyday.where((account) => !account.isCash),
+    ];
     final pocket = Padding(
       // A total takes as much more to touch as is left out here.
       padding: side.copyWith(top: several ? 9 : 24),
-      child: CardPocket(
-        key: const ValueKey('everyday'),
-        clock: _clock,
-        viewModel: viewModel,
-        only: only,
-        strip: _strip(up),
-        closed: _closed.contains(_wallet),
-        out: _out.contains(_wallet),
-        onToggle: () => _toggle(_wallet),
-        accounts: [
-          ...everyday.where((account) => account.isCash),
-          ...everyday.where((account) => !account.isCash),
-        ],
+      child: ListenableBuilder(
+        listenable: _turned,
+        builder: (_, _) => CardPocket(
+          key: const ValueKey('everyday'),
+          clock: _clock,
+          viewModel: viewModel,
+          only: only,
+          strip: _strip(up),
+          closed: _closed.contains(_wallet),
+          out: _out.contains(_wallet),
+          onToggle: () => _toggle(_wallet),
+          hints: up > 0 && _untouched,
+          accounts: purse,
+        ),
       ),
     );
     final pouch = Column(
@@ -212,17 +246,21 @@ class _AccountsWalletState extends State<AccountsWallet>
           ),
         Padding(
           padding: side.copyWith(top: both ? 14 : (several ? 9 : 24)),
-          child: CardPocket(
-            key: const ValueKey('savings'),
-            clock: _clock,
-            viewModel: viewModel,
-            only: only,
-            strip: 52,
-            closed: _closed.contains(_pouch),
-            out: _out.contains(_pouch),
-            onToggle: () => _toggle(_pouch),
-            accounts: savings,
-            savings: true,
+          child: ListenableBuilder(
+            listenable: _turned,
+            builder: (_, _) => CardPocket(
+              key: const ValueKey('savings'),
+              clock: _clock,
+              viewModel: viewModel,
+              only: only,
+              strip: 52,
+              closed: _closed.contains(_pouch),
+              out: _out.contains(_pouch),
+              onToggle: () => _toggle(_pouch),
+              hints: up == 0 && saved > 0 && _untouched,
+              accounts: savings,
+              savings: true,
+            ),
           ),
         ),
       ],
@@ -231,10 +269,13 @@ class _AccountsWalletState extends State<AccountsWallet>
       AccountsHeader(
         viewModel: viewModel,
         currency: only,
-        action: TakeOutButton(
-          out: seen.any(_out.contains),
-          cards: up + saved,
-          onPressed: () => _takeOut(seen),
+        action: ListenableBuilder(
+          listenable: _turned,
+          builder: (_, _) => TakeOutButton(
+            out: seen.any(_out.contains),
+            cards: up + saved,
+            onPressed: () => _takeOut(seen),
+          ),
         ),
       ),
       Padding(

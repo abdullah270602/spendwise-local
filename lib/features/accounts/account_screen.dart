@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ViewportOffset;
 import 'package:intl/intl.dart';
 
 import '../../app/currencies.dart';
@@ -19,49 +20,11 @@ import '../transactions/ledger_screen.dart' show openWaiting;
 import 'account_mark.dart';
 import 'account_sheets.dart';
 import 'wallet/account_face.dart';
+import 'wallet/card_flight.dart';
+import 'wallet/wallet_kit.dart';
 
-/// What a card is called while it goes from the wallet to its page.
-Object accountCardTag(String id) => ('account card', id);
-
-/// Picked up, carried, set down.
-const cardTravel = Cubic(.3, .1, .1, 1);
-
-/// The strip of a card at the head of its page.
+/// The strip of a card on a page it did not fly to.
 const accountPageStrip = 58.0;
-
-/// The page comes up under the card on its way to the head of it.
-Route<void> accountRoute(
-  BuildContext context,
-  SpendWiseViewModel viewModel,
-  AccountViewData account,
-) {
-  final duration = Motion.of(context, Motion.slow);
-  return PageRouteBuilder<void>(
-    transitionDuration: duration,
-    reverseTransitionDuration: duration * .85,
-    pageBuilder: (_, _, _) =>
-        AccountScreen(viewModel: viewModel, account: account),
-    // The wallet goes before the page comes: two screens of words laid over
-    // one another is neither.
-    transitionsBuilder: (context, animation, _, page) => FadeTransition(
-      opacity: CurveTween(curve: const Interval(0, .45)).animate(animation),
-      child: ColoredBox(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        child: FadeTransition(
-          opacity: CurveTween(curve: const Interval(.4, .85))
-              .animate(animation),
-          child: SlideTransition(
-            position: Tween(
-              begin: const Offset(0, .03),
-              end: Offset.zero,
-            ).animate(CurvedAnimation(parent: animation, curve: cardTravel)),
-            child: page,
-          ),
-        ),
-      ),
-    ),
-  );
-}
 
 /// What one entry did to one account: the rule the balance itself is made by.
 int _effect(TransactionViewData item, AccountViewData keeper) {
@@ -82,9 +45,13 @@ class AccountScreen extends StatefulWidget {
     super.key,
     required this.viewModel,
     required this.account,
+    this.flight,
   });
 
   final SpendWiseViewModel viewModel;
+
+  /// What brought its card here from the wallet, and takes it back.
+  final CardFlight? flight;
 
   /// As it was when the page opened; the page reads the live one back.
   final AccountViewData account;
@@ -112,27 +79,52 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      // Once the card has gone up the page, the bar says whose page it is.
-      title: ListenableBuilder(
-        listenable: Listenable.merge([_scroll, viewModel]),
-        builder: (context, _) {
-          final gone = _scroll.hasClients
-              ? ((_scroll.offset - 60) / 60).clamp(0.0, 1.0)
-              : 0.0;
-          return gone == 0
-              ? const SizedBox.shrink()
-              : Opacity(
-                  opacity: gone,
-                  child: Text(_live.name, style: SpendWiseType.lead),
-                );
-        },
-      ),
+  Widget build(BuildContext context) {
+    final flight = widget.flight;
+    // A fade is an ordinary way back.
+    if (flight == null || flight.still) return _page(context);
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) flight.close();
+      },
+      child: _page(context),
+    );
+  }
+
+  /// How plainly everything but the card is there, while the page comes or goes.
+  Animation<double> get _words => widget.flight?.still ?? true
+      ? kAlwaysCompleteAnimation
+      : ModalRoute.of(context)!.animation!.drive(CardFlight.words);
+
+  Widget _page(BuildContext context) => Scaffold(
+    // The route has the ground, which clears on the way back.
+    backgroundColor: widget.flight == null ? null : Colors.transparent,
+    appBar: PreferredSize(
+      preferredSize: const Size.fromHeight(kToolbarHeight),
+      child: FadeTransition(opacity: _words, child: _bar()),
     ),
     body: ListenableBuilder(
       listenable: viewModel,
       builder: (context, _) => _body(context, _live),
+    ),
+  );
+
+  Widget _bar() => AppBar(
+    // Once the card has gone up the page, the bar says whose page it is.
+    title: ListenableBuilder(
+      listenable: Listenable.merge([_scroll, viewModel]),
+      builder: (context, _) {
+        final gone = _scroll.hasClients
+            ? ((_scroll.offset - 60) / 60).clamp(0.0, 1.0)
+            : 0.0;
+        return gone == 0
+            ? const SizedBox.shrink()
+            : Opacity(
+                opacity: gone,
+                child: Text(_live.name, style: SpendWiseType.lead),
+              );
+      },
     ),
   );
 
@@ -171,120 +163,156 @@ class _AccountScreenState extends State<AccountScreen> {
     final marks = EntryMarks(viewModel);
     const side = EdgeInsets.symmetric(horizontal: SpendWiseTheme.gutter);
 
-    return CustomScrollView(
+    final flight = widget.flight;
+    final rest = [
+      SliverPadding(
+        padding: side,
+        sliver: SliverList.list(
+          children: [
+            Reveal(
+              child: waiting.isEmpty
+                  ? null
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: WaitingLine(
+                        waiting: waiting,
+                        onTap: () => openWaiting(
+                          context,
+                          viewModel,
+                          waiting,
+                          accountId: account.id,
+                        ),
+                      ),
+                    ),
+            ),
+            if (month)
+              AnimatedPadding(
+                duration: Motion.of(context, Motion.base),
+                curve: Motion.curve,
+                padding: EdgeInsets.only(top: waiting.isEmpty ? 24 : 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (final (i, (word, minor, color)) in sides.indexed) ...[
+                      if (i > 0) const SizedBox(width: 16),
+                      Expanded(
+                        child: _total(
+                          i == 0
+                              ? '$word, ${DateFormat.MMMM().format(now)}'
+                              : word,
+                          MoneyViewData(minor, currency: account.currency),
+                          color,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            const SizedBox(height: 32),
+            Eyebrow(entries.isEmpty ? 'Nothing recorded here yet' : 'Recent'),
+            const SizedBox(height: 4),
+          ],
+        ),
+      ),
+      SliverPadding(
+        padding: side,
+        sliver: SliverList.builder(
+          itemCount: shown.length,
+          itemBuilder: (context, i) => EntryRow(
+            key: ValueKey(shown[i].id),
+            viewModel: viewModel,
+            entry: shown[i],
+            account: account,
+            marks: marks,
+            tone: tones.of(shown[i].category),
+            meta: [
+              if (shown[i].kind != TransactionKind.transfer) shown[i].category,
+              DateFormat('d MMM').format(shown[i].occurredAt.toLocal()),
+            ].join(' · '),
+          ),
+        ),
+      ),
+      SliverPadding(
+        padding: side.copyWith(
+          bottom: 32 + MediaQuery.viewPaddingOf(context).bottom,
+        ),
+        sliver: SliverList.list(
+          children: [
+            if (!_all && entries.length > _few)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () => setState(() => _all = true),
+                  style: TextButton.styleFrom(
+                    foregroundColor: SpendWiseColors.dim,
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(48, 48),
+                  ),
+                  child: Text('All ${entries.length} entries'),
+                ),
+              ),
+            const SizedBox(height: 28),
+            _settings(context, account),
+          ],
+        ),
+      ),
+    ];
+    return _Page(
       controller: _scroll,
+      // Its card leaves it, and scrolls away under the bar.
+      clipBehavior: Clip.none,
+      wrap: (page) => flight == null
+          ? page
+          : PullBack(
+              flight: flight,
+              page: _scroll,
+              onBack: () => Navigator.of(context).pop(),
+              child: page,
+            ),
       slivers: [
         SliverPadding(
           padding: side.copyWith(top: 14),
-          sliver: SliverList.list(
-            children: [
-              _card(context, account),
-              Reveal(
-                child: waiting.isEmpty
-                    ? null
-                    : Padding(
-                        padding: const EdgeInsets.only(top: 10),
-                        child: WaitingLine(
-                          waiting: waiting,
-                          onTap: () => openWaiting(
-                            context,
-                            viewModel,
-                            waiting,
-                            accountId: account.id,
-                          ),
-                        ),
-                      ),
-              ),
-              if (month)
-                AnimatedPadding(
-                  duration: Motion.of(context, Motion.base),
-                  curve: Motion.curve,
-                  padding: EdgeInsets.only(top: waiting.isEmpty ? 24 : 10),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      for (final (i, (word, minor, color))
-                          in sides.indexed) ...[
-                        if (i > 0) const SizedBox(width: 16),
-                        Expanded(
-                          child: _total(
-                            i == 0
-                                ? '$word, ${DateFormat.MMMM().format(now)}'
-                                : word,
-                            MoneyViewData(minor, currency: account.currency),
-                            color,
-                          ),
-                        ),
-                      ],
-                    ],
+          sliver: SliverToBoxAdapter(child: _card(context, account)),
+        ),
+        for (final sliver in rest)
+          SliverFadeTransition(
+            opacity: _words,
+            sliver: flight == null
+                ? sliver
+                : ValueListenableBuilder(
+                    valueListenable: flight.settled,
+                    builder: (_, settled, _) =>
+                        SliverIgnorePointer(ignoring: !settled, sliver: sliver),
                   ),
-                ),
-              const SizedBox(height: 32),
-              Eyebrow(entries.isEmpty ? 'Nothing recorded here yet' : 'Recent'),
-              const SizedBox(height: 4),
-            ],
           ),
-        ),
-        SliverPadding(
-          padding: side,
-          sliver: SliverList.builder(
-            itemCount: shown.length,
-            itemBuilder: (context, i) => EntryRow(
-              key: ValueKey(shown[i].id),
-              viewModel: viewModel,
-              entry: shown[i],
-              account: account,
-              marks: marks,
-              tone: tones.of(shown[i].category),
-              meta: [
-                if (shown[i].kind != TransactionKind.transfer)
-                  shown[i].category,
-                DateFormat('d MMM').format(shown[i].occurredAt.toLocal()),
-              ].join(' · '),
-            ),
-          ),
-        ),
-        SliverPadding(
-          padding: side.copyWith(
-            bottom: 32 + MediaQuery.viewPaddingOf(context).bottom,
-          ),
-          sliver: SliverList.list(
-            children: [
-              if (!_all && entries.length > _few)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: () => setState(() => _all = true),
-                    style: TextButton.styleFrom(
-                      foregroundColor: SpendWiseColors.dim,
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(48, 48),
-                    ),
-                    child: Text('All ${entries.length} entries'),
-                  ),
-                ),
-              const SizedBox(height: 28),
-              _settings(context, account),
-            ],
-          ),
-        ),
       ],
     );
   }
 
+  /// The very card that stands in the wallet, brought a little nearer.
   Widget _card(BuildContext context, AccountViewData account) {
     final width = MediaQuery.sizeOf(context).width - SpendWiseTheme.gutter * 2;
+    final own = width - cardInset;
+    final size = Size(own, faceHeight(context, own));
+    final flight = widget.flight;
     return SizedBox(
-      height: faceHeight(context, width),
-      child: Hero(
-        tag: accountCardTag(account.id),
-        curve: cardTravel,
-        reverseCurve: Curves.easeInOutCubic,
-        child: AccountFace(
-          viewModel: viewModel,
-          account: account,
-          strip: math.max(accountPageStrip, faceStrip(context)),
-          whole: true,
+      height: size.height * width / own,
+      child: FlyingCard(
+        flight: flight,
+        child: FittedBox(
+          child: SizedBox.fromSize(
+            size: size,
+            child: AccountFace(
+              viewModel: viewModel,
+              account: account,
+              strip: math.max(
+                flight?.strip ?? accountPageStrip,
+                faceStrip(context),
+              ),
+              out: flight?.out ?? const AlwaysStoppedAnimation(1),
+              whole: true,
+            ),
+          ),
         ),
       ),
     );
@@ -395,4 +423,24 @@ class _AccountScreenState extends State<AccountScreen> {
       ),
     ),
   );
+}
+
+/// A page that hears a finger before its own scrolling does.
+class _Page extends CustomScrollView {
+  const _Page({
+    required this.wrap,
+    super.controller,
+    super.clipBehavior,
+    super.slivers,
+  });
+
+  final Widget Function(Widget page) wrap;
+
+  @override
+  Widget buildViewport(
+    BuildContext context,
+    ViewportOffset offset,
+    AxisDirection axisDirection,
+    List<Widget> slivers,
+  ) => wrap(super.buildViewport(context, offset, axisDirection, slivers));
 }

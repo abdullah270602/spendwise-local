@@ -236,8 +236,13 @@ class _AccountFaceState extends State<AccountFace> {
                 const SizedBox(width: gap),
                 Expanded(
                   child: stacked
-                      ? Align(
-                          alignment: Alignment(-1, widget.whole ? 0 : -.52),
+                      // Over its figure, until that has gone to the foot.
+                      ? ValueListenableBuilder(
+                          valueListenable: widget.out,
+                          builder: (_, out, child) => Align(
+                            alignment: Alignment(-1, -.52 * (1 - out)),
+                            child: child,
+                          ),
                           child: FittedBox(fit: BoxFit.scaleDown, child: name),
                         )
                       : name,
