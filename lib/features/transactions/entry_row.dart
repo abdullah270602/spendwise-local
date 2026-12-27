@@ -26,6 +26,7 @@ class EntryRow extends StatelessWidget {
     required this.tone,
     required this.meta,
     this.account,
+    this.onOpen,
   });
 
   final SpendWiseViewModel viewModel;
@@ -39,6 +40,9 @@ class EntryRow extends StatelessWidget {
   /// The account whose own page this is on, where a move between two of them
   /// has a direction.
   final AccountViewData? account;
+
+  /// Told before the entry opens.
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -60,16 +64,18 @@ class EntryRow extends StatelessWidget {
       pending: !entry.isReviewed && !waiting,
       aside: aside,
       mark: marks.of(entry, own ? SpendWiseColors.mine : tone),
-      onTap: () => Navigator.push(
-        context,
-        growRoute<void>(
+      onTap: () {
+        final page = growRoute<void>(
           context,
           (_) => TransactionDetailsScreen(
             viewModel: viewModel,
             transaction: entry,
           ),
-        ),
-      ),
+        );
+        final navigator = Navigator.of(context);
+        onOpen?.call();
+        navigator.push(page);
+      },
     );
   }
 

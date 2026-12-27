@@ -141,6 +141,9 @@ void main() {
 /// covers the rest so growing the view model does not break this test.
 class _FakeReviewViewModel extends ChangeNotifier
     implements SpendWiseAdvancedViewModel {
+  @override
+  String? viewPreference(String key) => null;
+
   _FakeReviewViewModel(this._transactions);
 
   final List<TransactionViewData> _transactions;

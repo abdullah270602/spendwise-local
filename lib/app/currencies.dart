@@ -3,6 +3,7 @@ import '../features/shell/spendwise_view_model.dart';
 import 'money_words.dart';
 
 const _homeKey = 'home_currency';
+const _unknownKey = 'costs_unknown';
 const _shownKey = 'home_currencies';
 
 /// Where an entry stands with the currency its account keeps.
@@ -194,10 +195,31 @@ extension CurrenciesOf on SpendWiseViewModel {
         item,
   ];
 
-  /// The same entries as questions for Review.
-  List<ReviewViewData> get waitingReviews => [
-    for (final item in waitingEntries()) _asking(item),
-  ];
+  /// The same entries as questions for Review, but for those somebody has said
+  /// they do not know the cost of.
+  List<ReviewViewData> get waitingReviews {
+    final waiting = waitingEntries();
+    if (waiting.isEmpty) return const [];
+    final unknown = _unknownCosts;
+    return [
+      for (final item in waiting)
+        if (!unknown.contains(item.id)) _asking(item),
+    ];
+  }
+
+  /// Answers Review with "I don't know yet": [id] is not asked about there
+  /// again. It is still counted nowhere, and still says so where it stands.
+  void leaveUncounted(String id) => uiSetViewPreference(
+    _unknownKey,
+    {
+      // Only what is still waiting is worth remembering.
+      for (final item in waitingEntries())
+        if (item.id == id || _unknownCosts.contains(item.id)) item.id,
+    }.join(','),
+  );
+
+  Set<String> get _unknownCosts =>
+      (uiViewPreference(_unknownKey) ?? '').split(',').toSet();
 
   ReviewViewData _asking(TransactionViewData item) {
     final money = moneyOf(item);
@@ -205,20 +227,33 @@ extension CurrenciesOf on SpendWiseViewModel {
         .where((it) => it.id == money.accountId)
         .firstOrNull
         ?.name;
-    final charge = money.beside ?? money.lead.absolute;
+    final charge = formatMoney(money.beside ?? money.lead.absolute);
+    final arrived = item.between?.to == money.asks;
+    final (ask, missing) = switch (item.kind) {
+      TransactionKind.transfer when arrived => (
+        'What arrived in\n${name ?? 'the account'}?',
+        'what arrived in',
+      ),
+      TransactionKind.transfer => (
+        'What left\n${name ?? 'the account'}?',
+        'what left',
+      ),
+      TransactionKind.income => (
+        'What did this\n$charge add?',
+        'what it added to',
+      ),
+      TransactionKind.expense => (
+        'What did this\n$charge cost?',
+        'what it took from',
+      ),
+    };
     return ReviewViewData(
       id: item.id,
       reason: ReviewReason.unknownCost,
-      title: name == null
-          ? 'What was this in ${money.asks}?'
-          : item.between?.to == money.asks
-          ? 'What arrived in $name?'
-          : item.kind == TransactionKind.income
-          ? 'What did this add to $name?'
-          : 'What did this take from $name?',
+      title: ask,
       description:
-          '${formatMoney(charge)} is not in any balance or total until you '
-          'say what it was in ${money.asks}.',
+          '${item.evidence.isEmpty ? 'Nobody has said' : 'The alert does not say'} '
+          '$missing ${name ?? 'your account'}, so it is not counted yet.',
       transactions: [item],
     );
   }

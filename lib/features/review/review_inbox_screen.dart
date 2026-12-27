@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/category_tones.dart';
+import '../../app/currencies.dart';
 import '../../app/failure_text.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
@@ -16,7 +17,10 @@ import '../accounts/account_mark.dart';
 import '../capture/capture_state.dart';
 import '../settings/source_selection_screen.dart';
 import '../shell/spendwise_view_model.dart';
-import '../transactions/transaction_details_screen.dart';
+import '../transactions/cost_sheet.dart';
+import '../transactions/entry_row.dart';
+import '../transactions/transaction_details_screen.dart'
+    show categoryLessonSentence;
 import 'alert_card.dart';
 import 'review_rules.dart';
 
@@ -199,6 +203,14 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
 
   Future<void> _apply(ReviewRule rule, ReviewAction action) async {
     var decision = action.decision;
+    if (action.needsCost) {
+      setState(() => _exit = _Exit.settled);
+      final entry = widget.viewModel.transactions
+          .where((item) => decision.transactionIds.contains(item.id))
+          .firstOrNull;
+      if (entry != null) await askCost(context, widget.viewModel, entry);
+      return;
+    }
 
     // Asked one after another rather than one instead of another: filing needs
     // both the account and the direction, and collecting only the direction
@@ -386,6 +398,18 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
   /// The escape hatch. A rule about raw alerts opens the alerts themselves;
   /// a rule about parsed transactions opens them one at a time.
   void _alternative(ReviewRule rule) {
+    if (rule.primary.needsCost) {
+      final id = rule.primary.decision.transactionIds.single;
+      setState(() => _exit = _Exit.later);
+      widget.viewModel.leaveUncounted(id);
+      // Nothing else about it is in doubt.
+      if (widget.viewModel.transactions.any(
+        (item) => item.id == id && !item.isReviewed,
+      )) {
+        _confirmOne(id);
+      }
+      return;
+    }
     if (rule.opensAlertReader) {
       _showAlerts(rule);
       return;
@@ -441,39 +465,18 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
             final item = items[index - 1];
             return _Swipeable(
               id: item.id,
-              onConfirm: () => _confirmOne(item),
+              onConfirm: () => _confirmOne(item.id),
               onDelete: () => _deleteOne(item, sheetContext),
-              child: RegisterRow(
-                name: item.title,
+              child: EntryRow(
+                viewModel: widget.viewModel,
+                entry: item,
+                marks: marks,
+                tone: tones.of(item.category),
                 meta: [
                   item.category,
                   if (item.accountName.isNotEmpty) item.accountName,
                 ].join(' · '),
-                amount: formatAmount(item.amount),
-                amountColor: switch (item.kind) {
-                  TransactionKind.income => SpendWiseColors.keep,
-                  TransactionKind.transfer => SpendWiseColors.mine,
-                  TransactionKind.expense => SpendWiseColors.spend,
-                },
-                ownTransfer: item.kind == TransactionKind.transfer,
-                mark: marks.of(
-                  item,
-                  item.kind == TransactionKind.transfer
-                      ? SpendWiseColors.mine
-                      : tones.of(item.category),
-                ),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => TransactionDetailsScreen(
-                        viewModel: widget.viewModel,
-                        transaction: item,
-                      ),
-                    ),
-                  );
-                },
+                onOpen: () => Navigator.pop(sheetContext),
               ),
             );
           },
@@ -482,13 +485,10 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
     );
   }
 
-  Future<void> _confirmOne(TransactionViewData item) async {
+  Future<void> _confirmOne(String id) async {
     try {
       await widget.viewModel.uiApplyReviewDecision(
-        ReviewDecision(
-          kind: ReviewDecisionKind.confirm,
-          transactionIds: [item.id],
-        ),
+        ReviewDecision(kind: ReviewDecisionKind.confirm, transactionIds: [id]),
       );
     } catch (error) {
       if (!mounted) return;
@@ -960,7 +960,11 @@ class _Question extends StatelessWidget {
               Expanded(
                 child: _Pile(
                   count: rule.count,
-                  onTap: busyAction == null && rule.alternative != null
+                  // There is only the one alert, and all of it is here.
+                  onTap:
+                      busyAction == null &&
+                          rule.alternative != null &&
+                          !rule.primary.needsCost
                       ? onAlternative
                       : null,
                   child: AlertCard(

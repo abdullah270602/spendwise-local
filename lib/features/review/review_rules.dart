@@ -1,3 +1,6 @@
+import '../../app/currencies.dart';
+import '../../app/money_words.dart';
+import '../../widgets/waiting_line.dart';
 import '../debts/debt_matching.dart';
 import '../shell/spendwise_view_model.dart';
 
@@ -23,6 +26,7 @@ class ReviewAction {
     this.needsAccount = false,
     this.needsCategory = false,
     this.needsDirection = false,
+    this.needsCost = false,
     this.destructive = false,
   });
 
@@ -36,6 +40,10 @@ class ReviewAction {
   /// The action cannot run until the user says which way the money went. The
   /// parser read everything else; this is the half it could not.
   final bool needsDirection;
+
+  /// The answer is a figure, asked for by the sheet that asks it everywhere
+  /// else. That sheet saves it, and offers the way back.
+  final bool needsCost;
 
   /// Throws evidence away, so it is drawn last and quietest. It is still a
   /// real answer -- a rule that only offers destruction is not offering a
@@ -97,6 +105,9 @@ class ReviewRule {
   bool get opensAlertReader => readableAlerts > 0;
 }
 
+/// Begins the id of a question about what one charge cost.
+const _cost = 'cost:';
+
 const _uncategorized = {'uncategorized', 'unknown', 'other', ''};
 
 /// Phrases that mean money left the account even though the sentence leads
@@ -111,7 +122,7 @@ final _debitInCreditClothing = RegExp(
 List<ReviewRule> reviewRulesFor(SpendWiseViewModel viewModel) =>
     buildReviewRules(
       transactions: viewModel.transactions,
-      reviews: viewModel.reviews,
+      reviews: [...viewModel.reviews, ...viewModel.waitingReviews],
       accounts: viewModel.accounts,
       unroutedAlerts: viewModel.uiUnroutedAlerts,
       debts: viewModel.uiDebts,
@@ -372,7 +383,47 @@ List<ReviewRule> buildReviewRules({
     );
   }
 
-  // 5. Everything else, grouped by the account it landed on, so "confirm these"
+  // 5. Charged in a currency its account does not keep. One question each,
+  //    because no two have the same answer, and instead of the one below: to
+  //    say what it cost is to say that it is right.
+  for (final review in reviews) {
+    if (review.reason != ReviewReason.unknownCost) continue;
+    final item = review.transactions.single;
+    if (!claimed.add(item.id)) continue;
+    final amount = formatMinor(item.amount.minorUnits.abs());
+    rules.add(
+      ReviewRule(
+        id: '$_cost${item.id}',
+        count: 1,
+        unit: item.kind == TransactionKind.transfer
+            ? 'move between currencies'
+            : 'payment in another currency',
+        ask: review.title,
+        claim: review.description,
+        highlights: [
+          for (final figure in [
+            if (!amount.contains('.')) '$amount.00',
+            amount,
+          ])
+            for (final space in [' ', ''])
+              '${item.amount.currency}$space$figure'.toLowerCase(),
+        ],
+        alternative: 'I don’t know yet',
+        actions: [
+          ReviewAction(
+            label: addWords(item),
+            needsCost: true,
+            decision: ReviewDecision(
+              kind: ReviewDecisionKind.confirm,
+              transactionIds: [item.id],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 6. Everything else, grouped by the account it landed on, so "confirm these"
   //    is still a statement about something rather than a bulk button.
   final remaining = take((_) => true);
   final byAccount = <String, List<TransactionViewData>>{};
@@ -414,7 +465,7 @@ List<ReviewRule> buildReviewRules({
     );
   }
 
-  // 6. One question per app, covering every alert of its that never reached
+  // 7. One question per app, covering every alert of its that never reached
   //    the ledger -- whichever way it failed.
   //
   //    This used to be two rules. One asked about alerts that read as money
@@ -499,12 +550,13 @@ List<ReviewRule> buildReviewRules({
     );
   }
 
-  // The first three rules change what the numbers say, so they keep their
+  // The first of these change what the numbers say, so they keep their
   // order. Everything after is housekeeping, and there the biggest pile should
   // be the first thing offered -- a one-alert question above a ten-alert one
   // reads as busywork.
   bool isUrgent(ReviewRule rule) =>
-      const {'redirect', 'route', 'transfer'}.contains(rule.id);
+      const {'redirect', 'route', 'transfer'}.contains(rule.id) ||
+      rule.id.startsWith(_cost);
   final head = rules.where(isUrgent).toList();
   final tail = rules.where((rule) => !isUrgent(rule)).toList()
     ..sort((a, b) => b.count.compareTo(a.count));

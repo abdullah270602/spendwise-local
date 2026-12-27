@@ -90,6 +90,9 @@ void main() {
 
 /// Only what the inbox reads. `noSuchMethod` covers the rest.
 class _Fake extends ChangeNotifier implements SpendWiseAdvancedViewModel {
+  @override
+  String? viewPreference(String key) => null;
+
   _Fake({required this.transactions, required List<DebtViewData> debts})
     // ignore: prefer_initializing_formals
     : _debts = debts;

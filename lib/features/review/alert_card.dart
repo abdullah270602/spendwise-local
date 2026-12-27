@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../app/currencies.dart';
+import '../../app/money_words.dart';
 import '../../app/theme.dart';
 import '../../widgets/entry_mark.dart';
-import '../../widgets/shape_kit.dart';
+import '../../widgets/money_figure.dart';
 import '../accounts/account_mark.dart';
 import '../shell/spendwise_view_model.dart';
 import 'review_rules.dart';
@@ -157,21 +159,7 @@ class AlertCard extends StatelessWidget {
                   ],
                   if (entry != null) ...[
                     const SizedBox(height: 12),
-                    Text(
-                      formatMinor(
-                        entry.kind == TransactionKind.expense
-                            ? -entry.amount.minorUnits.abs()
-                            : entry.amount.minorUnits.abs(),
-                        signed: entry.kind != TransactionKind.transfer,
-                      ),
-                      style: SpendWiseType.amount.copyWith(
-                        color: switch (entry.kind) {
-                          TransactionKind.income => SpendWiseColors.keep,
-                          TransactionKind.expense => SpendWiseColors.spend,
-                          TransactionKind.transfer => SpendWiseColors.mine,
-                        },
-                      ),
-                    ),
+                    _figure(entry),
                   ],
                 ],
               ),
@@ -179,6 +167,32 @@ class AlertCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _figure(TransactionViewData entry) {
+    final (:lead, :state, beside: _, rate: _, asks: _, accountId: _) = viewModel
+        .moneyOf(entry);
+    final own = entry.kind == TransactionKind.transfer;
+    final waiting = state == CostState.waiting;
+    final money = own ? lead.absolute : lead;
+    final figure = waiting
+        ? formatMoney(money, signed: !own)
+        : viewModel.wordsFor(money, signed: !own);
+    return Text.rich(
+      figureSpan(
+        figure,
+        style: SpendWiseType.amount.copyWith(
+          color: waiting
+              ? SpendWiseColors.dim
+              : switch (entry.kind) {
+                  TransactionKind.income => SpendWiseColors.keep,
+                  TransactionKind.expense => SpendWiseColors.spend,
+                  TransactionKind.transfer => SpendWiseColors.mine,
+                },
+        ),
+      ),
+      semanticsLabel: spoken(figure),
     );
   }
 

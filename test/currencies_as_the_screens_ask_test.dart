@@ -187,10 +187,10 @@ void main() {
       expect(model.waitingEntries().single.id, entry.id);
       final review = model.waitingReviews.single;
       expect(review.reason, ReviewReason.unknownCost);
-      expect(review.title, 'What did this take from Card?');
+      expect(review.title, joined('What did this\nUSD 20 cost?'));
       expect(
         review.description,
-        startsWith(joined('USD 20 is not in any balance')),
+        'Nobody has said what it took from Card, so it is not counted yet.',
       );
 
       final preview = model.uiPreviewCost(entry.id, rupees(560000));
@@ -301,7 +301,7 @@ void main() {
     );
     expect(model.moneyOf(entry).asks, 'PKR');
     expect(model.moneyOf(entry).accountId, on(model, 'Card'));
-    expect(model.waitingReviews.single.title, 'What arrived in Card?');
+    expect(model.waitingReviews.single.title, 'What arrived in\nCard?');
     expect(model.waitingEntries(accountId: on(model, 'Wallet')), isEmpty);
     await model.uiPriceTransaction(entry.id, rupees(13750000));
     final money = model.moneyOf(again(model, entry.id));
