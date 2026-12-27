@@ -408,12 +408,14 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'it. Accounts draws every account as a card in a wallet, in its '
         'bank\'s colour, with its name and balance on the edge that shows. '
         'Cash is banknotes at the back; the cards follow, largest balance '
-        'first. Savings are in a zipped pouch of their own, under their own '
-        'total. "Take cards out" on the leather lays every card out whole, '
-        'and "Put cards back" returns them. The button beside the plus '
-        'tucks the cards down into the leather until only their coloured '
-        'edges show, with no icon, name or balance, and they stay that way '
-        'until you touch it or the wallet again. The totals stay on screen. Resting a finger on the cards and sliding goes '
+        'first. Savings are in a tan wallet of their own, under their own '
+        'total. Tapping the leather closes a wallet: its cards drop in and '
+        'the strap snaps down over them, with no icon, name or balance to be '
+        'read. Tapping it again opens it. Each wallet stays as you left it, '
+        'and the totals stay on screen either way. "Take cards out", the '
+        'button beside the plus, lays every card out whole, opening the '
+        'wallets if they are closed, and "Put cards back" returns them. '
+        'Resting a finger on the cards and sliding goes '
         'through them, and changes nothing. Tapping a card opens '
         'a page of its own, with what it holds, how this month moved it, its '
         'latest entries, and its settings. The icon on a card is the bank\'s '
@@ -465,8 +467,9 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       const HelpHeading('The wallet'),
       const HelpProse(
         'Every account is a card, largest balance first, with cash at the '
-        'back and savings in their own pouch. Tap a card for its page, take '
-        'them all out, or tuck them in with the button at the top.',
+        'back and savings in a tan wallet of their own. Tap a card for its '
+        'page. Tap the leather to close the wallet, and again to open it. The '
+        'button at the top takes every card out.',
       ),
       const HelpHeading('Currencies'),
       const HelpProse(

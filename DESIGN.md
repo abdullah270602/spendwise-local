@@ -4,7 +4,8 @@ One material runs through the app: a **glazed ceramic disc**. An entry and a
 category are each a disc, always drawn by `paintDisc` in
 `lib/widgets/glaze_kit.dart`. Home is stacks of coins in the same glaze
 (`lib/features/dashboard/coins/`). Accounts is a leather wallet of cards,
-because an account already is a card (`lib/features/accounts/wallet/`). A new
+because an account already is a card (`lib/features/accounts/wallet/`). The
+wallet is cream calfskin and the savings one is tan, both closed by a strap. A new
 screen is made of one of these, or has no picture.
 
 ## Rules
@@ -18,7 +19,8 @@ screen is made of one of these, or has no picture.
   what arrived is coloured.
 - **Two widths of one family.** Glaze Sans Wide (`hero`, `figure`, `amount`) is
   for money only. Glaze Sans carries words. Sentence case everywhere: no
-  capitals, no letter-spaced labels, no monospace.
+  capitals, no letter-spaced labels, no monospace. The one exception is what is
+  pressed into the wallets' leather, because that is how leather is marked.
 - **Space separates, not lines.** No hairlines between rows, no outlined
   boxes. A group that must be told apart is a `Panel`: a fill, no border, no
   shadow. Never a panel inside a panel.
