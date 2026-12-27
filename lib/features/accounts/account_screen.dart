@@ -9,10 +9,13 @@ import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../widgets/entry_mark.dart';
 import '../../widgets/glaze_kit.dart';
+import '../../widgets/money_figure.dart';
 import '../../widgets/shape_kit.dart';
+import '../../widgets/waiting_line.dart';
 import '../shell/spendwise_view_model.dart';
-import '../transactions/transaction_details_screen.dart';
-import '../transactions/entry_loan.dart' show quietAction;
+import '../transactions/entry_parts.dart';
+import '../transactions/entry_row.dart';
+import '../transactions/ledger_screen.dart' show openWaiting;
 import 'account_mark.dart';
 import 'account_sheets.dart';
 import 'wallet/account_face.dart';
@@ -154,6 +157,14 @@ class _AccountScreenState extends State<AccountScreen> {
       moved > 0 ? came += moved : went -= moved;
     }
 
+    final sides = [
+      ('In', came, came > 0 ? SpendWiseColors.keep : SpendWiseColors.fg),
+      ('Out', went, SpendWiseColors.fg),
+    ];
+    // Beside other currencies a nought in one of them is only noise.
+    if (account.currency != viewModel.homeCurrency && came + went > 0) {
+      sides.removeWhere((it) => it.$2 == 0);
+    }
     final waiting = viewModel.waitingEntries(accountId: account.id);
     final shown = _all ? entries : entries.take(_few).toList();
     final tones = viewModel.tonesFor(entries.map((item) => item.category));
@@ -168,47 +179,46 @@ class _AccountScreenState extends State<AccountScreen> {
           sliver: SliverList.list(
             children: [
               _card(context, account),
-              if (waiting.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                Text(
-                  waiting.length == 1
-                      ? '1 entry in ${waiting.first.amount.currency} is not in '
-                            'this balance yet.'
-                      : '${waiting.length} entries in other currencies are not '
-                            'in this balance yet.',
-                  style: SpendWiseType.body,
-                ),
-                TextButton(
-                  style: quietAction,
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => TransactionDetailsScreen(
-                        viewModel: viewModel,
-                        transaction: waiting.first,
+              Reveal(
+                child: waiting.isEmpty
+                    ? null
+                    : Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: WaitingLine(
+                          waiting: waiting,
+                          onTap: () => openWaiting(
+                            context,
+                            viewModel,
+                            waiting,
+                            accountId: account.id,
+                          ),
+                        ),
                       ),
-                    ),
+              ),
+              if (month)
+                AnimatedPadding(
+                  duration: Motion.of(context, Motion.base),
+                  curve: Motion.curve,
+                  padding: EdgeInsets.only(top: waiting.isEmpty ? 24 : 10),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      for (final (i, (word, minor, color))
+                          in sides.indexed) ...[
+                        if (i > 0) const SizedBox(width: 16),
+                        Expanded(
+                          child: _total(
+                            i == 0
+                                ? '$word, ${DateFormat.MMMM().format(now)}'
+                                : word,
+                            MoneyViewData(minor, currency: account.currency),
+                            color,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                  child: Text('Enter what it cost in ${account.currency}'),
                 ),
-              ],
-              if (month) ...[
-                const SizedBox(height: 24),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: _total(
-                        'In, ${DateFormat.MMMM().format(now)}',
-                        came,
-                        came > 0 ? SpendWiseColors.keep : SpendWiseColors.fg,
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(child: _total('Out', went, SpendWiseColors.fg)),
-                  ],
-                ),
-              ],
               const SizedBox(height: 32),
               Eyebrow(entries.isEmpty ? 'Nothing recorded here yet' : 'Recent'),
               const SizedBox(height: 4),
@@ -219,8 +229,19 @@ class _AccountScreenState extends State<AccountScreen> {
           padding: side,
           sliver: SliverList.builder(
             itemCount: shown.length,
-            itemBuilder: (context, i) =>
-                _entry(shown[i], account, tones, marks),
+            itemBuilder: (context, i) => EntryRow(
+              key: ValueKey(shown[i].id),
+              viewModel: viewModel,
+              entry: shown[i],
+              account: account,
+              marks: marks,
+              tone: tones.of(shown[i].category),
+              meta: [
+                if (shown[i].kind != TransactionKind.transfer)
+                  shown[i].category,
+                DateFormat('d MMM').format(shown[i].occurredAt.toLocal()),
+              ].join(' · '),
+            ),
           ),
         ),
         SliverPadding(
@@ -269,64 +290,29 @@ class _AccountScreenState extends State<AccountScreen> {
     );
   }
 
-  Widget _total(String label, int minor, Color color) => Column(
+  Widget _total(String label, MoneyViewData money, Color color) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Eyebrow(label),
       const SizedBox(height: 2),
-      FittedBox(
-        fit: BoxFit.scaleDown,
-        child: AnimatedMinor(
-          minor,
+      if (money.currency != viewModel.homeCurrency)
+        MoneyFigure(
+          money,
           cents: false,
+          travel: Motion.slow,
           style: SpendWiseType.amount.copyWith(color: color),
-        ),
-      ),
-    ],
-  );
-
-  Widget _entry(
-    TransactionViewData item,
-    AccountViewData account,
-    CategoryTones tones,
-    EntryMarks marks,
-  ) {
-    final own = item.kind == TransactionKind.transfer;
-    return Builder(
-      builder: (row) => RegisterRow(
-        name: item.title,
-        meta: [
-          if (!own) item.category,
-          DateFormat('d MMM').format(item.occurredAt.toLocal()),
-        ].join(' · '),
-        // Signed for a transfer too: within one account it has a direction.
-        amount: item.amount.currency == account.currency
-            ? formatMinor(_effect(item, account), signed: true)
-            : formatAmount(item.amount),
-        amountColor: switch (item.kind) {
-          TransactionKind.income => SpendWiseColors.keep,
-          TransactionKind.expense => SpendWiseColors.spend,
-          TransactionKind.transfer => SpendWiseColors.mine,
-        },
-        ownTransfer: own,
-        pending: !item.isReviewed,
-        mark: marks.of(
-          item,
-          own ? SpendWiseColors.mine : tones.of(item.category),
-        ),
-        onTap: () => Navigator.push(
-          row,
-          growRoute<void>(
-            row,
-            (_) => TransactionDetailsScreen(
-              viewModel: viewModel,
-              transaction: item,
-            ),
+        )
+      else
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: AnimatedMinor(
+            money.minorUnits,
+            cents: false,
+            style: SpendWiseType.amount.copyWith(color: color),
           ),
         ),
-      ),
-    );
-  }
+    ],
+  );
 
   Widget _settings(BuildContext context, AccountViewData account) => Panel(
     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),

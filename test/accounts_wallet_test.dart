@@ -17,6 +17,7 @@ import 'package:spendwise/features/accounts/wallet/banknote.dart';
 import 'package:spendwise/features/accounts/wallet/card_pocket.dart';
 import 'package:spendwise/features/accounts/wallet/card_tint.dart';
 import 'package:spendwise/features/accounts/wallet/wallet_kit.dart';
+import 'package:spendwise/widgets/waiting_line.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
 import 'package:spendwise/features/transactions/transaction_details_screen.dart';
 
@@ -284,30 +285,22 @@ void main() {
       expect(held(), 5000000);
       await tester.tap(find.text('Card').first);
       await tester.pumpAndSettle();
-      expect(
-        find.text('1 entry in USD is not in this balance yet.'),
-        findsOneWidget,
-      );
-      // On the account, then again on the entry it opens.
-      for (var i = 0; i < 2; i++) {
-        final ask = find.text('Enter what it cost in PKR').last;
-        await tester.ensureVisible(ask);
-        await tester.pumpAndSettle();
-        await tester.tap(ask);
-        await tester.pumpAndSettle();
-      }
+      // Under the card, and the sheet is where it was asked.
+      final line = find.byType(WaitingLine);
+      expect(line, findsOneWidget);
+      await tester.ensureVisible(line);
+      await tester.tap(line);
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).last, '5600');
       await tester.pumpAndSettle();
-      final keep = find.text('Change the amount').last;
+      final keep = find.textContaining('Count PKR').last;
       await tester.ensureVisible(keep);
+      await tester.pumpAndSettle();
       await tester.tap(keep);
       await tester.pumpAndSettle();
       expect(held(), 4440000);
       expect(model.transactions.single.uncounted, isFalse);
-      await tester.pumpAndSettle(const Duration(seconds: 6));
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      expect(find.textContaining('not in this balance'), findsNothing);
+      expect(find.byType(WaitingLine), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }

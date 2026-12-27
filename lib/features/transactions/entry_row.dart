@@ -106,13 +106,18 @@ class EntryRow extends StatelessWidget {
     void say() => askCost(context, viewModel, entry);
 
     if (money.state == CostState.waiting) {
-      final words = formatMoney(lead, signed: signed);
+      // The side of a move that is known has counted, and says so plainly on
+      // the page of the account it is about.
+      final words = own && figure != null
+          ? viewModel.wordsFor(lead, signed: signed)
+          : formatMoney(lead, signed: signed);
       return (
         amount: words,
         aside: (
           text: addWords(entry),
           says:
-              '${spoken(formatMoney(lead.absolute))}, not counted yet. '
+              '${spoken(formatMoney(lead.absolute))}, '
+              '${own ? 'and what arrived is not known' : 'not counted yet'}. '
               '${addWords(entry)}',
           asks: true,
           onTap: say,
