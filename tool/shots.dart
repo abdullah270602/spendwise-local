@@ -5,6 +5,7 @@
 //   flutter test tool/shots.dart --plain-name home
 //
 // SHOTS=<folder> puts them somewhere else.
+//   SHOTS=C:/elsewhere flutter test tool/shots.dart --plain-name wallet
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -22,6 +23,7 @@ import 'package:spendwise/domain/domain.dart' as domain;
 import 'package:spendwise/domain/domain.dart' show AccountType;
 import 'package:spendwise/features/accounts/account_screen.dart';
 import 'package:spendwise/features/accounts/wallet/card_pocket.dart';
+import 'package:spendwise/features/accounts/wallet/leather.dart';
 import 'package:spendwise/features/accounts/wallet/wallet_kit.dart';
 import 'package:spendwise/features/dashboard/coins/coin_kit.dart';
 import 'package:spendwise/features/help/help_screen.dart';
@@ -253,6 +255,11 @@ void _purse(LocalLedger ledger, int count) {
     );
   }
 }
+
+/// The fronts of the wallets on Accounts, which open and close them.
+final _leather = find.byWidgetPredicate(
+  (widget) => widget is CustomPaint && widget.painter is WalletFront,
+);
 
 Future<void> tap(WidgetTester tester, Finder finder) async {
   await tester.tap(finder.first);
@@ -795,8 +802,18 @@ void main() {
         await openAccounts(tester);
         await _decoded(tester);
         await shot.save();
-        if (count != 7) return;
-        await tap(tester, find.textContaining(' out'));
+        if (count != 7) {
+          for (final leather in {
+            if (count > 2) _leather.last,
+            _leather.first,
+          }) {
+            await tester.ensureVisible(leather);
+            await tester.pumpAndSettle();
+            await tap(tester, leather);
+          }
+          return shot.save('-closed');
+        }
+        await tap(tester, find.byTooltip('Take cards out'));
         await shot.save('-out');
         await tester.drag(
           find.byType(SingleChildScrollView),
@@ -840,14 +857,14 @@ void main() {
       await shot.save('-page');
       await tester.pageBack();
       await film('close', 28, 4);
-      await tester.tap(find.textContaining(' out').first);
+      await tester.tap(find.byTooltip('Take cards out'));
       await film('out', 48, 8);
       await tester.drag(
         find.byType(SingleChildScrollView),
         const Offset(0, -900),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.textContaining(' back').first);
+      await tester.tap(find.byTooltip('Put cards back'));
       await film('back', 48, 8);
       await shot.save('-back');
     },
@@ -881,22 +898,99 @@ void main() {
         if (i % 6 == 0) await shot.save('-let${'$i'.padLeft(2, '0')}');
       }
       await tester.pumpAndSettle();
-      for (final (name, button) in [
-        ('in', 'Tuck cards in'),
-        ('up', 'Show cards'),
-      ]) {
-        await tester.tap(find.byTooltip(button));
-        for (var i = 1; i <= 40; i++) {
-          await tester.pump(const Duration(milliseconds: 16));
-          if (i % 6 == 0) await shot.save('-$name${'$i'.padLeft(2, '0')}');
-        }
-        await tester.pumpAndSettle();
-        await shot.save('-$name-rest');
-      }
     },
     banks: true,
     size: const Size(411, 923),
     fresh: (ledger) => _purse(ledger, 7),
+  );
+
+  // Closing and opening, a frame every 50 ms from the moment the finger is
+  // lifted, and turned round half way.
+  for (final (name, count) in [('wallet-strap', 6), ('wallet-strap-one', 1)]) {
+    shot(
+      name,
+      (tester, shot) async {
+        await openAccounts(tester);
+        await _decoded(tester);
+        Future<void> film(String part, int frames, {int turn = -1}) async {
+          await tester.tap(_leather.first);
+          await tester.pump();
+          for (var i = 0; i < frames; i++) {
+            await shot.save('-$part${'$i'.padLeft(2, '0')}');
+            if (i == turn) await tester.tap(_leather.first);
+            for (var step = 0; step < 5; step++) {
+              await tester.pump(const Duration(milliseconds: 10));
+            }
+          }
+          await tester.pumpAndSettle();
+        }
+
+        await film('shut', 20);
+        final press = await tester.startGesture(
+          tester.getCenter(_leather.first),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        await shot.save('-press');
+        await press.cancel();
+        await tester.pumpAndSettle();
+        await film('open', 20);
+        await film('turn', 20, turn: 5);
+      },
+      banks: true,
+      size: const Size(411, 923),
+      fresh: (ledger) => _purse(ledger, count),
+    );
+  }
+
+  shot(
+    'wallet-large',
+    (tester, shot) async {
+      await openAccounts(tester);
+      await _decoded(tester);
+      await shot.save();
+      await tap(tester, _leather);
+      await shot.save('-closed');
+    },
+    banks: true,
+    width: 360,
+    textScale: 2,
+    ratio: 2.625,
+    fresh: (ledger) => _purse(ledger, 4),
+  );
+
+  shot(
+    'wallet-filter',
+    (tester, shot) async {
+      await openAccounts(tester);
+      await shot.save();
+      await tap(tester, find.textContaining('USD'));
+      await shot.save('-usd');
+      await tap(tester, _leather);
+      await shot.save('-usd-closed');
+      await tap(tester, find.text('Show all'));
+      await shot.save('-closed');
+    },
+    ratio: 2.625,
+    size: const Size(411, 923),
+    fresh: (ledger) {
+      for (final (name, type, currency, minor) in const [
+        ('Meezan Current', AccountType.bank, 'PKR', 17250000),
+        ('SadaPay', AccountType.wallet, 'PKR', 2220000),
+        ('Travel card', AccountType.card, 'USD', 184000),
+        ('Freelance', AccountType.bank, 'USD', 90000),
+        ('Riyadh Current', AccountType.bank, 'SAR', 610000),
+        ('Hajj Fund', AccountType.savings, 'PKR', 8090000),
+        ('Dollar Savings', AccountType.savings, 'USD', 500000),
+      ]) {
+        ledger.addAccount(
+          name: name,
+          type: type,
+          currency: currency,
+          openingBalanceMinor: minor,
+        );
+      }
+    },
   );
 
   shot(
