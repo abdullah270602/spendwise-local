@@ -821,7 +821,7 @@ class _Layout {
   static const gap = 14.0;
 
   /// What shows of a card that is pushed down.
-  static const edge = 11.0;
+  static const edge = 16.0;
 
   /// From the lip down to the words on the leather.
   static const above = 40.0;
