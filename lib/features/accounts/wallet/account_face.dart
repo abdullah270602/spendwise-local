@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../app/currencies.dart';
+import '../../../app/money_words.dart';
 import '../../../app/motion.dart';
 import '../../../app/theme.dart';
 import '../../shell/spendwise_view_model.dart';
@@ -21,11 +22,35 @@ String accountDetail(AccountViewData account) => [
 ].join(' ');
 
 /// What a balance says on a card. Nearly every account keeps the [home]
-/// currency; one that does not has to say so.
-String faceBalance(AccountViewData account, int minor, String home) => [
-  if (account.currency != home) account.currency,
-  formatBalance(minor),
-].join(' ');
+/// currency; one that does not has to say so, in the card's own ink because
+/// the grey of the page was never mixed for it.
+TextSpan faceBalance(
+  AccountViewData account,
+  int minor,
+  String home, {
+  required TextStyle style,
+}) => account.currency == home
+    ? TextSpan(text: formatBalance(minor), style: style)
+    : TextSpan(
+        style: style,
+        children: [
+          if (minor < 0) const TextSpan(text: '−'),
+          TextSpan(
+            text: '${account.currency}\u00A0',
+            style: TextStyle(
+              fontSize: style.fontSize! * .7,
+              fontWeight: FontWeight.w500,
+              letterSpacing: 0,
+              color: style.color!.withValues(alpha: .72),
+            ),
+          ),
+          TextSpan(
+            text: formatAmount(
+              MoneyViewData(minor, currency: account.currency),
+            ),
+          ),
+        ],
+      );
 
 /// Whether the type is too large for a name and a balance on one line.
 bool faceStacks(BuildContext context) =>
@@ -56,6 +81,7 @@ class AccountFace extends StatefulWidget {
     this.step = 0,
     this.alike = false,
     this.whole = false,
+    this.behind = false,
   });
 
   final SpendWiseViewModel viewModel;
@@ -80,6 +106,10 @@ class AccountFace extends StatefulWidget {
 
   /// It is never seen by its strip alone.
   final bool whole;
+
+  /// A note with other notes further back in the pack: its own sheets keep in
+  /// behind it until it is out, or their edges would run across its strip.
+  final bool behind;
 
   @override
   State<AccountFace> createState() => _AccountFaceState();
@@ -124,8 +154,10 @@ class _AccountFaceState extends State<AccountFace> {
     final stacked = faceStacks(context);
     final minor = account.balance.minorUnits;
     final home = widget.viewModel.homeCurrency;
-    final ink = note ? noteInk : walletInk;
-    final quiet = note ? noteInkDim : walletInk.withValues(alpha: .76);
+    final ink = note ? noteInk(account.currency) : walletInk;
+    final quiet = note
+        ? noteInkDim(account.currency)
+        : walletInk.withValues(alpha: .76);
     final money = SpendWiseType.figure.copyWith(
       fontSize: _large,
       letterSpacing: -.9,
@@ -140,7 +172,7 @@ class _AccountFaceState extends State<AccountFace> {
 
     // The figure is laid out once at its full size and only scaled after.
     final ruler = TextPainter(
-      text: TextSpan(text: faceBalance(account, minor, home), style: money),
+      text: faceBalance(account, minor, home, style: money),
       textDirection: TextDirection.ltr,
       textScaler: MediaQuery.textScalerOf(context),
     )..layout();
@@ -228,8 +260,13 @@ class _AccountFaceState extends State<AccountFace> {
                 tween: IntTween(end: minor),
                 duration: Motion.of(context, Motion.slow),
                 curve: Motion.curve,
-                builder: (_, value, _) =>
-                    Text(faceBalance(account, value, home), style: money),
+                builder: (_, value, _) => Text.rich(
+                  faceBalance(account, value, home, style: money),
+                  style: money,
+                  semanticsLabel: account.currency == home
+                      ? null
+                      : spoken(formatMoney(account.balance)),
+                ),
               ),
               Text(
                 detail,
@@ -246,7 +283,9 @@ class _AccountFaceState extends State<AccountFace> {
       return CustomPaint(
         painter: NotePainter(
           MediaQuery.devicePixelRatioOf(context),
+          currency: account.currency,
           empty: minor <= 0,
+          fan: widget.behind ? widget.out : const AlwaysStoppedAnimation(1),
         ),
         child: face,
       );

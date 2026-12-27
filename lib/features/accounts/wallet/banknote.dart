@@ -1,33 +1,63 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../app/ground.dart';
 import '../../../app/theme.dart';
+import 'card_tint.dart';
 import 'wallet_kit.dart';
 
-Color get _tone => SpendWiseColors.palette.keep;
+/// The colour a currency's notes are printed in: the palette's own for rupees,
+/// and one of its own for each of the others. Two palettes come too close to
+/// one of those, and then it is another.
+Color noteTone(String currency) =>
+    switch ((currency, SpendWiseColors.palette.id)) {
+      ('USD', 'orchard') => const Color(0xFF9DB4CC),
+      ('USD', _) => const Color(0xFF9EC796),
+      ('SAR', 'brass') => const Color(0xFFD3A7A0),
+      ('SAR', _) => const Color(0xFFE0BE8C),
+      _ => SpendWiseColors.palette.keep,
+    };
 
-Color get notePaper => SpendWiseColors.ground.isLight
-    ? Color.lerp(_tone, Colors.white, .42)!
-    : Color.lerp(_tone, Ground.graphite.bg, .14)!;
+/// That colour as deep as a card, for a disc that has to stand beside them.
+Color noteDisc(String currency) => switch (noteTone(currency)) {
+  const Color(0xFF9EC796) => const Color(0xFF4A7948),
+  const Color(0xFFE0BE8C) => const Color(0xFF8C6A3A),
+  final tone => cardColor(tone, depth: .13),
+};
+
+Color notePaper(String currency) => SpendWiseColors.ground.isLight
+    ? Color.lerp(noteTone(currency), Colors.white, .42)!
+    : Color.lerp(noteTone(currency), Ground.graphite.bg, .14)!;
 
 /// Print on a note, dark on either ground.
-Color get noteInk => Color.lerp(_tone, Ground.graphite.bg, .84)!;
-Color get noteInkDim => Color.lerp(_tone, Ground.graphite.bg, .82)!;
+Color noteInk(String currency) =>
+    Color.lerp(noteTone(currency), Ground.graphite.bg, .84)!;
+Color noteInkDim(String currency) =>
+    Color.lerp(noteTone(currency), Ground.graphite.bg, .82)!;
 
 /// Money gone, as it reads on paper.
 Color get noteGone =>
     Color.lerp(SpendWiseColors.palette.spend, Ground.graphite.bg, .75)!;
 
-/// Cash as it stands in the wallet: a note in the palette's own colour with
-/// two more behind it, or a single one when there is none to speak of.
+/// Cash as it stands in the wallet: a note in its currency's colour with two
+/// more behind it, or a single one when there is none to speak of.
 class NotePainter extends CustomPainter with GroundAware {
-  NotePainter(this.ratio, {required this.empty});
+  NotePainter(
+    this.ratio, {
+    required this.currency,
+    required this.empty,
+    this.fan = const AlwaysStoppedAnimation(1),
+  }) : super(repaint: fan);
 
   final double ratio;
+  final String currency;
   final bool empty;
+
+  /// How far the two behind stand out, 0..1.
+  final ValueListenable<double> fan;
 
   static const _page = Size(360, 202);
   static const _margin = 14.0;
@@ -35,10 +65,10 @@ class NotePainter extends CustomPainter with GroundAware {
   @override
   void paint(Canvas canvas, Size size) {
     final image = Baked.of(
-      'note',
+      ('note', currency),
       Size(_page.width + _margin * 2, _page.height + _margin * 2),
       ratio,
-      _print,
+      (canvas) => _print(canvas, currency),
     );
     // The margin holds the shadow, so it scales with the note.
     final x = _margin * size.width / _page.width;
@@ -69,19 +99,20 @@ class NotePainter extends CustomPainter with GroundAware {
         ..restore();
     }
 
-    if (!empty) {
-      sheet(const Offset(2, -9), .011, .8);
-      sheet(const Offset(-2, -5), -.009, .9);
+    final out = fan.value.clamp(0.0, 1.0);
+    if (!empty && out > 0) {
+      sheet(const Offset(2, -9) * out, .011 * out, .8);
+      sheet(const Offset(-2, -5) * out, -.009 * out, .9);
     }
     sheet(Offset.zero, 0, 1);
   }
 
-  static void _print(Canvas c) {
+  static void _print(Canvas c, String currency) {
     c.translate(_margin, _margin);
     const size = _page;
     final light = SpendWiseColors.ground.isLight;
-    final paper = notePaper;
-    final ink = noteInk;
+    final paper = notePaper(currency);
+    final ink = noteInk(currency);
     final box = Offset.zero & size;
     final sheet = RRect.fromRectAndRadius(box, const Radius.circular(5));
     c
@@ -100,7 +131,7 @@ class NotePainter extends CustomPainter with GroundAware {
             [
               Color.lerp(paper, Colors.white, light ? .22 : .16)!,
               paper,
-              Color.lerp(paper, _tone.darker(.25), .5)!,
+              Color.lerp(paper, noteTone(currency).darker(.25), .5)!,
             ],
             const [0, .45, 1],
           ),
@@ -109,19 +140,43 @@ class NotePainter extends CustomPainter with GroundAware {
       ..clipRRect(sheet);
     final line = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = .55
-      ..color = ink.withValues(alpha: .10);
-    // Engine turning: one wave, drawn again a little lower and a little later.
-    for (var row = 0; row < 26; row++) {
-      final wave = Path();
-      for (var x = 0.0; x <= size.width; x += 3) {
-        final y =
-            row * 8.4 +
-            5 * math.sin(x * .034 + row * .42) +
-            2.2 * math.sin(x * .09 - row * .3);
-        x == 0 ? wave.moveTo(x, y) : wave.lineTo(x, y);
+      ..strokeWidth = .55;
+    void wave(double Function(double x) at) {
+      final path = Path()..moveTo(0, at(0));
+      for (var x = 3.0; x <= size.width; x += 3) {
+        path.lineTo(x, at(x));
       }
-      c.drawPath(wave, line);
+      c.drawPath(path, line);
+    }
+
+    // Engine turning, and each currency's its own: they are told apart by the
+    // paper first, and by this where colours look alike.
+    line.color = ink.withValues(
+      alpha: currency == 'USD' || currency == 'SAR' ? .13 : .10,
+    );
+    switch (currency) {
+      case 'USD':
+        // Fine and level.
+        for (var row = 0; row < 50; row++) {
+          wave((x) => row * 4.2 + 3.4 * math.sin(x * .052));
+        }
+      case 'SAR':
+        // Pairs that cross, in a chain of lozenges.
+        for (var row = 0; row < 18; row++) {
+          for (final way in [1, -1]) {
+            wave((x) => row * 13 + way * 6.5 * math.sin(x * .06));
+          }
+        }
+      default:
+        // One wave, drawn again a little lower and a little later.
+        for (var row = 0; row < 26; row++) {
+          wave(
+            (x) =>
+                row * 8.4 +
+                5 * math.sin(x * .034 + row * .42) +
+                2.2 * math.sin(x * .09 - row * .3),
+          );
+        }
     }
     // A rosette where a portrait would be: nobody's country, nobody's face.
     const middle = Offset(284, 122);
@@ -163,5 +218,9 @@ class NotePainter extends CustomPainter with GroundAware {
 
   @override
   bool shouldRepaint(NotePainter old) =>
-      groundMoved(old) || old.ratio != ratio || old.empty != empty;
+      groundMoved(old) ||
+      old.ratio != ratio ||
+      old.currency != currency ||
+      old.empty != empty ||
+      old.fan != fan;
 }

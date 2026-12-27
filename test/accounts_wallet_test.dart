@@ -7,6 +7,7 @@ import 'package:spendwise/app/ground.dart';
 import 'package:spendwise/app/palette.dart';
 import 'package:spendwise/app/spendwise_controller.dart';
 import 'package:spendwise/app/theme.dart';
+import 'package:spendwise/core/currency.dart';
 import 'package:spendwise/data/local_ledger.dart';
 import 'package:spendwise/domain/domain.dart' as domain;
 import 'package:spendwise/features/accounts/account_mark.dart';
@@ -20,6 +21,8 @@ import 'package:spendwise/features/accounts/wallet/wallet_kit.dart';
 import 'package:spendwise/widgets/waiting_line.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
 import 'package:spendwise/features/transactions/transaction_details_screen.dart';
+
+import 'support/money.dart';
 
 /// Accounts draws every account as a card in a wallet. A picture has no text
 /// to be wrong in, so what it claims is held here.
@@ -693,7 +696,7 @@ void main() {
     }
   });
 
-  test('a balance not kept in rupees says so', () {
+  test('a balance not in the home currency says so', () {
     const account = AccountViewData(
       id: 'usd',
       name: 'Travel',
@@ -701,7 +704,15 @@ void main() {
       currency: 'USD',
       balance: MoneyViewData(120000, currency: 'USD'),
     );
-    expect(faceBalance(account, 120000, 'PKR'), 'USD 1,200');
+    String said(int minor, String home) => faceBalance(
+      account,
+      minor,
+      home,
+      style: SpendWiseType.figure.copyWith(color: walletInk),
+    ).toPlainText();
+    expect(said(120000, 'PKR'), joined('USD 1,200'));
+    expect(said(-120000, 'PKR'), joined('−USD 1,200'));
+    expect(said(120000, 'USD'), '1,200');
   });
 
   test('a yellow bank is not olive, and red with yellow is red', () {
@@ -717,6 +728,24 @@ void main() {
       anyOf(lessThan(12), greaterThan(345)),
     );
     expect(hue(pixels([(78, yellow), (22, black)])), inInclusiveRange(20, 33));
+  });
+
+  test('the notes of three currencies are told apart in every palette', () {
+    double apart(Color a, Color b) =>
+        (a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs();
+    for (final palette in SpendWisePalette.all) {
+      SpendWiseColors.apply(palette);
+      for (final (a, b) in [('PKR', 'USD'), ('PKR', 'SAR'), ('USD', 'SAR')]) {
+        for (final colour in [noteTone, noteDisc]) {
+          expect(
+            apart(colour(a), colour(b)),
+            greaterThan(.15),
+            reason: '${palette.id} $a $b',
+          );
+        }
+      }
+    }
+    SpendWiseColors.apply(SpendWisePalette.sage);
   });
 
   test('ink reads on every card, disc, note and leather', () {
@@ -746,12 +775,18 @@ void main() {
             greaterThan(3),
           );
         }
-        for (final ink in [noteInk, noteInkDim, noteGone]) {
-          expect(
-            contrastRatio(ink, notePaper),
-            greaterThan(4.5),
-            reason: '${ground.id} ${palette.id}',
-          );
+        for (final currency in ledgerCurrencies) {
+          for (final ink in [
+            noteInk(currency),
+            noteInkDim(currency),
+            noteGone,
+          ]) {
+            expect(
+              contrastRatio(ink, notePaper(currency)),
+              greaterThan(4.5),
+              reason: '${ground.id} ${palette.id} $currency',
+            );
+          }
         }
       }
       SpendWiseColors.apply(SpendWisePalette.sage);

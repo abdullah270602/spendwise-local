@@ -4,6 +4,7 @@ import '../../app/ground.dart';
 import '../../app/theme.dart';
 import '../../widgets/glaze_kit.dart';
 import '../shell/spendwise_view_model.dart';
+import 'wallet/banknote.dart';
 import 'wallet/card_tint.dart';
 
 /// The app whose icon stands for an account, or null when none does.
@@ -134,7 +135,10 @@ class AccountLetter extends StatelessWidget {
   Widget build(BuildContext context) {
     if (account.isCash) {
       return ExcludeSemantics(
-        child: CustomPaint(size: Size.square(size), painter: _CashPainter()),
+        child: CustomPaint(
+          size: Size.square(size),
+          painter: _CashPainter(account.currency),
+        ),
       );
     }
     final name = account.name.trim();
@@ -172,14 +176,19 @@ class AccountLetter extends StatelessWidget {
 }
 
 /// Cash: a banknote and a coin on a disc, solid like the app icons it stands
-/// beside. Below a thumbnail's size the second note goes, and the rest grows.
+/// beside, in the colour of its currency's notes. Below a thumbnail's size the
+/// second note goes, and the rest grows.
 class _CashPainter extends CustomPainter with GroundAware {
+  _CashPainter(this.currency);
+
+  final String currency;
+
   @override
   void paint(Canvas canvas, Size size) {
     final small = size.width < 22;
-    final keep = SpendWiseColors.palette.keep;
-    final disc = cardColor(keep, depth: .13);
-    final paper = Color.lerp(keep, Colors.white, .72)!;
+    final tone = noteTone(currency);
+    final disc = noteDisc(currency);
+    final paper = Color.lerp(tone, Colors.white, .72)!;
     final gold = Color.lerp(SpendWiseColors.palette.mine, Colors.white, .12)!;
     // Drawn on a disc forty across.
     canvas
@@ -248,7 +257,8 @@ class _CashPainter extends CustomPainter with GroundAware {
   }
 
   @override
-  bool shouldRepaint(_CashPainter old) => groundMoved(old);
+  bool shouldRepaint(_CashPainter old) =>
+      groundMoved(old) || old.currency != currency;
 }
 
 /// Picks which installed app's icon stands for [account].
