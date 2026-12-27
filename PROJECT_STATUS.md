@@ -4,10 +4,10 @@ Last updated: 2026-12-25
 
 ## Current release
 
-- Version: `0.10.2+59`
+- Version: `0.10.3+60`
 - Android package: `com.spendwise.app` — keep this stable so upgrades retain data.
 - Public repository: <https://github.com/abdullah270602/spendwise-local>
-- Latest release: <https://github.com/abdullah270602/spendwise-local/releases/tag/v0.10.2> — the tag and the code are the same commit.
+- Latest release: <https://github.com/abdullah270602/spendwise-local/releases/tag/v0.10.3> — the tag and the code are the same commit.
 - Shipped APK is the optimized split-per-ABI release build, not a Flutter debug
   build. Build with `flutter build apk --release --split-per-abi`; a plain
   `--release` writes only the universal APK and leaves the per-ABI files from
@@ -410,7 +410,7 @@ nothing has changed about keeps its `updated_at`.
 
 ## Verification baseline
 
-At `0.10.2`, the analyzer is clean and all 1340 tests pass. Before shipping:
+At `0.10.3`, the analyzer is clean and all 1348 tests pass. Before shipping:
 
 1. Run `dart format` on changed Dart files.
 2. Run `flutter analyze --no-pub`.
