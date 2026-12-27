@@ -4,10 +4,10 @@ Last updated: 2026-12-27
 
 ## Current release
 
-- Version: `0.10.3+60`
+- Version: `0.11.0+61`
 - Android package: `com.spendwise.app` — keep this stable so upgrades retain data.
 - Public repository: <https://github.com/abdullah270602/spendwise-local>
-- Latest release: <https://github.com/abdullah270602/spendwise-local/releases/tag/v0.10.3> — the tag and the code are the same commit.
+- Latest release: <https://github.com/abdullah270602/spendwise-local/releases/tag/v0.11.0> — the tag and the code are the same commit.
 - Shipped APK is the optimized split-per-ABI release build, not a Flutter debug
   build. Build with `flutter build apk --release --split-per-abi`; a plain
   `--release` writes only the universal APK and leaves the per-ABI files from
@@ -23,11 +23,9 @@ Last updated: 2026-12-27
 - The owner's Pixel 9 is upgraded in place from the same APK as the release,
   with `adb install -r`.
 
-## Unreleased: several currencies
+## Several currencies, since `0.11.0`
 
-On `currency/own-and-foreign` (the money layer, Ledger, entries, Review,
-loans, subscriptions) and `currency/home-and-accounts` (Home, Accounts,
-Insights, the report, onboarding, settings, the manual), not shipped. Accounts can keep PKR, USD or SAR;
+Accounts can keep PKR, USD or SAR;
 `ARCHITECTURE.md` has the rules. The ledger gains two nullable columns,
 `transactions.other_amount_minor` and `other_currency`, and no existing row is
 rewritten. `test/an_upgrade_leaves_every_row_alone_test.dart` opens a ledger
@@ -50,8 +48,7 @@ currency, and a day has a total only when it adds two or more. Both recordings
 were changed for that and nothing else.
 
 Onboarding asks which currency leads; its word budget is still held by
-`test/onboarding_test.dart`. The README screenshots of Home and the
-Ledger are from before this and have to be taken again.
+`test/onboarding_test.dart`.
 
 ## Known reliability issues
 
@@ -469,7 +466,7 @@ nothing has changed about keeps its `updated_at`.
 
 ## Verification baseline
 
-At `0.10.3`, the analyzer is clean and all 1348 tests pass. Before shipping:
+At `0.11.0`, the analyzer is clean and all 1569 tests pass. Before shipping:
 
 1. Run `dart format` on changed Dart files.
 2. Run `flutter analyze --no-pub`.
