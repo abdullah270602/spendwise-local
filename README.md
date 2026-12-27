@@ -1,13 +1,13 @@
 <div align="center">
 
-<img src="assets/spendwise-icon-512.png" width="96" alt="SpendWise">
+<img src="assets/spendwise-icon-512.png" width="88" alt="">
 
 # SpendWise
 
-### Your bank already tells you everything.
+### Your apps already tell you everything.
 
-SpendWise turns the alerts you already get into a ledger you never had to type.<br>
-It runs entirely on your phone and has no internet permission at all.
+An expense tracker that automatically logs transactions from your bank and wallet notifications.<br>
+Everything runs locally on your phone.
 
 [![Flutter CI](https://github.com/abdullah270602/spendwise-local/actions/workflows/flutter.yml/badge.svg)](https://github.com/abdullah270602/spendwise-local/actions/workflows/flutter.yml)
 [![Latest release](https://img.shields.io/github/v/release/abdullah270602/spendwise-local?display_name=tag)](https://github.com/abdullah270602/spendwise-local/releases/latest)
@@ -17,229 +17,117 @@ It runs entirely on your phone and has no internet permission at all.
 
 </div>
 
-<br>
+## Why I built this
+
+I've tried quite a few expense trackers. I could never get any of them to work with the banks and wallets I use here in Pakistan, so I'd end up adding every transaction myself.
+
+If I missed a few days, I'd have to go through my bank messages one by one and type everything into the app to catch up. That's usually where I'd give up.
+
+So I figured, if I'm already getting a notification every time I pay for something, why can't the app just read it and add the transaction for me?
+
+That's how SpendWise started.
 
 <div align="center">
-<img src="assets/screenshots/home.png" width="30%" alt="Home">
+<br>
+<img src="assets/screenshots/home.png" width="30%" alt="Home: what is left this month, drawn as stacks of coins">
 &nbsp;
-<img src="assets/screenshots/ledger.png" width="30%" alt="Ledger">
+<img src="assets/screenshots/accounts.png" width="30%" alt="Accounts: a card in a wallet for each account">
 &nbsp;
-<img src="assets/screenshots/accounts.png" width="30%" alt="Accounts">
+<img src="assets/screenshots/subscriptions.png" width="30%" alt="Subscriptions, and the day each one renews">
+<br><br>
 </div>
 
-<br>
+## How it works
 
-## Why this exists
-
-I kept losing track of my own money.
-
-Not for lack of apps. I tried plenty. Every one of them wanted me to connect
-something that does not connect here, or to sit down at the end of the week and
-type in what I had already done. The banks were not integrated. The wallets
-were not integrated. So the work fell back to me, by hand — and the moment I
-stopped doing it, the picture went stale and the app became a lie.
-
-Meanwhile my phone was already being told everything. Every payment, every
-transfer, every salary: an alert arrives within seconds of the money moving.
-The information was never missing. It was just never collected.
-
-So I built the thing that collects it.
-
-<br>
-
-## How it reads an alert
+You pick which apps SpendWise should listen to and give it notification access. If your bank sends you texts, you can include your SMS app too.
 
 <div align="center">
-<img src="assets/screenshots/how-it-reads.svg" width="88%" alt="A bank alert on the left, what SpendWise takes from it in the middle, and the single ledger line it becomes on the right">
+<br>
+<img src="assets/screenshots/how-it-reads.svg" width="88%" alt="A bank alert on the left, what SpendWise takes from it in the middle, and the ledger entry it becomes on the right">
+<br><br>
 </div>
 
-SpendWise reads the sentence, not just the numbers in it: which way the money
-went, who was on the other end, and which of your accounts it touched.
+Say you spend Rs 2,450 on groceries. Your bank sends you both an SMS and a push notification for the same payment. SpendWise matches the two and records a single expense.
 
-That last part matters more than it sounds. The amount you spent usually sits
-right next to the available balance, which is a much larger number meaning
-something else entirely — and the direction comes from the verb, because most
-alerts carry no plus or minus at all.
-
-When it is unsure, it says so rather than guessing. Ten alerts uncertain for
-the same reason become **one** question in Review, not ten — and an alert it
-cannot read at all is not a dead end: say which way the money went and it
-files the rest itself.
-
-<br>
+If it can't figure something out, it'll ask you to review it.
 
 ## What it does
 
-**Reads your alerts.** Banks, wallets, and your messages app — but only the
-ones you pick. Everything else on your phone stays invisible to it.
+- Automatically tracks income and expenses.
+- Keeps track of multiple bank accounts, wallets and cash.
+- Detects duplicate transactions and transfers between your own accounts.
+- Tracks subscriptions, upcoming payments and price changes.
+- Separates savings from money available to spend.
+- Tracks money you've lent, borrowed or are holding for someone else.
+- Remembers how you categorize transactions.
+- Shows spending trends and comparisons with previous months.
+- Exports your data as PDF, CSV or JSON.
 
-**Keeps one ledger.** A bank alert and its SMS twin describe one payment, not
-two. Duplicates collapse, and money moved between your own accounts counts as
-neither income nor spending.
+## Subscriptions
 
-**Answers one question on Home.** Of everything that arrived, how much is still
-yours, over whatever stretch of time matches your pay cycle. It is drawn
-in coins: everything that came in is twenty of them, some still left and some
-gone, with what you lent or put away standing to one side so that it always
-adds up. Drag along the days and they go back to where they stood on any evening
-you stop at.
+I also wanted to see how much I was paying for all my subscriptions combined.
 
-**And says more only if you ask.** Home starts at the headline and stops
-there. Turn the breakdown on and it can run in full or show the five biggest
-with the rest grouped into one line. The grouped option keeps a line for what
-it does not name, because the bar is drawn to true proportion and dropping the
-tail would stretch the rest to fill it.
+SpendWise spots recurring payments, adds up the monthly cost and shows the next five weeks of renewals on a calendar. You don't have to enter each subscription yourself.
 
-**Keeps your accounts in a wallet.** A card for each, in its bank's colour and
-with its bank's own icon, read from the app already on your phone. Cash is
-banknotes. Take the cards out to look at them, or tuck them down to a line
-each; tap one and it opens into its own page.
+In the screenshots above, Home tells you Spotify renews tomorrow. Open Subscriptions and you can see it'll cost Rs 349, and that ChatGPT and Google One are both due on January 9.
 
-**Finds your subscriptions.** Nothing to type in: they are the payments that
-keep coming back. See what they cost a month together, and a calendar of the
-next five weeks with each one on its day. It asks when it is not sure, notices
-a price going up, and if something you cancelled charges you again, it says so.
+If a price goes up or you get charged again after marking a subscription as cancelled, SpendWise flags it.
 
-**Separates savings from spendable.** Savings stay visible and stay out of
-*available to spend*. How they appear on Home is two choices, not one —
-whether saving comes out of the figure, and whether a line sits beneath the
-form — and each shows a live preview of Home before you keep it.
+## What actually counts as spending?
 
-**Knows lending from spending.** Money you lent is coming back, so it stops
-counting against your month.
+This is something I wanted to get right.
 
-**And knows money that was never yours.** A relative sending funds for you to
-pass on, a friend parking money with you, a collection you are keeper of. That
-is not borrowing: borrowed money is yours to spend until you give it back, and
-held money never is — so it comes off the top of *available to spend* and stays
-out of Home entirely.
-
-**Asks once, not ten times.** When SpendWise is unsure, ten alerts uncertain
-for the same reason are one question, not ten. You see the alert as it arrived
-and a plain question under it. Everything a single app failed to deliver
-becomes one decision with the same three answers: attach them to an account,
-file them as transactions, or drop them. Dropping is the only answer with no
-other way back, so it is the one that offers Undo.
-
-**Shows you where a month went.** Insights opens with one figure, how it
-compares with the same point last period, and a column for every day. Beneath
-it, what you spent on, heaviest first. Touch a category and the figure, the
-days and the comparison all become about that one. The breakdown can also be a
-dial or a bank of faders, and what changed since last period is there if you
-switch it on. "This month" means the 1st to today, compared against the same
-number of days in the month before, so the 3rd never looks like a collapse in
-spending.
-
-**Fixes one thing at a time.** Open an entry and touch what is wrong: the name,
-the amount, the category, the account. It changes there and then, with an undo.
-
-**Learns where things go.** Tell SpendWise once where a shop or person goes and it
-files the next one from them the same way. There is a switch under
-the category that always shows whether that payee files itself; turn it off and
-this payment stays where you put it while future ones are left alone. Changing
-anything else about an entry leaves the rule as it was.
-
-**Gives it all back.** A PDF report that opens with whichever drawing you
-already read on Insights, or the whole ledger as CSV or JSON. Nothing here
-is locked in.
-
-**Locks, if you want.** A PIN of any length, with a fingerprint as the fast
-path.
-
-**Light or dark, or neither.** It follows your phone by default and changes
-with it, at dusk, while it is open. Override it either way if you would rather
-it did not. Six colour pairings, each made for both.
+| What happened | How SpendWise handles it |
+|---|---|
+| I transferred Rs 10,000 from my bank to my wallet | My spending stays the same. |
+| I lent a friend Rs 5,000 | Tracks what they owe me. |
+| Someone sent me money to pass on to a relative | Excludes it from my available balance. |
+| I moved money into savings | Keeps it separate from my spending money. |
 
 <div align="center">
 <br>
-<img src="assets/screenshots/entry.png" width="30%" alt="One entry, every fact on it changed where it stands">
+<img src="assets/screenshots/ledger.png" width="30%" alt="Ledger: every transaction, by day">
 &nbsp;
-<img src="assets/screenshots/subscriptions.png" width="30%" alt="What renews, and on which day">
+<img src="assets/screenshots/entry.png" width="30%" alt="One transaction, with everything on it editable">
 &nbsp;
-<img src="assets/screenshots/review.png" width="30%" alt="One bank alert, and the question about it">
+<img src="assets/screenshots/review.png" width="30%" alt="Review: a bank alert and a question about it">
+<br><br>
 </div>
 
-<br>
+## Privacy
 
-## Privacy, checked rather than claimed
+Given the kind of information this app has access to, I wanted everything to stay on the device.
 
-**There is no internet permission.** Not disabled, not opted out of — never
-requested. Android will not grant SpendWise network access, so there is no
-server to send anything to and none to be breached. The app shows you its own
-permission list, read from the installed package, under *Settings → How
-SpendWise works → Privacy*.
+- No account or sign-up required.
+- No internet permission.
+- No analytics, ads or telemetry.
+- Encrypted local database using SQLCipher.
+- Optional PIN and fingerprint lock.
 
-**The ledger is encrypted on the phone.** SQLCipher, with a random 256-bit key
-held in Keystore-backed Android secure storage. Alerts captured while the app
-is stopped wait in a queue encrypted under a separate, non-exportable Android
-Keystore key until SpendWise is running to read them.
+There's no automatic backup either, so make sure you export your data before switching phones. The export is a copy for you to keep: SpendWise can't load it back in yet.
 
-**Nothing syncs or backs up.** Android backup and device-transfer extraction
-are switched off. Data leaves only when you export it yourself, to a file you
-choose.
-
-There is no account, no cloud, no telemetry, no analytics, no advertising, no
-crash reporter, and no AI service.
-
-What this cannot do is protect an already-unlocked, compromised device. See
-[SECURITY.md](SECURITY.md) for the exact trust boundary.
-
-<br>
+[SECURITY.md](SECURITY.md) covers what this does and doesn't protect against.
 
 ## Install
 
-Download the APK from the [latest release](https://github.com/abdullah270602/spendwise-local/releases/latest).
-Most phones want **arm64-v8a**; take the **universal** build if you are unsure.
+You need Android 7.0 or newer. [Download the APK](https://github.com/abdullah270602/spendwise-local/releases/latest/download/SpendWise-arm64-v8a.apk) and open it. If it won't install on an older phone, try the [32-bit version](https://github.com/abdullah270602/spendwise-local/releases/latest/download/SpendWise-armeabi-v7a.apk).
 
-Android 7.0 or newer. Because it is installed outside Google Play, Android will
-warn you about an unknown app, and on Android 13+ the notification-access
-toggle stays greyed out until you allow it:
+It isn't on Google Play, so Android will warn you about an unknown app. On Android 13 and newer you may also find the notification access switch greyed out. To turn it on, go to **App info → ⋮ → Allow restricted settings**.
 
-> App info → ⋮ → **Allow restricted settings**
+The APKs are signed with Android's standard debug key, so the signature alone doesn't prove a copy came from me. Download it from this page.
 
-The app says so at the moment it matters. Notification access is an Android
-Settings grant, not a normal runtime permission — SpendWise cannot turn it on
-for you.
+## Building it yourself
 
-> **Note on signing.** Release APKs here are signed with the Android debug key,
-> which every developer machine holds. Fine for trying it; not proof of origin.
-
-<br>
-
-## Build from source
-
-Flutter 3.47+, Dart 3.13+, Android SDK 37, JDK 17+.
+You'll need Flutter 3.47+, Android SDK 37 and JDK 17+.
 
 ```bash
 flutter pub get
-flutter analyze
 flutter test
 flutter build apk --release
 ```
 
-## Layout
-
-| | |
-|---|---|
-| `lib/domain` | money, evidence, parsing, reconciliation — pure Dart |
-| `lib/data` | the SQLCipher ledger |
-| `lib/platform` | the notification bridge |
-| `lib/features` | the screens |
-| `android/…/com/spendwise/app` | encrypted notification capture and queue |
-
-[ARCHITECTURE.md](ARCHITECTURE.md) has the invariants and the data flow.
-
-## Contributing
-
-Start with [CONTRIBUTING.md](CONTRIBUTING.md). Use sanitized fixtures only —
-never commit real notifications, statements, account numbers, or names.
-
-Report vulnerabilities through a
-[private advisory](https://github.com/abdullah270602/spendwise-local/security/advisories/new),
-not a public issue.
+[ARCHITECTURE.md](ARCHITECTURE.md) explains how it's put together, and [CONTRIBUTING.md](CONTRIBUTING.md) is the place to start if you'd like to help. Please never include real bank messages, account numbers or names in an issue or a pull request. For security problems, use a [private report](https://github.com/abdullah270602/spendwise-local/security/advisories/new).
 
 ## License
 
-MIT, for the code. The company icons in `assets/brands` are there only to show
-which company a payment went to. They are trademarks of their owners, are not
-covered by the licence, and imply no connection with SpendWise.
+[MIT](LICENSE), for the code. The company logos in `assets/brands` belong to their owners and are only there to show who a payment went to. SpendWise isn't connected to any of them.
