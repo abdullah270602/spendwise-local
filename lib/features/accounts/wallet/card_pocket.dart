@@ -24,6 +24,7 @@ class CardPocket extends StatefulWidget {
     super.key,
     required this.viewModel,
     required this.accounts,
+    this.only,
     this.strip = 56,
     this.savings = false,
     this.startsOut = false,
@@ -37,6 +38,10 @@ class CardPocket extends StatefulWidget {
 
   /// The first stands at the back.
   final List<AccountViewData> accounts;
+
+  /// The one currency whose cards stand up, or null for all of them. The rest
+  /// are down behind the leather, and keep their places in the pack.
+  final String? only;
 
   /// How much of each card shows. Larger type takes more.
   final double strip;
@@ -73,8 +78,19 @@ class _Held {
   /// Its place in the pack, counted from the back.
   final Sprung slot;
 
-  /// Up from inside the pocket.
+  /// How many notes stand between it and the back, each wanting more room
+  /// above it than a card does.
+  final notes = Sprung(0);
+
+  /// Up from inside the pocket, and whether that is where it belongs.
   final risen = Sprung(0);
+  bool shows = true;
+
+  /// How long it still waits its turn to rise or sink.
+  double wait = 0;
+
+  /// Behind the leather altogether, so not there to be drawn or touched.
+  bool get gone => !shows && risen.to == 0 && risen.at < .02;
 
   /// Lifted by a finger.
   final lift = Sprung(0);
@@ -86,7 +102,10 @@ class _Held {
   final near = Sprung(0);
 
   void settle() {
+    wait = 0;
     slot.settle();
+    notes.settle();
+    risen.to = shows ? 1 : 0;
     risen.settle();
     lift.settle();
     fan.settle();
@@ -108,6 +127,10 @@ class CardPocketState extends State<CardPocket>
   final _thin = ValueNotifier<double>(0);
   late final _height = widget.height ?? ValueNotifier<double>(0);
   final _many = Sprung(0);
+  final _notes = Sprung(0);
+
+  /// How long those that stay wait before they close up.
+  double _hold = 0;
   final _strip = Sprung(0);
 
   /// 1 with the cards pushed down to their edges.
@@ -128,7 +151,6 @@ class CardPocketState extends State<CardPocket>
   /// Somebody moving from card to card without looking needs them all to be
   /// where they say they are.
   bool _plain = false;
-  double _age = 0;
   bool _started = false;
   bool _dragging = false;
   bool _opening = false;
@@ -146,6 +168,14 @@ class CardPocketState extends State<CardPocket>
   int? get under => _under;
 
   bool get _isOut => _out.to > .5;
+
+  List<AccountViewData> get _showing => [
+    for (final account in widget.accounts)
+      if (_showsHere(account)) account,
+  ];
+
+  bool _showsHere(AccountViewData account) =>
+      widget.only == null || account.currency == widget.only;
 
   @override
   void initState() {
@@ -165,6 +195,7 @@ class CardPocketState extends State<CardPocket>
   @override
   void didUpdateWidget(CardPocket oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.only != oldWidget.only) _release();
     if (widget.tucked == oldWidget.tucked) return;
     _release();
     _tuck.to = widget.tucked ? 1 : 0;
@@ -184,32 +215,40 @@ class CardPocketState extends State<CardPocket>
   }
 
   bool _step(double dt) {
-    _age += dt;
-    var moving = false;
-    for (final (i, account) in widget.accounts.indexed) {
-      final card = _cards[account.id];
-      if (card == null) continue;
-      card.risen.to = _met || _age > .06 + i * .034 ? 1 : 0;
+    _hold -= dt;
+    final held = _hold > 0;
+    var moving = held;
+    for (final card in _cards.values) {
+      card.wait -= dt;
+      if (card.wait <= 0) card.risen.to = card.shows ? 1 : 0;
       card.risen.step(dt, 12.5, .8);
-      card.slot.step(dt, 14, .9);
+      if (!held) {
+        card.slot.step(dt, 14, .9);
+        card.notes.step(dt, 14, .9);
+      }
       card.lift.step(dt, card.lift.to > card.lift.at ? 26 : 15, .8);
       card.fan.step(dt, _finger == null ? 15 : 24, _finger == null ? .5 : .62);
       card.near.step(dt, 18, .8);
       moving |=
-          card.risen.to == 0 ||
+          card.wait > 0 ||
           !card.risen.rests() ||
           !card.slot.rests() ||
+          !card.notes.rests() ||
           !card.lift.rests() ||
           !card.fan.rests(.04) ||
           !card.near.rests(.004);
     }
-    _many.step(dt, 14, 1);
-    _strip.step(dt, 14, 1);
+    if (!held) {
+      _many.step(dt, 14, 1);
+      _notes.step(dt, 14, 1);
+      _strip.step(dt, 14, 1);
+    }
     _tuck.step(dt, 12, .76);
     if (_tuck.rests()) _tuck.settle();
     _swing.step(dt, 14, .8);
     moving |=
         !_many.rests() ||
+        !_notes.rests() ||
         !_strip.rests(.01) ||
         !_tuck.rests() ||
         !_swing.rests(.004);
@@ -233,9 +272,7 @@ class CardPocketState extends State<CardPocket>
     _out.settle();
     _tuck.settle();
     for (final card in _cards.values) {
-      card
-        ..risen.to = 1
-        ..settle();
+      card.settle();
     }
     _measure();
     _mover.redraw();
@@ -245,7 +282,10 @@ class CardPocketState extends State<CardPocket>
   double get _natural {
     // A pack this low would otherwise be lost against the back of the pocket.
     final closed = _many.at * _each + 7 * _tuck.at;
-    final opened = _many.at * (_layout.card.height + _Layout.gap) + 4;
+    final opened =
+        _many.at * (_layout.card.height + _Layout.gap) +
+        _notes.at * _Layout.note +
+        4;
     return closed + (opened - closed) * _out.at;
   }
 
@@ -253,7 +293,7 @@ class CardPocketState extends State<CardPocket>
   double get _each => ui.lerpDouble(_strip.at, _Layout.edge, _tuck.at)!;
 
   double get _travel =>
-      math.max(80, widget.accounts.length * _layout.card.height * .82);
+      math.max(80, _showing.length * _layout.card.height * .82);
 
   /// Where the lip is drawn: no lower than leaves the pocket in sight.
   double get _lip {
@@ -295,8 +335,10 @@ class CardPocketState extends State<CardPocket>
     final strip = _each;
     final own =
         slot *
-        (strip +
-            (_layout.card.height + _Layout.gap - strip) * (share + beyond));
+            (strip +
+                (_layout.card.height + _Layout.gap - strip) *
+                    (share + beyond)) +
+        card.notes.at * _Layout.note * (share + beyond);
     // What has not been drawn up yet waits in the pocket, its edge showing.
     const edge = 20.0;
     final under = own - (lip - edge);
@@ -305,7 +347,7 @@ class CardPocketState extends State<CardPocket>
 
   /// How much of a card can be seen above the one in front of it.
   double _visible(String id) {
-    final accounts = widget.accounts;
+    final accounts = _showing;
     final i = accounts.indexWhere((item) => item.id == id);
     final card = _cards[id];
     if (i < 0 || card == null) return 0;
@@ -349,7 +391,7 @@ class CardPocketState extends State<CardPocket>
     _finger = event.pointer;
     _swing.to = (event.localPosition.dx / _layout.width * 2 - 1).clamp(-1, 1);
     int? under;
-    for (final (i, account) in widget.accounts.indexed) {
+    for (final (i, account) in _showing.indexed) {
       if (_stands(_cards[account.id]!, lip) <= y) under = i;
     }
     _part(under);
@@ -361,7 +403,7 @@ class CardPocketState extends State<CardPocket>
     if (crossed && _riffling) HapticFeedback.selectionClick();
     final grip = _riffling ? 1.0 : .38;
     final room = (1 - .6 * _out.at.clamp(0.0, 1.0)) * (widget.tucked ? .6 : 1);
-    for (final (i, account) in widget.accounts.indexed) {
+    for (final (i, account) in _showing.indexed) {
       final card = _cards[account.id]!;
       card.near.to = i == under ? grip : 0;
       if (under == null) {
@@ -497,25 +539,67 @@ class CardPocketState extends State<CardPocket>
   void _place(double strip) {
     final accounts = widget.accounts;
     final still = Motion.reduced(context);
+    // Asked for something else before the last was done, everything goes from
+    // where it is, and nobody waits their turn.
+    final calm = _cards.values.every(
+      (card) => card.wait <= 0 && card.risen.rests(),
+    );
     _cards.removeWhere((id, _) => accounts.every((item) => item.id != id));
-    for (final (i, account) in accounts.indexed) {
-      final card = _cards.putIfAbsent(account.id, () {
-        final card = _Held(i.toDouble());
+    final leaving = <_Held>[], coming = <_Held>[];
+    var slot = 0, notes = 0;
+    for (final account in accounts) {
+      final shows = _showsHere(account);
+      final known = _cards[account.id];
+      final card = _cards[account.id] ??= _Held(slot.toDouble());
+      if (known == null) {
+        card.shows = shows;
         // Back on a page already seen, the pack only settles into place.
-        if (_met && !_started) card.risen.at = .88;
-        return card;
-      });
-      card.slot.to = i.toDouble();
-      if (still) {
+        if (_met && !_started && shows) card.risen.at = .88;
+        if (!_met && !_started) card.wait = .06 + slot * .034;
+      } else if (shows != card.shows) {
+        (shows ? coming : leaving).add(card);
+        card.shows = shows;
+      }
+      if (shows) {
+        if (slot > 0 && account.isCash) notes++;
         card
-          ..risen.to = 1
-          ..settle();
+          ..slot.to = slot.toDouble()
+          ..notes.to = notes.toDouble();
+        // Out of sight there is nowhere to come from but straight up.
+        if (known == null || card.risen.at < .02) {
+          card
+            ..slot.settle()
+            ..notes.settle();
+        }
+        slot++;
       }
     }
-    _many.to = accounts.length.toDouble();
+    if (leaving.isNotEmpty || coming.isNotEmpty) {
+      for (final card in _cards.values) {
+        card.wait = 0;
+      }
+      _hold = calm ? .04 : 0;
+      if (calm) {
+        for (final (i, card) in leaving.reversed.indexed) {
+          card.wait = i * .02;
+        }
+        for (final (i, card) in coming.indexed) {
+          card.wait = .06 + i * .024;
+        }
+      }
+    }
+    _many.to = slot.toDouble();
+    _notes.to = notes.toDouble();
     _strip.to = strip;
+    if (still) {
+      for (final card in _cards.values) {
+        card.settle();
+      }
+    }
     if (still || !_started) {
+      _hold = 0;
       _many.settle();
+      _notes.settle();
       _strip.settle();
     }
     _started = true;
@@ -549,9 +633,9 @@ class CardPocketState extends State<CardPocket>
               KeyedSubtree(
                 key: ValueKey(account.id),
                 child: IgnorePointer(
-                  ignoring: widget.tucked,
+                  ignoring: widget.tucked || !_showsHere(account),
                   child: ExcludeSemantics(
-                    excluding: widget.tucked,
+                    excluding: widget.tucked || !_showsHere(account),
                     child: _card(account, i, layout),
                   ),
                 ),
@@ -602,11 +686,12 @@ class CardPocketState extends State<CardPocket>
     final alike =
         widget.accounts.where((item) => item.name == account.name).length > 1;
     final step = i / math.max(1, widget.accounts.length - 1);
+    final behind = account.isCash && _showing.indexOf(account) > 0;
     return MergeSemantics(
       child: Semantics(
         button: true,
         child: InkWell(
-          onTap: () => _open(account),
+          onTap: _showsHere(account) ? () => _open(account) : null,
           onHighlightChanged: (down) => _press(account, down),
           highlightColor: Colors.transparent,
           borderRadius: BorderRadius.circular(16),
@@ -629,6 +714,7 @@ class CardPocketState extends State<CardPocket>
                   glint: () => .1 + .45 * flight.value,
                   step: step * (1 - t),
                   alike: alike,
+                  behind: behind && t == 0,
                 ),
               ),
               child: AccountFace(
@@ -641,6 +727,7 @@ class CardPocketState extends State<CardPocket>
                 glint: () => _glint(account.id),
                 step: step,
                 alike: alike,
+                behind: behind,
               ),
             ),
           ),
@@ -650,7 +737,7 @@ class CardPocketState extends State<CardPocket>
   }
 
   Widget _front(double ratio, _Layout layout) {
-    final many = widget.accounts.length > 1 ? 'cards' : 'card';
+    final many = _showing.length > 1 ? 'cards' : 'card';
     final style = SpendWiseType.eyebrow.copyWith(color: walletInk);
     return RawGestureDetector(
       gestures: {
@@ -776,7 +863,7 @@ class _Pocketed extends CustomClipper<Rect> {
     final box = _open(size);
     if (card == null) return box;
     final lip = state._lip;
-    final foot = lip + state._layout.leather - 16 - state._at(card, lip);
+    final foot = lip + state._layout.leather - 24 - state._at(card, lip);
     return Rect.fromLTRB(
       box.left,
       box.top,
@@ -819,6 +906,9 @@ class _Layout {
   });
 
   static const gap = 14.0;
+
+  /// How much more a note takes above it, for the two that stand behind it.
+  static const note = 6.0;
 
   /// What shows of a card that is pushed down.
   static const edge = 16.0;
@@ -882,6 +972,7 @@ class _Pack extends FlowDelegate {
     final lean = (state._out.speed * .055).clamp(-.22, .22);
     for (final (i, account) in state.widget.accounts.indexed) {
       final card = state._cards[account.id]!;
+      if (card.gone) continue;
       final y = state._at(card, lip);
       final behind =
           (state._many.at - 1 - card.slot.at) *

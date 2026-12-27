@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/currencies.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
+import '../../widgets/currency_kit.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../debts/debt_sheets.dart' as debt_sheets;
@@ -56,12 +57,20 @@ class AccountsFigures {
 
 /// The screen's name and the way to add to it.
 class AccountsHeader extends StatelessWidget {
-  const AccountsHeader({super.key, required this.viewModel, this.action});
+  const AccountsHeader({
+    super.key,
+    required this.viewModel,
+    this.action,
+    this.currency,
+  });
 
   final SpendWiseViewModel viewModel;
 
   /// What can be done with the accounts as they are drawn.
   final Widget? action;
+
+  /// The one being looked at, which is what another account is likely in.
+  final String? currency;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -76,7 +85,7 @@ class AccountsHeader extends StatelessWidget {
         const Expanded(child: Text('Accounts', style: SpendWiseType.title)),
         ?action,
         IconButton(
-          onPressed: () => addAccount(context, viewModel),
+          onPressed: () => addAccount(context, viewModel, currency: currency),
           tooltip: 'Add account',
           icon: Icon(Icons.add_rounded, size: 23, color: SpendWiseColors.dim),
         ),
@@ -107,9 +116,12 @@ class NoAccounts extends StatelessWidget {
 /// What follows the accounts however they are drawn: the one warning, and the
 /// money that sits with other people.
 class AccountsNotes extends StatelessWidget {
-  const AccountsNotes({super.key, required this.viewModel});
+  const AccountsNotes({super.key, required this.viewModel, this.only});
 
   final SpendWiseViewModel viewModel;
+
+  /// The one currency being looked at, or null for all of them.
+  final String? only;
 
   @override
   Widget build(BuildContext context) {
@@ -118,7 +130,10 @@ class AccountsNotes extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (undigited.isNotEmpty) _warning(context, undigited),
-        OpenLoans(viewModel: viewModel),
+        Turning(
+          turn: only ?? '',
+          child: OpenLoans(viewModel: viewModel, only: only),
+        ),
       ],
     );
   }
@@ -252,9 +267,10 @@ class RowFigure extends StatelessWidget {
 /// None of the three sits in an account of its own, so the screen says so or
 /// the total lies. One line each, opening onto the people behind it.
 class OpenLoans extends StatefulWidget {
-  const OpenLoans({super.key, required this.viewModel});
+  const OpenLoans({super.key, required this.viewModel, this.only});
 
   final SpendWiseViewModel viewModel;
+  final String? only;
 
   @override
   State<OpenLoans> createState() => _LoansState();
@@ -265,7 +281,11 @@ class _LoansState extends State<OpenLoans> {
 
   @override
   Widget build(BuildContext context) {
-    final debts = widget.viewModel.uiDebts.where((item) => !item.isSettled);
+    final debts = widget.viewModel.uiDebts.where(
+      (item) =>
+          !item.isSettled &&
+          (widget.only == null || item.outstanding.currency == widget.only),
+    );
     final kinds = [
       for (final (kind, name) in const [
         (DebtKind.lent, 'Owed to you'),
@@ -347,9 +367,9 @@ class _LoansState extends State<OpenLoans> {
   void _show(DebtViewData debt) =>
       debt_sheets.openDebt(context, viewModel: widget.viewModel, debt: debt);
 
-  static String? _progress(DebtViewData debt) => debt.isPartlyPaid
+  String? _progress(DebtViewData debt) => debt.isPartlyPaid
       ? '${formatAmount(debt.settled, cents: false)} of '
-            '${formatAmount(debt.principal, cents: false)} back'
+            '${widget.viewModel.wordsFor(debt.principal, cents: false)} back'
       : null;
 
   Widget _line({

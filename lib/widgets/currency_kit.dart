@@ -85,11 +85,15 @@ class Turning extends StatelessWidget {
     required this.turn,
     required this.child,
     this.rise = 5,
+    this.snug = false,
   });
 
   final Object turn;
   final Widget child;
   final double rise;
+
+  /// No wider than what it holds, for something drawn round that.
+  final bool snug;
 
   static const _second = Interval(.5, 1);
 
@@ -106,8 +110,9 @@ class Turning extends StatelessWidget {
         for (final gone in before)
           Positioned(
             left: 0,
-            right: 0,
+            right: snug ? null : 0,
             top: 0,
+            bottom: snug ? 0 : null,
             child: IgnorePointer(child: ExcludeSemantics(child: gone)),
           ),
         ?child,
@@ -127,6 +132,34 @@ class Turning extends StatelessWidget {
       ),
       child: child,
     ),
-    child: SizedBox(key: ValueKey(turn), width: double.infinity, child: child),
+    child: SizedBox(
+      key: ValueKey(turn),
+      width: snug ? null : double.infinity,
+      child: child,
+    ),
   );
+}
+
+/// Its room, following [child] from one size to the next. An [AnimatedSize]
+/// that takes no time restarts itself while it is being laid out, so where
+/// nothing is to move there is none.
+class Growing extends StatelessWidget {
+  const Growing({
+    super.key,
+    required this.child,
+    this.alignment = Alignment.topLeft,
+  });
+
+  final Widget child;
+  final Alignment alignment;
+
+  @override
+  Widget build(BuildContext context) => Motion.reduced(context)
+      ? child
+      : AnimatedSize(
+          duration: Motion.base,
+          curve: Motion.curve,
+          alignment: alignment,
+          child: child,
+        );
 }

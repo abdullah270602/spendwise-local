@@ -111,7 +111,16 @@ class ViewToggle extends StatelessWidget {
                     customBorder: const StadiumBorder(),
                     onTap: i == selected ? null : () => onSelected(i),
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
+                      constraints: BoxConstraints(
+                        // With a line to itself it has room to grow with the
+                        // type, and to keep the same space round its words.
+                        minHeight: wide
+                            ? math.max(
+                                48,
+                                MediaQuery.textScalerOf(context).scale(14) + 34,
+                              )
+                            : 48,
+                      ),
                       child: Padding(
                         padding: EdgeInsets.symmetric(
                           horizontal: snug || wide ? 11 : 16,
