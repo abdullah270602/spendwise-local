@@ -297,38 +297,41 @@ void main() {
   });
 
   group('a hand on the wallet', () {
-    for (final text in [1.0, 1.3, 2.0]) {
-      testWidgets('tucks each card to a line that still says it, at $text', (
+    for (final text in [1.0, 2.0]) {
+      testWidgets('tucks the cards down to edges that say nothing, at $text', (
         tester,
       ) async {
-        // Tall enough that none of them is still waiting in the pocket.
-        final model = await open(tester, text: text, height: 740 * text);
+        final handle = tester.ensureSemantics();
+        final model = await open(tester, text: text);
         await tester.pumpAndSettle();
         final pack = find.byType(CardPocket).first;
         final before = tester.getSize(pack).height;
         await tester.tap(find.byTooltip('Tuck cards in'));
         await tester.pumpAndSettle();
         expect(pocket(tester).tuck, 1);
-        expect(tester.getSize(pack).height, lessThan(before - 40));
+        expect(tester.getSize(pack).height, lessThan(before - 150));
 
-        // Every line holds its own name and figure, clear of the next card.
         final shown = tester.widget<CardPocket>(pack).accounts;
         for (final (i, account) in shown.indexed) {
-          final top = tester.getTopLeft(card(account)).dy;
-          final foot = i + 1 < shown.length
+          // Its edge is there, and its words are not.
+          final front = i + 1 < shown.length
               ? tester.getTopLeft(card(shown[i + 1])).dy
-              : tester.getTopLeft(find.text('Take cards out').first).dy;
-          for (final said in [
-            find.textContaining(account.name),
-            find.text(faceBalance(account, account.balance.minorUnits)),
-          ]) {
-            final box = tester.getRect(
-              find.descendant(of: card(account), matching: said).first,
-            );
-            expect(box.top, greaterThanOrEqualTo(top - .5));
-            expect(box.bottom, lessThanOrEqualTo(foot + .5));
-          }
+              : tester.getTopLeft(find.text('Show cards').first).dy;
+          expect(front - tester.getTopLeft(card(account)).dy, greaterThan(8));
+          final faded = tester.widget<Opacity>(
+            find
+                .ancestor(
+                  of: find.descendant(
+                    of: card(account),
+                    matching: find.textContaining(account.name),
+                  ),
+                  matching: find.byType(Opacity),
+                )
+                .first,
+          );
+          expect(faded.opacity, 0);
         }
+        expect(find.semantics.byLabel(RegExp('Meezan Current')), findsNothing);
 
         // Somewhere else and back.
         await tester.pumpWidget(const SizedBox());
@@ -339,38 +342,41 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(pocket(tester).tuck, 1);
-        await tester.tap(find.byTooltip('Spread cards'));
+        await tester.tap(find.byTooltip('Show cards'));
         await tester.pumpAndSettle();
         expect(tester.getSize(pack).height, closeTo(before, .5));
         expect(tester.takeException(), isNull);
+        handle.dispose();
       });
     }
 
-    testWidgets('a line opens its account, and taking out still works', (
+    testWidgets('brings them back by the edges or by the leather', (
       tester,
     ) async {
       await open(tester);
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Tuck cards in'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Meezan Current'));
-      await tester.pumpAndSettle();
-      expect(find.byType(AccountScreen), findsOneWidget);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      final edges = tester.getTopLeft(find.byType(CardPocket).first);
+      for (final touch in [
+        () => tester.tapAt(edges + const Offset(80, 24)),
+        () => tester.tap(find.text('Show cards').first),
+      ]) {
+        await tester.tap(find.byTooltip('Tuck cards in'));
+        await tester.pumpAndSettle();
+        expect(pocket(tester).tuck, 1);
+        await touch();
+        await tester.pumpAndSettle();
+        expect((pocket(tester).tuck, pocket(tester).out), (0, 0));
+        expect(find.byType(AccountScreen), findsNothing);
+      }
+      // From laid out whole, and turned back half way.
       await tester.tap(find.text('Take cards out').first);
       await tester.pumpAndSettle();
-      expect(pocket(tester).out, 1);
-      await tester.tap(find.text('Put cards back').first);
-      await tester.pumpAndSettle();
-      expect((pocket(tester).out, pocket(tester).tuck), (0, 1));
-      // Turned back half way.
-      await tester.tap(find.byTooltip('Spread cards'));
+      await tester.tap(find.byTooltip('Tuck cards in'));
       await tester.pump(const Duration(milliseconds: 16));
       await tester.pump(const Duration(milliseconds: 100));
-      await tester.tap(find.byTooltip('Tuck cards in'));
+      await tester.tap(find.byTooltip('Show cards'));
       await tester.pumpAndSettle();
-      expect(pocket(tester).tuck, 1);
+      expect((pocket(tester).tuck, pocket(tester).out), (0, 0));
     });
 
     testWidgets('goes through the cards without turning or opening one', (

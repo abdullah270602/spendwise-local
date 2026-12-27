@@ -35,14 +35,6 @@ double faceStrip(BuildContext context) => faceStacks(context)
     ? MediaQuery.textScalerOf(context).scale(41) + 20
     : math.max(50, MediaQuery.textScalerOf(context).scale(38));
 
-/// The same for a card pushed down among others: one line, a size smaller.
-double faceLine(BuildContext context) => faceStacks(context)
-    ? faceStrip(context) * _less
-    : math.max(34, MediaQuery.textScalerOf(context).scale(34));
-
-/// How much smaller it is written there.
-const _less = .84;
-
 double faceHeight(BuildContext context, double width) => math.max(
   width * .56,
   faceStrip(context) + MediaQuery.textScalerOf(context).scale(56) + 34,
@@ -72,7 +64,7 @@ class AccountFace extends StatefulWidget {
   /// 0 while only the strip shows, 1 for the whole face.
   final ValueListenable<double> out;
 
-  /// 1 while its strip is only a line, as [faceLine] has it.
+  /// 1 while only its edge shows, and nothing is said on it.
   final ValueListenable<double> thin;
 
   /// Where along the face the light falls, asked again whenever [light] says.
@@ -129,7 +121,6 @@ class _AccountFaceState extends State<AccountFace> {
     final AccountFace(:account, :strip) = widget;
     final note = account.isCash;
     final stacked = faceStacks(context);
-    final line = faceLine(context);
     final minor = account.balance.minorUnits;
     final ink = note ? noteInk : walletInk;
     final quiet = note ? noteInkDim : walletInk.withValues(alpha: .76);
@@ -198,18 +189,8 @@ class _AccountFaceState extends State<AccountFace> {
           height: strip,
           child: ValueListenableBuilder(
             valueListenable: widget.thin,
-            builder: (_, thin, child) => Transform(
-              alignment: Alignment.centerLeft,
-              transform:
-                  Matrix4.translationValues(0, (line - strip) / 2 * thin, 0)
-                    ..scaleByDouble(
-                      1 - (1 - _less) * thin,
-                      1 - (1 - _less) * thin,
-                      1,
-                      1,
-                    ),
-              child: child,
-            ),
+            builder: (_, thin, child) =>
+                Opacity(opacity: _said(thin), child: child),
             child: Row(
               children: [
                 AccountMark(
@@ -237,9 +218,8 @@ class _AccountFaceState extends State<AccountFace> {
               widget.out,
               widget.thin,
               strip: strip,
-              line: line,
               small: small,
-              left: stacked ? mark + gap : null,
+              left: stacked ? left + mark + gap : null,
             ),
             children: [
               TweenAnimationBuilder<int>(
@@ -298,6 +278,10 @@ class _AccountFaceState extends State<AccountFace> {
   }
 }
 
+/// How plainly a card says anything while it is pushed down. The words are
+/// gone before the card in front would cut across them.
+double _said(double thin) => (1 - thin * 2.4).clamp(0.0, 1.0);
+
 /// The figure on its way between the end of the strip and the foot of the
 /// face.
 class _Landing extends FlowDelegate {
@@ -305,7 +289,6 @@ class _Landing extends FlowDelegate {
     this.out,
     this.thin, {
     required this.strip,
-    required this.line,
     required this.small,
     required this.left,
   }) : super(repaint: Listenable.merge([out, thin]));
@@ -313,12 +296,11 @@ class _Landing extends FlowDelegate {
   final ValueListenable<double> out;
   final ValueListenable<double> thin;
   final double strip;
-  final double line;
 
   /// Its scale in the strip.
   final double small;
 
-  /// How far in it starts under the name, or null at the end of the line.
+  /// Where it starts under the name, or null at the end of the line.
   final double? left;
 
   @override
@@ -330,9 +312,6 @@ class _Landing extends FlowDelegate {
   @override
   void paintChildren(FlowPaintingContext context) {
     final Size(:width, :height) = context.size;
-    final less = 1 - (1 - _less) * thin.value;
-    final strip = ui.lerpDouble(this.strip, line, thin.value)!;
-    final small = this.small * less;
     final figure = context.getChildSize(0)!;
     final large = math.min(1.0, (width - 32) / figure.width);
     final from = left == null
@@ -340,10 +319,7 @@ class _Landing extends FlowDelegate {
             width - 16 - figure.width * small,
             (strip - figure.height * small) / 2,
           )
-        : Offset(
-            _AccountFaceState._side + left! * less,
-            strip * .74 - figure.height * small / 2,
-          );
+        : Offset(left!, strip * .74 - figure.height * small / 2);
     final to = Offset(
       _AccountFaceState._side,
       height - 14 - figure.height * large,
@@ -355,6 +331,7 @@ class _Landing extends FlowDelegate {
       0,
       transform: Matrix4.translationValues(at.dx, at.dy, 0)
         ..scaleByDouble(scale, scale, 1, 1),
+      opacity: _said(thin.value),
     );
     // What it is and which one, once the figure has landed under it.
     final told = ((out.value - .65) / .35).clamp(0.0, 1.0);
@@ -375,7 +352,6 @@ class _Landing extends FlowDelegate {
   bool shouldRepaint(_Landing old) =>
       old.out != out ||
       old.thin != thin ||
-      old.line != line ||
       old.strip != strip ||
       old.small != small ||
       old.left != left;

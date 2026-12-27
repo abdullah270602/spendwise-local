@@ -26,8 +26,8 @@ class _AccountsWalletState extends State<AccountsWallet> {
 
   SpendWiseViewModel get viewModel => widget.viewModel;
 
-  /// The cards pushed down to a line each. Kept, because it is how somebody
-  /// likes their wallet.
+  /// The cards pushed down until they say nothing. Kept, because whoever does
+  /// that on a bus means them to stay down.
   static const _key = 'wallet_tucked';
   late bool _tucked = viewModel.uiViewPreference(_key) == 'on';
 
@@ -116,6 +116,7 @@ class _AccountsWalletState extends State<AccountsWallet> {
             strip: strip.clamp(50, 62),
             startsOut: few,
             tucked: _tucked,
+            onUntuck: () => _tuck(false),
             accounts: [
               ...everyday.where((account) => account.isCash),
               ...everyday.where((account) => !account.isCash),
@@ -145,6 +146,7 @@ class _AccountsWalletState extends State<AccountsWallet> {
             strip: 52,
             startsOut: few,
             tucked: _tucked,
+            onUntuck: () => _tuck(false),
             accounts: savings,
             savings: true,
           ),

@@ -28,6 +28,7 @@ class CardPocket extends StatefulWidget {
     this.savings = false,
     this.startsOut = false,
     this.tucked = false,
+    this.onUntuck,
     this.height,
     this.under,
   });
@@ -47,9 +48,12 @@ class CardPocket extends StatefulWidget {
   /// in.
   final bool startsOut;
 
-  /// Pushed down into the leather until each is a line: its mark, its name
-  /// and what it holds.
+  /// Pushed down into the leather until only their coloured edges show, saying
+  /// nothing about whose they are or what is on them.
   final bool tucked;
+
+  /// Touched anywhere while they were.
+  final VoidCallback? onUntuck;
 
   /// Told how tall this is while it moves.
   final ValueNotifier<double>? height;
@@ -100,13 +104,13 @@ class CardPocketState extends State<CardPocket>
   late final _out = Sprung(widget.startsOut && !widget.tucked ? 1 : 0);
   final _shown = ValueNotifier<double>(0);
 
-  /// How far each face is drawn down to a line. One that is out is whole.
+  /// How far each face is down to its edge. One that is out is whole.
   final _thin = ValueNotifier<double>(0);
   late final _height = widget.height ?? ValueNotifier<double>(0);
   final _many = Sprung(0);
   final _strip = Sprung(0);
 
-  /// 1 with the cards pushed down to their lines.
+  /// 1 with the cards pushed down to their edges.
   late final _tuck = Sprung(widget.tucked ? 1 : 0);
 
   /// The finger on the pack, and which card it is over.
@@ -133,7 +137,7 @@ class CardPocketState extends State<CardPocket>
   @visibleForTesting
   double get out => _out.at;
 
-  /// 0 with the cards standing up, 1 with each of them a line.
+  /// 0 with the cards standing up, 1 with only their edges showing.
   @visibleForTesting
   double get tuck => _tuck.at;
 
@@ -239,13 +243,14 @@ class CardPocketState extends State<CardPocket>
 
   /// Where the lip of the pocket is with the whole pack above it.
   double get _natural {
-    final closed = _many.at * _each;
+    // A pack this low would otherwise be lost against the back of the pocket.
+    final closed = _many.at * _each + 7 * _tuck.at;
     final opened = _many.at * (_layout.card.height + _Layout.gap) + 4;
     return closed + (opened - closed) * _out.at;
   }
 
   /// How much of each card stands clear of the one in front.
-  double get _each => ui.lerpDouble(_strip.at, _layout.line, _tuck.at)!;
+  double get _each => ui.lerpDouble(_strip.at, _Layout.edge, _tuck.at)!;
 
   double get _travel =>
       math.max(80, widget.accounts.length * _layout.card.height * .82);
@@ -355,7 +360,7 @@ class CardPocketState extends State<CardPocket>
     _under = under;
     if (crossed && _riffling) HapticFeedback.selectionClick();
     final grip = _riffling ? 1.0 : .38;
-    final room = 1 - .6 * _out.at.clamp(0.0, 1.0);
+    final room = (1 - .6 * _out.at.clamp(0.0, 1.0)) * (widget.tucked ? .6 : 1);
     for (final (i, account) in widget.accounts.indexed) {
       final card = _cards[account.id]!;
       card.near.to = i == under ? grip : 0;
@@ -405,6 +410,7 @@ class CardPocketState extends State<CardPocket>
   }
 
   void _toggle() {
+    if (widget.tucked) return widget.onUntuck?.call();
     HapticFeedback.selectionClick();
     setState(() => _out.to = _isOut ? 0 : 1);
     _follow();
@@ -430,6 +436,7 @@ class CardPocketState extends State<CardPocket>
   // The pocket itself can be pulled down off the cards, and pushed back up
   // over them. A page that could scroll that way scrolls instead.
   bool _mayPull(double moved) {
+    if (widget.tucked) return false;
     if (_out.at > .02 && _out.at < .98) return true;
     final page = _page;
     if (page == null) return false;
@@ -526,7 +533,6 @@ class CardPocketState extends State<CardPocket>
           width: space.maxWidth,
           count: accounts.length,
           strip: math.max(widget.strip, faceStrip(context)),
-          line: faceLine(context),
           card: Size(width, faceHeight(context, width)),
           words: scaler.scale(19),
         );
@@ -542,7 +548,13 @@ class CardPocketState extends State<CardPocket>
             for (final (i, account) in accounts.indexed)
               KeyedSubtree(
                 key: ValueKey(account.id),
-                child: _card(account, i, layout),
+                child: IgnorePointer(
+                  ignoring: widget.tucked,
+                  child: ExcludeSemantics(
+                    excluding: widget.tucked,
+                    child: _card(account, i, layout),
+                  ),
+                ),
               ),
             _front(ratio, layout),
           ],
@@ -557,7 +569,18 @@ class CardPocketState extends State<CardPocket>
             onPointerCancel: _release,
             child: RawGestureDetector(
               excludeFromSemantics: true,
+              behavior: widget.tucked ? HitTestBehavior.opaque : null,
               gestures: {
+                if (widget.tucked)
+                  TapGestureRecognizer:
+                      GestureRecognizerFactoryWithHandlers<
+                        TapGestureRecognizer
+                      >(
+                        () => TapGestureRecognizer(debugOwner: this),
+                        (tap) => tap
+                          ..gestureSettings = touch
+                          ..onTap = widget.onUntuck,
+                      ),
                 SteadyPull: GestureRecognizerFactoryWithHandlers<SteadyPull>(
                   () => SteadyPull(_mayRiffle, debugOwner: this),
                   (pull) => pull
@@ -657,7 +680,11 @@ class CardPocketState extends State<CardPocket>
                   children: [
                     Flexible(
                       child: Text(
-                        _isOut ? 'Put $many back' : 'Take $many out',
+                        widget.tucked
+                            ? 'Show $many'
+                            : _isOut
+                            ? 'Put $many back'
+                            : 'Take $many out',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: style,
@@ -665,7 +692,7 @@ class CardPocketState extends State<CardPocket>
                     ),
                     const SizedBox(width: 3),
                     AnimatedRotation(
-                      turns: _isOut ? .5 : 0,
+                      turns: _isOut || widget.tucked ? .5 : 0,
                       duration: Motion.of(context, Motion.base),
                       curve: Motion.curve,
                       child: Icon(
@@ -787,12 +814,14 @@ class _Layout {
     required this.width,
     required this.count,
     required this.strip,
-    required this.line,
     required this.card,
     required this.words,
   });
 
   static const gap = 14.0;
+
+  /// What shows of a card that is pushed down.
+  static const edge = 11.0;
 
   /// From the lip down to the words on the leather.
   static const above = 40.0;
@@ -802,9 +831,6 @@ class _Layout {
 
   /// What stands clear of the card in front.
   final double strip;
-
-  /// The same once they are pushed down.
-  final double line;
   final Size card;
   final double words;
 
@@ -820,12 +846,11 @@ class _Layout {
       other.width == width &&
       other.count == count &&
       other.strip == strip &&
-      other.line == line &&
       other.card == card &&
       other.words == words;
 
   @override
-  int get hashCode => Object.hash(width, count, strip, line, card, words);
+  int get hashCode => Object.hash(width, count, strip, card, words);
 }
 
 class _Pack extends FlowDelegate {

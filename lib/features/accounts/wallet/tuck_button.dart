@@ -14,7 +14,7 @@ class TuckButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton(
     onPressed: onPressed,
-    tooltip: tucked ? 'Spread cards' : 'Tuck cards in',
+    tooltip: tucked ? 'Show cards' : 'Tuck cards in',
     icon: TweenAnimationBuilder(
       tween: Tween<double>(end: tucked ? 1 : 0),
       duration: Motion.of(context, Motion.slow),

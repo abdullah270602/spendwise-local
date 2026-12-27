@@ -302,7 +302,7 @@ in `AGENTS.md`. In particular:
   the back, a card per account in its bank icon's colour, savings in a zipped
   pouch with their total above it. The pocket's leather stays in view while its
   cards are on screen, and one or two accounts start with their cards out.
-  `TuckButton` pushes the cards down to a thin line each, remembered as the view
+  `TuckButton` pushes the cards down to blank coloured edges, remembered as the view
   preference `wallet_tucked`; a finger that rests and then slides goes through
   the pack (`SteadyPull`), and a flick is left to the page.
   An account opens to a page of its own with Adjust, Edit and Sources behind
