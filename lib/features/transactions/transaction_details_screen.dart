@@ -236,7 +236,42 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
             amount.currency == current.currency)) {
       return;
     }
+    if (amount.currency == _model.moneyOf(entry).asks) {
+      return _price(entry, amount);
+    }
     await _change(entry, 'Amount changed.', amount: amount);
+  }
+
+  /// Says what a charge in another currency cost. Its own way back, because
+  /// the charge is kept beside the cost: stating the charge again would leave
+  /// the cost standing.
+  Future<void> _price(TransactionViewData entry, Money cost) async {
+    if (_working || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    void failed(String what, Object error) => messenger.showSnackBar(
+      SnackBar(content: Text(failureText(what, error))),
+    );
+    setState(() => _working = true);
+    try {
+      final undo = await _model.uiPriceTransaction(
+        entry.id,
+        MoneyViewData(cost.minorUnits, currency: cost.currency),
+      );
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          changeReceipt(
+            'Amount changed.',
+            onUndo: () => undo().catchError(
+              (Object error) => failed('Could not undo that', error),
+            ),
+          ),
+        );
+    } catch (error) {
+      failed('Could not change that', error);
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
   }
 
   Future<void> _changeCategory() async {
