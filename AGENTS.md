@@ -81,6 +81,38 @@ be edited afterwards. Releases up to `0.9.25` were named
 and the APK manifest; those are all places a reader looks *after* following
 the link, so none of them has to stay still.
 
+**Company logos.** A payment shows its company's icon when three things line
+up: a picture in `assets/brands`, the spellings banks use in
+`lib/core/brands.dart`, and a test. Nothing is fetched on the phone, which has
+no internet permission; a logo exists only once it is built in.
+
+1. *Fetch it.* `python tool/logo.py hbo_max com.wbd.stream`. The second
+   argument is the app's id on Google Play, the last part of its Play address.
+   Prefer Play: those icons are square, sharp and the one people know from
+   their phone. With no app there, pass the company's own website or the
+   address of an image on it. Never use a logo gallery or a redrawn copy. The
+   tool writes a 144px square WebP, 1 to 4 KB.
+2. *Look at it.* Check the printed title is the right company, then open the
+   picture. It is cut to a circle and drawn as small as 16dp, so it must be
+   readable that small, with nothing important in its corners. Refuse a blurred
+   one; a category icon is better than a bad logo.
+3. *Name it* in `_brands`, in alphabetical order. Spellings are lower case,
+   whole words, matched from the start of the payee; spaces do not matter and
+   the longest match wins. Write how a bank prints it (`amzn`), and
+   `google ...` too when it can be billed through Google Play.
+4. *Beware of names that are also people or words.* Never list one alone:
+   write `imtiaz super`, not `imtiaz`. If the company really is billed under a
+   bare word, put it in `_alone`, which accepts it only by itself or followed
+   by a place.
+5. *A subscription* also needs its name in
+   `lib/domain/subscriptions/payee_reading.dart`, so its charges are grouped.
+6. *Test it* in `test/brands_test.dart`: the spellings that must match and, for
+   a risky name, a person who must not. Use invented people only.
+
+Banks and wallets are different: they take the icon of the app installed on the
+phone, so they need no picture. The marks belong to their owners;
+`PROJECT_STATUS.md` says how to take them all out.
+
 **Screenshots.** Take them from the sandbox install with demo data on
 (`local/sandbox-flavour.patch`, a separate application id), never from the
 real app — see the device rules below. Frame them with

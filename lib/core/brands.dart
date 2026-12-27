@@ -77,6 +77,7 @@ const _brands = <String, List<String>>{
     'ideas gul ahmed',
   ],
   'hardees': ['hardees'],
+  'hbo_max': ['hbo', 'hbo max', 'google hbo max'],
   'hevy': ['hevy', 'google hevy'],
   'hostinger': ['hostinger'],
   'howdy': ['howdy'],
