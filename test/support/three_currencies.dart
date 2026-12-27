@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:spendwise/core/debt_kind.dart';
 import 'package:spendwise/data/local_ledger.dart';
 import 'package:spendwise/domain/domain.dart';
@@ -21,18 +23,24 @@ LocalLedger threeCurrencies({
   for (final currency in only) {
     final scale = scaleOf(currency);
     final names = accountNames(currency);
+    // Accounts stand in the order they were added, which two added in the same
+    // millisecond have not got.
+    void next() => sleep(const Duration(milliseconds: 2));
+    next();
     final bank = ledger.addAccount(
       name: names.bank,
       type: AccountType.bank,
       currency: currency,
       openingBalanceMinor: 700000 * scale,
     );
+    next();
     final savings = ledger.addAccount(
       name: names.savings,
       type: AccountType.savings,
       currency: currency,
       openingBalanceMinor: 90000 * scale,
     );
+    next();
     final cash = ledger.addAccount(
       name: names.cash,
       type: AccountType.cash,

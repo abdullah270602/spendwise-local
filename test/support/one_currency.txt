@@ -1,0 +1,894 @@
+ledger 1.0
+# | y 23 | 17.0 600 ffedf3f2
+Balance now | 24,72 | 13.5 500 ff8a9a9c
+8,996 | 24,94 | 38.0 600 ffedf3f2
+2 to review | 252,87 | 13.5 600 ffff8a62
+In  4,350 | 24,144 | 13.5 500 ff8a9a9c / 15.5 600 ff8cd3e0
+Out  1,264 | 105,144 | 13.5 500 ff8a9a9c / 15.5 600 ffedf3f2
+# 1 | y 186 | 13.5 600 ffedf3f2
++3,086 | 74,186 | 13.5 500 ff8a9a9c
+Sample Neighbour PKR | 78,221 | 15.5 500 ffedf3f2
+Held for someone · PKR Bank | 78,242 | 13.0 400 ff8a9a9c
+−120 | 299,230 | 15.5 600 ffedf3f2
+Sample Neighbour PKR | 78,281 | 15.5 500 ffedf3f2
+Held for someone · PKR Bank | 78,302 | 13.0 400 ff8a9a9c
++800 | 299,290 | 15.5 600 ff8cd3e0
+Sample Cousin PKR | 78,341 | 15.5 500 ffedf3f2
+Borrowed · PKR Bank | 78,362 | 13.0 400 ff8a9a9c
+−50 | 308,350 | 15.5 600 ffedf3f2
+Sample Cousin PKR | 78,401 | 15.5 500 ffedf3f2
+Borrowed · PKR Bank | 78,422 | 13.0 400 ff8a9a9c
++300 | 299,410 | 15.5 600 ff8cd3e0
+Sample Friend PKR | 78,461 | 15.5 500 ffedf3f2
+Lent out · PKR Bank | 78,482 | 13.0 400 ff8a9a9c
++250 | 299,470 | 15.5 600 ff8cd3e0
+Sample Friend PKR | 78,521 | 15.5 500 ffedf3f2
+Lent out · PKR Bank | 78,542 | 13.0 400 ff8a9a9c
+−600 | 299,530 | 15.5 600 ffedf3f2
+P | 32,587 | 12.0 600 ffffffff
+P | 45,600 | 12.0 600 ffffffff
+A SHOP PKR | 78,581 | 15.5 500 ffedf3f2
+PKR Savings → PKR Bank | 78,602 | 13.0 400 ff8a9a9c
+90 | 318,590 | 15.5 600 ff8a9a9c
+P | 32,647 | 12.0 600 ffffffff
+P | 45,660 | 12.0 600 ffffffff
+A SHOP PKR | 78,641 | 15.5 500 ffedf3f2
+PKR Bank → PKR Savings | 78,662 | 13.0 400 ff8a9a9c
+500 | 308,650 | 15.5 600 ff8a9a9c
+A SHOP PKR | 78,701 | 15.5 500 ffedf3f2
+Other · PKR Cash | 78,722 | 13.0 400 ff8a9a9c
+−11 | 308,710 | 15.5 600 ffedf3f2
+P | 32,767 | 12.0 600 ffffffff
+A SHOP PKR | 78,761 | 15.5 500 ffedf3f2
+PKR Bank → PKR Cash | 78,782 | 13.0 400 ff8a9a9c
+200 | 308,770 | 15.5 600 ff8a9a9c
+A SHOP PKR | 78,821 | 15.5 500 ffedf3f2
+Transport · PKR Bank | 78,842 | 13.0 400 ff8a9a9c
+−73 | 308,830 | 15.5 600 ffedf3f2
+A SHOP PKR | 78,881 | 15.5 500 ffedf3f2
+Groceries · PKR Bank | 78,902 | 13.0 400 ff8a9a9c
+−410 | 299,890 | 15.5 600 ffedf3f2
+A SHOP PKR | 78,941 | 15.5 500 ffedf3f2
+Income · PKR Bank | 78,962 | 13.0 400 ff8a9a9c
++3,000 | 287,950 | 15.5 600 ff8cd3e0
+=== ledger filter 1.0
+# | y 23 | 17.0 600 ffedf3f2
+Balance now | 24,72 | 13.5 500 ff8a9a9c
+8,996 | 24,94 | 38.0 600 ffedf3f2
+2 to review | 252,87 | 13.5 600 ffff8a62
+In  4,350 | 24,144 | 13.5 500 ff8a9a9c / 15.5 600 ff8cd3e0
+Out  1,264 | 105,144 | 13.5 500 ff8a9a9c / 15.5 600 ffedf3f2
+# 1 | y 186 | 13.5 600 ffedf3f2
++3,086 | 74,186 | 13.5 500 ff8a9a9c
+Sample Neighbour PKR | 78,221 | 15.5 500 ffedf3f2
+Held for someone · PKR Bank | 78,242 | 13.0 400 ff8a9a9c
+−120 | 299,230 | 15.5 600 ffedf3f2
+Sample Neighbour PKR | 78,281 | 15.5 500 ffedf3f2
+Held for someone · PKR Bank | 78,302 | 13.0 400 ff8a9a9c
++800 | 299,290 | 15.5 600 ff8cd3e0
+Sample Cousin PKR | 78,341 | 15.5 500 ffedf3f2
+Borrowed · PKR Bank | 78,362 | 13.0 400 ff8a9a9c
+−50 | 308,350 | 15.5 600 ffedf3f2
+Sample Cousin PKR | 78,401 | 15.5 500 ffedf3f2
+Borrowed · PKR Bank | 78,422 | 13.0 400 ff8a9a9c
++300 | 299,410 | 15.5 600 ff8cd3e0
+Sample Friend PKR | 78,461 | 15.5 500 ffedf3f2
+Lent out · PKR Bank | 78,482 | 13.0 400 ff8a9a9c
++250 | 299,470 | 15.5 600 ff8cd3e0
+Sample Friend PKR | 78,521 | 15.5 500 ffedf3f2
+Lent out · PKR Bank | 78,542 | 13.0 400 ff8a9a9c
+−600 | 299,530 | 15.5 600 ffedf3f2
+P | 32,587 | 12.0 600 ffffffff
+P | 45,600 | 12.0 600 ffffffff
+A SHOP PKR | 78,581 | 15.5 500 ffedf3f2
+PKR Savings → PKR Bank | 78,602 | 13.0 400 ff8a9a9c
+90 | 318,590 | 15.5 600 ff8a9a9c
+P | 32,647 | 12.0 600 ffffffff
+P | 45,660 | 12.0 600 ffffffff
+A SHOP PKR | 78,641 | 15.5 500 ffedf3f2
+PKR Bank → PKR Savings | 78,662 | 13.0 400 ff8a9a9c
+500 | 308,650 | 15.5 600 ff8a9a9c
+A SHOP PKR | 78,701 | 15.5 500 ffedf3f2
+Other · PKR Cash | 78,722 | 13.0 400 ff8a9a9c
+−11 | 308,710 | 15.5 600 ffedf3f2
+P | 32,767 | 12.0 600 ffffffff
+A SHOP PKR | 78,761 | 15.5 500 ffedf3f2
+PKR Bank → PKR Cash | 78,782 | 13.0 400 ff8a9a9c
+200 | 308,770 | 15.5 600 ff8a9a9c
+A SHOP PKR | 78,821 | 15.5 500 ffedf3f2
+Transport · PKR Bank | 78,842 | 13.0 400 ff8a9a9c
+−73 | 308,830 | 15.5 600 ffedf3f2
+A SHOP PKR | 78,881 | 15.5 500 ffedf3f2
+Groceries · PKR Bank | 78,902 | 13.0 400 ff8a9a9c
+−410 | 299,890 | 15.5 600 ffedf3f2
+A SHOP PKR | 78,941 | 15.5 500 ffedf3f2
+Income · PKR Bank | 78,962 | 13.0 400 ff8a9a9c
++3,000 | 287,950 | 15.5 600 ff8cd3e0
+Show only | 24,169 | 26.0 600 ffedf3f2
+Clear | 297,174 | 15.0 600 61edf3f2
+Kind | 24,218 | 13.5 500 ff8a9a9c
+Money out | 40,255 | 13.5 500 ffedf3f2
+Money in | 148,255 | 13.5 500 ffedf3f2
+Transfers | 245,255 | 13.5 500 ffedf3f2
+Account | 24,306 | 13.5 500 ff8a9a9c
+PKR Bank | 40,343 | 13.5 500 ffedf3f2
+PKR Savings | 145,343 | 13.5 500 ffedf3f2
+PKR Cash | 40,391 | 13.5 500 ffedf3f2
+Category | 24,442 | 13.5 500 ff8a9a9c
+Between your accounts | 60,479 | 13.5 500 ffedf3f2
+Borrowed | 60,527 | 13.5 500 ffedf3f2
+Groceries | 181,527 | 13.5 500 ffedf3f2
+Held for someone | 60,575 | 13.5 500 ffedf3f2
+Income | 233,575 | 13.5 500 ffedf3f2
+Lent out | 60,623 | 13.5 500 ffedf3f2
+Other | 172,623 | 13.5 500 ffedf3f2
+Transport | 60,671 | 13.5 500 ffedf3f2
+Show everything | 120,746 | 15.0 600 ff0b1113
+=== ledger search 1.0
+Name, account or category | 44,24 | 15.5 500 ff8a9a9c
+6 matches across all months | 24,79 | 13.5 500 ff8a9a9c
+Clear | 297,78 | 15.0 600 ff8cd3e0
+In  1,350 | 24,112 | 13.5 500 ff8a9a9c / 15.5 600 ff8cd3e0
+Out  770 | 105,112 | 13.5 500 ff8a9a9c / 15.5 600 ffedf3f2
+# 1 # | y 154 | 13.5 600 ffedf3f2
++580 | 141,154 | 13.5 500 ff8a9a9c
+Sample Neighbour PKR | 78,189 | 15.5 500 ffedf3f2
+Held for someone · PKR Bank | 78,210 | 13.0 400 ff8a9a9c
+−120 | 299,198 | 15.5 600 ffedf3f2
+Sample Neighbour PKR | 78,249 | 15.5 500 ffedf3f2
+Held for someone · PKR Bank | 78,270 | 13.0 400 ff8a9a9c
++800 | 299,258 | 15.5 600 ff8cd3e0
+Sample Cousin PKR | 78,309 | 15.5 500 ffedf3f2
+Borrowed · PKR Bank | 78,330 | 13.0 400 ff8a9a9c
+−50 | 308,318 | 15.5 600 ffedf3f2
+Sample Cousin PKR | 78,369 | 15.5 500 ffedf3f2
+Borrowed · PKR Bank | 78,390 | 13.0 400 ff8a9a9c
++300 | 299,378 | 15.5 600 ff8cd3e0
+Sample Friend PKR | 78,429 | 15.5 500 ffedf3f2
+Lent out · PKR Bank | 78,450 | 13.0 400 ff8a9a9c
++250 | 299,438 | 15.5 600 ff8cd3e0
+Sample Friend PKR | 78,489 | 15.5 500 ffedf3f2
+Lent out · PKR Bank | 78,510 | 13.0 400 ff8a9a9c
+−600 | 299,498 | 15.5 600 ffedf3f2
+=== entry A SHOP PKR 1.0
+A SHOP PKR | 78,75 | 17.0 600 ffedf3f2
+−410 PKR | 24,124 | 17.0 500 ff8a9a9c
+# 1 #, | y 168 | 14.5 400 ff8a9a9c
+Kind | 42,234 | 13.5 500 ff8a9a9c
+Expense | 239,233 | 15.5 500 ffedf3f2
+Category | 42,282 | 13.5 500 ff8a9a9c
+Groceries | 231,281 | 15.5 500 ffedf3f2
+Account | 42,330 | 13.5 500 ff8a9a9c
+PKR Bank | 227,329 | 15.5 500 ffedf3f2
+Balance | 42,363 | 13.5 500 ff8a9a9c
+10,000 | 210,363 | 14.0 600 ff8a9a9c
+9,590 | 282,363 | 14.0 600 ffedf3f2
+Is this Sample Neighbour PKR money going on? | 42,429 | 17.0 600 ffedf3f2
+680 is still held. Suggested because the name matches. | 42,479 | 14.5 400 ff8a9a9c
+120 of 800 passed on | 42,555 | 13.0 400 ff8a9a9c
+Record it against this loan | 86,607 | 15.0 600 ff0b1113
+Whose money was this? | 24,691 | 15.5 500 ffedf3f2
+Yours, unless you say otherwise | 24,713 | 13.0 400 ff8a9a9c
+Where this came from | 24,751 | 15.5 500 ffedf3f2
+You, by hand | 24,773 | 13.0 400 ff8a9a9c
+=== entry A SHOP PKR −410 1.0
+A SHOP PKR | 78,42 | 17.0 600 ffedf3f2
+−410 PKR | 24,91 | 17.0 500 ff8a9a9c
+# 1 #, | y 135 | 14.5 400 ff8a9a9c
+Kind | 42,201 | 13.5 500 ff8a9a9c
+Expense | 239,200 | 15.5 500 ffedf3f2
+Category | 42,249 | 13.5 500 ff8a9a9c
+Groceries | 231,248 | 15.5 500 ffedf3f2
+Account | 42,297 | 13.5 500 ff8a9a9c
+PKR Bank | 227,296 | 15.5 500 ffedf3f2
+Balance | 42,330 | 13.5 500 ff8a9a9c
+10,000 | 210,330 | 14.0 600 ff8a9a9c
+9,590 | 282,330 | 14.0 600 ffedf3f2
+Is this Sample Neighbour PKR money going on? | 42,396 | 17.0 600 ffedf3f2
+680 is still held. Suggested because the name matches. | 42,446 | 14.5 400 ff8a9a9c
+120 of 800 passed on | 42,522 | 13.0 400 ff8a9a9c
+Record it against this loan | 86,574 | 15.0 600 ff0b1113
+Whose money was this? | 24,658 | 15.5 500 ffedf3f2
+Yours, unless you say otherwise | 24,680 | 13.0 400 ff8a9a9c
+Where this came from | 24,718 | 15.5 500 ffedf3f2
+You, by hand | 24,740 | 13.0 400 ff8a9a9c
+How much was it? | 24,594 | 26.0 600 ffedf3f2
+PKR  | 44,667 | 17.0 600 ff8a9a9c
+Change the amount | 107,742 | 15.0 600 ff0b1113
+=== entry A SHOP PKR PKR Bank 1.0
+A SHOP PKR | 78,42 | 17.0 600 ffedf3f2
+−410 PKR | 24,91 | 17.0 500 ff8a9a9c
+# 1 #, | y 135 | 14.5 400 ff8a9a9c
+Kind | 42,201 | 13.5 500 ff8a9a9c
+Expense | 239,200 | 15.5 500 ffedf3f2
+Category | 42,249 | 13.5 500 ff8a9a9c
+Groceries | 231,248 | 15.5 500 ffedf3f2
+Account | 42,297 | 13.5 500 ff8a9a9c
+PKR Bank | 227,296 | 15.5 500 ffedf3f2
+Balance | 42,330 | 13.5 500 ff8a9a9c
+10,000 | 210,330 | 14.0 600 ff8a9a9c
+9,590 | 282,330 | 14.0 600 ffedf3f2
+Is this Sample Neighbour PKR money going on? | 42,396 | 17.0 600 ffedf3f2
+680 is still held. Suggested because the name matches. | 42,446 | 14.5 400 ff8a9a9c
+120 of 800 passed on | 42,522 | 13.0 400 ff8a9a9c
+Record it against this loan | 86,574 | 15.0 600 ff0b1113
+Whose money was this? | 24,658 | 15.5 500 ffedf3f2
+Yours, unless you say otherwise | 24,680 | 13.0 400 ff8a9a9c
+Where this came from | 24,718 | 15.5 500 ffedf3f2
+You, by hand | 24,740 | 13.0 400 ff8a9a9c
+Which account? | 24,564 | 26.0 600 ffedf3f2
+P | 35,633 | 15.36 600 ffffffff
+PKR Bank | 70,630 | 15.5 600 ffedf3f2
+9,487 | 266,630 | 15.5 600 ffedf3f2
+P | 35,689 | 15.36 600 ffffffff
+PKR Savings | 70,686 | 15.5 500 ffedf3f2
+1,310 | 296,686 | 15.5 600 ff8a9a9c
+PKR Cash | 70,742 | 15.5 500 ffedf3f2
+189 | 308,742 | 15.5 600 ff8a9a9c
+=== entry Sample Friend PKR 1.0
+Sample Friend PKR | 78,75 | 17.0 600 ffedf3f2
+−600 PKR | 24,124 | 17.0 500 ff8a9a9c
+# 1 #, | y 168 | 14.5 400 ff8a9a9c
+Kind | 42,234 | 13.5 500 ff8a9a9c
+Lent out | 259,233 | 15.5 500 ffedf3f2
+Account | 42,282 | 13.5 500 ff8a9a9c
+PKR Bank | 227,281 | 15.5 500 ffedf3f2
+Balance | 42,315 | 13.5 500 ff8a9a9c
+8,907 | 218,315 | 14.0 600 ff8a9a9c
+8,307 | 282,315 | 14.0 600 ffedf3f2
+Sample Friend PKR | 42,381 | 15.5 500 ffedf3f2
+Since 1 | y 383 | 13.0 400 ff8a9a9c
+350 | 42,407 | 20.0 600 ff8cd3e0
+still out | 89,410 | 14.5 400 ff8a9a9c
+250 of 600 back | 42,465 | 13.0 400 ff8a9a9c
+1 | y 499 | 13.0 400 ff8a9a9c
+250 | 293,499 | 14.0 600 ff8a9a9c
+Open the loan | 42,543 | 15.0 600 ff8cd3e0
+Where this came from | 24,611 | 15.5 500 ffedf3f2
+You, by hand | 24,633 | 13.0 400 ff8a9a9c
+=== entry Sample Friend PKR Open the loan 1.0
+Sample Friend PKR | 78,75 | 17.0 600 ffedf3f2
+−600 PKR | 24,124 | 17.0 500 ff8a9a9c
+# 1 #, | y 168 | 14.5 400 ff8a9a9c
+Kind | 42,234 | 13.5 500 ff8a9a9c
+Lent out | 259,233 | 15.5 500 ffedf3f2
+Account | 42,282 | 13.5 500 ff8a9a9c
+PKR Bank | 227,281 | 15.5 500 ffedf3f2
+Balance | 42,315 | 13.5 500 ff8a9a9c
+8,907 | 218,315 | 14.0 600 ff8a9a9c
+8,307 | 282,315 | 14.0 600 ffedf3f2
+Sample Friend PKR | 42,381 | 15.5 500 ffedf3f2
+Since 1 | y 383 | 13.0 400 ff8a9a9c
+350 | 42,407 | 20.0 600 ff8cd3e0
+still out | 89,410 | 14.5 400 ff8a9a9c
+250 of 600 back | 42,465 | 13.0 400 ff8a9a9c
+1 | y 499 | 13.0 400 ff8a9a9c
+250 | 293,499 | 14.0 600 ff8a9a9c
+Open the loan | 42,543 | 15.0 600 ff8cd3e0
+Where this came from | 24,611 | 15.5 500 ffedf3f2
+You, by hand | 24,633 | 13.0 400 ff8a9a9c
+Sample Friend PKR | 24,396 | 26.0 600 ffedf3f2
+Owes you, since 1 # | y 432 | 14.5 400 ff8a9a9c
+350 | 24,471 | 38.0 600 ff8cd3e0
+still out | 24,515 | 14.5 400 ff8a9a9c
+250 of 600 back | 24,574 | 13.0 400 ff8a9a9c
+Kind | 24,621 | 13.5 500 ff8a9a9c
+Lent out | 256,620 | 15.5 500 ffedf3f2
+Record cash coming back | 86,686 | 15.0 600 ff0b1113
+Write it off | 94,746 | 15.0 600 ffedf3f2
+Not a loan | 192,746 | 15.0 600 ffff8a62
+=== move 1.0
+P | 32,73 | 12.0 600 ffffffff
+P | 45,86 | 12.0 600 ffffffff
+A SHOP PKR | 78,75 | 17.0 600 ffedf3f2
+90 PKR | 24,124 | 17.0 500 ff8a9a9c
+# 1 #, | y 168 | 14.5 400 ff8a9a9c
+Kind | 42,234 | 13.5 500 ff8a9a9c
+Transfer | 242,233 | 15.5 500 ffedf3f2
+From | 42,282 | 13.5 500 ff8a9a9c
+PKR Savings | 208,281 | 15.5 500 ffedf3f2
+Balance | 42,315 | 13.5 500 ff8a9a9c
+1,400 | 218,315 | 14.0 600 ff8a9a9c
+1,310 | 282,315 | 14.0 600 ffedf3f2
+To | 42,360 | 13.5 500 ff8a9a9c
+PKR Bank | 227,359 | 15.5 500 ffedf3f2
+Balance | 42,393 | 13.5 500 ff8a9a9c
+8,817 | 218,393 | 14.0 600 ff8a9a9c
+8,907 | 282,393 | 14.0 600 ffedf3f2
+Both sides are yours, so this cannot pay back a loan. | 24,443 | 14.5 400 ff8a9a9c
+Where this came from | 24,513 | 15.5 500 ffedf3f2
+You, by hand | 24,535 | 13.0 400 ff8a9a9c
+=== account 1.0
+P | 248,130 | 143.09568000000004 600 12ffffff
+P | 50,92 | 14.399999999999999 600 ffffffff
+PKR Bank | 81,90 | 
+9,487 | 40,200 | 30.0 600 ffedf3f2
+Bank | 40,182 | 12.5 500 c2edf3f2
+Recent | 24,277 | 13.5 500 ff8a9a9c
+Sample Neighbour PKR | 78,309 | 15.5 500 ffedf3f2
+Held for someone · 1 | y 330 | 13.0 400 ff8a9a9c
+−120 | 299,319 | 15.5 600 ffedf3f2
+Sample Neighbour PKR | 78,369 | 15.5 500 ffedf3f2
+Held for someone · 1 | y 390 | 13.0 400 ff8a9a9c
++800 | 299,379 | 15.5 600 ff8cd3e0
+Sample Cousin PKR | 78,429 | 15.5 500 ffedf3f2
+Borrowed · 1 | y 450 | 13.0 400 ff8a9a9c
+−50 | 308,439 | 15.5 600 ffedf3f2
+Sample Cousin PKR | 78,489 | 15.5 500 ffedf3f2
+Borrowed · 1 | y 510 | 13.0 400 ff8a9a9c
++300 | 299,499 | 15.5 600 ff8cd3e0
+Sample Friend PKR | 78,549 | 15.5 500 ffedf3f2
+Lent out · 1 | y 570 | 13.0 400 ff8a9a9c
++250 | 299,559 | 15.5 600 ff8cd3e0
+All 12 entries | 24,612 | 15.0 600 ff8a9a9c
+Adjust balance | 42,697 | 15.5 500 ffedf3f2
+Edit account | 42,741 | 15.5 500 ffedf3f2
+No last digits saved, so alerts cannot be matched to it | 42,761 | 13.0 400 ffe3b95f
+Icon | 42,821 | 15.5 500 ffedf3f2
+P | 298,824 | 14.399999999999999 600 ffffffff
+Notification sources | 42,865 | 15.5 500 ffedf3f2
+None attached | 42,885 | 13.0 400 ff8a9a9c
+Remove account | 42,927 | 15.5 500 ffff8a62
+=== review 1.0
+Nothing has been captured. | 24,182 | 28.0 600 ffedf3f2
+Turn on notification access and SpendWise will start reading your bank alerts. | 24,258 | 14.5 400 ff8a9a9c
+Turn on notification access | 48,336 | 15.0 600 ffedf3f2
+Review | 24,14 | 20.0 700 ffedf3f2
+=== by hand 1.0
+0 | 24,0 | 54.0 600 ff2a373a
+PKR | 301,30 | 17.0 600 ff8a9a9c
+Expense | 40,103 | 13.5 600 ff0b1113
+Income | 132,103 | 13.5 600 ff8a9a9c
+Transfer | 217,103 | 13.5 600 ff8a9a9c
+Account | 24,165 | 15.5 500 ff8a9a9c
+PKR Bank | 102,165 | 15.5 500 ffedf3f2
+Category | 24,215 | 15.5 500 ff8a9a9c
+Other | 108,215 | 15.5 500 ffedf3f2
+Name | 24,265 | 15.5 500 ff8a9a9c
+Who or what for | 85,265 | 15.5 500 ff8a9a9c
+When | 24,315 | 15.5 500 ff8a9a9c
+#, | y 315 | 15.5 500 ffedf3f2
+Add a note, or say it was lent or borrowed | 24,364 | 15.0 600 ff8a9a9c
+Add expense | 133,426 | 15.0 600 ff0b1113
+=== by hand, a move 1.0
+0 | 24,0 | 54.0 600 ff2a373a
+PKR | 301,30 | 17.0 600 ff8a9a9c
+Expense | 40,103 | 13.5 600 ff8a9a9c
+Income | 132,103 | 13.5 600 ff8a9a9c
+Transfer | 217,103 | 13.5 600 ff0b1113
+From | 24,165 | 15.5 500 ff8a9a9c
+PKR Bank | 78,165 | 15.5 500 ffedf3f2
+To | 24,215 | 15.5 500 ff8a9a9c
+Choose | 57,215 | 15.5 500 ff8a9a9c
+Category | 24,265 | 15.5 500 ff8a9a9c
+Other | 108,265 | 15.5 500 ffedf3f2
+Name | 24,315 | 15.5 500 ff8a9a9c
+Who or what for | 85,315 | 15.5 500 ff8a9a9c
+When | 24,365 | 15.5 500 ff8a9a9c
+#, | y 365 | 15.5 500 ffedf3f2
+Add a note | 24,414 | 15.0 600 ff8a9a9c
+Add transfer | 135,476 | 15.0 600 ff0b1113
+=== subscriptions 1.0
+A month | 24,70 | 13.5 500 ff8a9a9c
+23,748 | 24,92 | 38.0 600 ffedf3f2
+Netflix renews tomorrow | 24,136 | 15.5 600 ffedf3f2
+M | 48,194 | 12.5 500 ff8a9a9c
+T | 92,194 | 12.5 500 ff8a9a9c
+W | 132,194 | 12.5 500 ff8a9a9c
+T | 176,194 | 12.5 500 ff8a9a9c
+F | 218,194 | 12.5 500 ff8a9a9c
+S | 260,194 | 12.5 500 ff8a9a9c
+S | 302,194 | 12.5 500 ff8a9a9c
+5 | 50,229 | 13.0 500 808a9a9c
+6 | 92,229 | 13.0 500 808a9a9c
+7 | 134,229 | 13.0 700 ff0b1113
+8 | 176,257 | 11.5 600 ffedf3f2
+9 | 218,229 | 13.0 500 ff8a9a9c
+10 | 256,229 | 13.0 500 ff8a9a9c
+11 | 298,229 | 13.0 500 ff8a9a9c
+12 | 47,310 | 11.5 600 ffedf3f2
+13 | 88,282 | 13.0 500 ff8a9a9c
+14 | 130,282 | 13.0 500 ff8a9a9c
+15 | 173,310 | 11.5 600 ffedf3f2
+16 | 214,282 | 13.0 500 ff8a9a9c
+17 | 256,282 | 13.0 500 ff8a9a9c
+18 | 298,282 | 13.0 500 ff8a9a9c
+19 | 47,363 | 11.5 600 ffedf3f2
+20 | 88,335 | 13.0 500 ff8a9a9c
+21 | 130,335 | 13.0 500 ff8a9a9c
+22 | 173,363 | 11.5 600 ffedf3f2
+23 | 214,335 | 13.0 500 ff8a9a9c
+24 | 256,335 | 13.0 500 ff8a9a9c
+25 | 298,335 | 13.0 500 ff8a9a9c
+26 | 46,388 | 13.0 500 ff8a9a9c
+27 | 88,388 | 13.0 500 ff8a9a9c
+28 | 130,388 | 13.0 500 ff8a9a9c
+29 | 172,388 | 13.0 500 ff8a9a9c
+30 | 214,388 | 13.0 500 ff8a9a9c
+31 | 256,388 | 13.0 500 ff8a9a9c
+1 | y 416 | 11.5 600 ffedf3f2
+2 | 50,441 | 13.0 500 ff8a9a9c
+3 | 92,441 | 13.0 500 ff8a9a9c
+4 | 134,441 | 13.0 500 ff8a9a9c
+5 | 176,441 | 13.0 500 ff8a9a9c
+6 | 218,441 | 13.0 500 ff8a9a9c
+7 | 260,441 | 13.0 500 ff8a9a9c
+8 | 302,469 | 11.5 600 ffedf3f2
+R | 301,388 | 13.8552 600 ade79494
+Netflix | 78,523 | 15.5 500 ffedf3f2
+Renews tomorrow | 78,544 | 13.0 400 ff8a9a9c
+1,100 | 296,532 | 15.5 600 ffedf3f2
+Spotify | 78,583 | 15.5 500 ffedf3f2
+Renews # 12 | y 604 | 13.0 400 ff8a9a9c
+349 | 308,592 | 15.5 600 ffedf3f2
+YouTube Premium | 78,643 | 15.5 500 ffedf3f2
+Renews # 12 | y 664 | 13.0 400 ff8a9a9c
+479 | 308,652 | 15.5 600 ffedf3f2
+Claude.ai | 78,703 | 15.5 500 ffedf3f2
+Renews # 15 | y 724 | 13.0 400 ff8a9a9c
+5,600 | 296,712 | 15.5 600 ffedf3f2
+Google One | 78,763 | 15.5 500 ffedf3f2
+Renews # 19 | y 784 | 13.0 400 ff8a9a9c
+600 | 308,772 | 15.5 600 ffedf3f2
+Notion | 78,823 | 15.5 500 ffedf3f2
+Renews # 22 | y 844 | 13.0 400 ff8a9a9c
+2,800 | 296,832 | 15.5 600 ffedf3f2
+Figma | 78,883 | 15.5 500 ffedf3f2
+Renews # 22 | y 904 | 13.0 400 ff8a9a9c
+4,200 | 296,892 | 15.5 600 ffedf3f2
+GitHub | 78,943 | 15.5 500 ffedf3f2
+Renews # 22 | y 964 | 13.0 400 ff8a9a9c
+1,120 | 296,952 | 15.5 600 ffedf3f2
+R | 37,1013 | 18.400000000000002 600 ade79494
+Riverside Gym | 78,1003 | 15.5 500 ffedf3f2
+Renews # 1 | y 1024 | 13.0 400 ff8a9a9c
+4,500 | 296,1012 | 15.5 600 ffedf3f2
+Subscriptions | 24,14 | 20.0 700 ffedf3f2
+=== subscription 1.0
+Netflix | 92,73 | 26.0 600 ffedf3f2
+A month | 24,136 | 13.5 500 ff8a9a9c
+1,100 | 24,158 | 38.0 600 ffedf3f2
+Renews tomorrow | 24,204 | 17.0 600 ffedf3f2
+Up from 800 on 8 # | y 229 | 14.5 400 ff8a9a9c
+Paid so far | 24,280 | 14.5 400 ff8a9a9c
+5,100 | 296,280 | 15.5 600 ffedf3f2
+since # | y 300 | 13.0 400 ff8a9a9c
+A year, at this price | 24,334 | 14.5 400 ff8a9a9c
+13,200 | 287,334 | 15.5 600 ffedf3f2
+6 payments | 24,389 | 13.5 500 ff8a9a9c
+8 # | y 421 | 15.5 500 ffedf3f2
+−1,100 | 287,421 | 15.5 600 ffedf3f2
+8 # | y 461 | 15.5 500 ffedf3f2
+−800 | 299,461 | 15.5 600 ffedf3f2
+8 # | y 501 | 15.5 500 ffedf3f2
+−800 | 299,501 | 15.5 600 ffedf3f2
+8 # | y 541 | 15.5 500 ffedf3f2
+−800 | 299,541 | 15.5 600 ffedf3f2
+8 # | y 581 | 15.5 500 ffedf3f2
+−800 | 299,581 | 15.5 600 ffedf3f2
+8 # | y 621 | 15.5 500 ffedf3f2
+−800 | 299,621 | 15.5 600 ffedf3f2
+I cancelled this | 24,683 | 15.0 600 ff8a9a9c
+Not a subscription | 24,731 | 15.0 600 ff8a9a9c
+=== ledger 2.0
+# | y 18 | 17.0 600 ffedf3f2
+Balance now | 24,72 | 13.5 500 ff8a9a9c
+8,996 | 24,112 | 38.0 600 ffedf3f2
+2 to review | 231,84 | 13.5 600 ffff8a62
+In  4,350 | 24,193 | 13.5 500 ff8a9a9c / 15.5 600 ff8cd3e0
+Out  1,264 | 163,193 | 13.5 500 ff8a9a9c / 15.5 600 ffedf3f2
+# 1 | y 255 | 13.5 600 ffedf3f2
++3,086 | 111,255 | 13.5 500 ff8a9a9c
+Sample Neighbour PKR | 78,307 | 15.5 500 ffedf3f2
+Held for someone · PKR Bank | 78,348 | 13.0 400 ff8a9a9c
+−120 | 262,326 | 15.5 600 ffedf3f2
+Sample Neighbour PKR | 78,404 | 15.5 500 ffedf3f2
+Held for someone · PKR Bank | 78,445 | 13.0 400 ff8a9a9c
++800 | 262,423 | 15.5 600 ff8cd3e0
+Sample Cousin PKR | 78,501 | 15.5 500 ffedf3f2
+Borrowed · PKR Bank | 78,542 | 13.0 400 ff8a9a9c
+−50 | 280,520 | 15.5 600 ffedf3f2
+Sample Cousin PKR | 78,598 | 15.5 500 ffedf3f2
+Borrowed · PKR Bank | 78,639 | 13.0 400 ff8a9a9c
++300 | 262,617 | 15.5 600 ff8cd3e0
+Sample Friend PKR | 78,695 | 15.5 500 ffedf3f2
+Lent out · PKR Bank | 78,736 | 13.0 400 ff8a9a9c
++250 | 262,714 | 15.5 600 ff8cd3e0
+Sample Friend PKR | 78,792 | 15.5 500 ffedf3f2
+Lent out · PKR Bank | 78,833 | 13.0 400 ff8a9a9c
+−600 | 262,811 | 15.5 600 ffedf3f2
+P | 32,914 | 12.0 600 ffffffff
+P | 45,927 | 12.0 600 ffffffff
+A SHOP PKR | 78,889 | 15.5 500 ffedf3f2
+PKR Savings → PKR Bank | 78,930 | 13.0 400 ff8a9a9c
+90 | 299,908 | 15.5 600 ff8a9a9c
+P | 32,1011 | 12.0 600 ffffffff
+P | 45,1024 | 12.0 600 ffffffff
+A SHOP PKR | 78,986 | 15.5 500 ffedf3f2
+PKR Bank → PKR Savings | 78,1027 | 13.0 400 ff8a9a9c
+500 | 280,1005 | 15.5 600 ff8a9a9c
+=== ledger filter 2.0
+# | y 18 | 17.0 600 ffedf3f2
+Balance now | 24,72 | 13.5 500 ff8a9a9c
+8,996 | 24,112 | 38.0 600 ffedf3f2
+2 to review | 231,84 | 13.5 600 ffff8a62
+In  4,350 | 24,193 | 13.5 500 ff8a9a9c / 15.5 600 ff8cd3e0
+Out  1,264 | 163,193 | 13.5 500 ff8a9a9c / 15.5 600 ffedf3f2
+# 1 | y 255 | 13.5 600 ffedf3f2
++3,086 | 111,255 | 13.5 500 ff8a9a9c
+Sample Neighbour PKR | 78,307 | 15.5 500 ffedf3f2
+Held for someone · PKR Bank | 78,348 | 13.0 400 ff8a9a9c
+−120 | 262,326 | 15.5 600 ffedf3f2
+Sample Neighbour PKR | 78,404 | 15.5 500 ffedf3f2
+Held for someone · PKR Bank | 78,445 | 13.0 400 ff8a9a9c
++800 | 262,423 | 15.5 600 ff8cd3e0
+Sample Cousin PKR | 78,501 | 15.5 500 ffedf3f2
+Borrowed · PKR Bank | 78,542 | 13.0 400 ff8a9a9c
+−50 | 280,520 | 15.5 600 ffedf3f2
+Sample Cousin PKR | 78,598 | 15.5 500 ffedf3f2
+Borrowed · PKR Bank | 78,639 | 13.0 400 ff8a9a9c
++300 | 262,617 | 15.5 600 ff8cd3e0
+Sample Friend PKR | 78,695 | 15.5 500 ffedf3f2
+Lent out · PKR Bank | 78,736 | 13.0 400 ff8a9a9c
++250 | 262,714 | 15.5 600 ff8cd3e0
+Sample Friend PKR | 78,792 | 15.5 500 ffedf3f2
+Lent out · PKR Bank | 78,833 | 13.0 400 ff8a9a9c
+−600 | 262,811 | 15.5 600 ffedf3f2
+P | 32,914 | 12.0 600 ffffffff
+P | 45,927 | 12.0 600 ffffffff
+A SHOP PKR | 78,889 | 15.5 500 ffedf3f2
+PKR Savings → PKR Bank | 78,930 | 13.0 400 ff8a9a9c
+90 | 299,908 | 15.5 600 ff8a9a9c
+P | 32,1011 | 12.0 600 ffffffff
+P | 45,1024 | 12.0 600 ffffffff
+A SHOP PKR | 78,986 | 15.5 500 ffedf3f2
+PKR Bank → PKR Savings | 78,1027 | 13.0 400 ff8a9a9c
+500 | 280,1005 | 15.5 600 ff8a9a9c
+Show only | 24,48 | 26.0 600 ffedf3f2
+Clear | 257,87 | 15.0 600 61edf3f2
+Kind | 24,178 | 13.5 500 ff8a9a9c
+Money out | 36,225 | 13.5 500 ffedf3f2
+Money in | 203,225 | 13.5 500 ffedf3f2
+Transfers | 36,275 | 13.5 500 ffedf3f2
+Account | 24,336 | 13.5 500 ff8a9a9c
+PKR Bank | 36,383 | 13.5 500 ffedf3f2
+PKR Savings | 36,433 | 13.5 500 ffedf3f2
+PKR Cash | 36,483 | 13.5 500 ffedf3f2
+Category | 24,544 | 13.5 500 ff8a9a9c
+Between your accounts | 56,591 | 13.5 500 ffedf3f2
+Borrowed | 56,641 | 13.5 500 ffedf3f2
+Groceries | 56,691 | 13.5 500 ffedf3f2
+Held for someone | 56,741 | 13.5 500 ffedf3f2
+Income | 56,791 | 13.5 500 ffedf3f2
+Lent out | 204,791 | 13.5 500 ffedf3f2
+Other | 56,841 | 13.5 500 ffedf3f2
+Transport | 182,841 | 13.5 500 ffedf3f2
+Show everything | 60,735 | 15.0 600 ff0b1113
+=== ledger search 2.0
+Name, account or category | 44,23 | 15.5 500 ff8a9a9c
+6 matches across all months | 24,82 | 13.5 500 ff8a9a9c
+Clear | 257,97 | 15.0 600 ff8cd3e0
+In  1,350 | 24,154 | 13.5 500 ff8a9a9c / 15.5 600 ff8cd3e0
+Out  770 | 163,154 | 13.5 500 ff8a9a9c / 15.5 600 ffedf3f2
+# 1 # | y 216 | 13.5 600 ffedf3f2
++580 | 208,216 | 13.5 500 ff8a9a9c
+Sample Neighbour PKR | 78,268 | 15.5 500 ffedf3f2
+Held for someone · PKR Bank | 78,309 | 13.0 400 ff8a9a9c
+−120 | 262,287 | 15.5 600 ffedf3f2
+Sample Neighbour PKR | 78,365 | 15.5 500 ffedf3f2
+Held for someone · PKR Bank | 78,406 | 13.0 400 ff8a9a9c
++800 | 262,384 | 15.5 600 ff8cd3e0
+Sample Cousin PKR | 78,462 | 15.5 500 ffedf3f2
+Borrowed · PKR Bank | 78,503 | 13.0 400 ff8a9a9c
+−50 | 280,481 | 15.5 600 ffedf3f2
+Sample Cousin PKR | 78,559 | 15.5 500 ffedf3f2
+Borrowed · PKR Bank | 78,600 | 13.0 400 ff8a9a9c
++300 | 262,578 | 15.5 600 ff8cd3e0
+Sample Friend PKR | 78,656 | 15.5 500 ffedf3f2
+Lent out · PKR Bank | 78,697 | 13.0 400 ff8a9a9c
++250 | 262,675 | 15.5 600 ff8cd3e0
+Sample Friend PKR | 78,753 | 15.5 500 ffedf3f2
+Lent out · PKR Bank | 78,794 | 13.0 400 ff8a9a9c
+−600 | 262,772 | 15.5 600 ffedf3f2
+=== entry A SHOP PKR 2.0
+A SHOP PKR | 78,63 | 17.0 600 ffedf3f2
+−410 PKR | 24,120 | 17.0 500 ff8a9a9c
+# 1 #, | y 200 | 14.5 400 ff8a9a9c
+Kind | 42,278 | 13.5 500 ff8a9a9c
+Expense | 175,276 | 15.5 500 ffedf3f2
+Category | 42,342 | 13.5 500 ff8a9a9c
+Groceries | 180,320 | 15.5 500 ffedf3f2
+Account | 42,422 | 13.5 500 ff8a9a9c
+PKR Bank | 169,400 | 15.5 500 ffedf3f2
+Balance | 42,480 | 13.5 500 ff8a9a9c
+10,000 | 166,484 | 14.0 600 ff8a9a9c
+9,590 | 260,484 | 14.0 600 ffedf3f2
+Is this Sample Neighbour PKR money going on? | 42,564 | 17.0 600 ffedf3f2
+680 is still held. Suggested because the name matches. | 42,706 | 14.5 400 ff8a9a9c
+120 of 800 passed on | 42,866 | 13.0 400 ff8a9a9c
+Record it against this loan | 54,918 | 15.0 600 ff0b1113
+Whose money was this? | 24,1048 | 15.5 500 ffedf3f2
+Yours, unless you say otherwise | 24,1130 | 13.0 400 ff8a9a9c
+Where this came from | 24,1222 | 15.5 500 ffedf3f2
+You, by hand | 24,1304 | 13.0 400 ff8a9a9c
+=== entry A SHOP PKR −410 2.0
+A SHOP PKR | 78,-1 | 17.0 600 ffedf3f2
+−410 PKR | 24,56 | 17.0 500 ff8a9a9c
+# 1 #, | y 136 | 14.5 400 ff8a9a9c
+Kind | 42,214 | 13.5 500 ff8a9a9c
+Expense | 175,212 | 15.5 500 ffedf3f2
+Category | 42,278 | 13.5 500 ff8a9a9c
+Groceries | 180,256 | 15.5 500 ffedf3f2
+Account | 42,358 | 13.5 500 ff8a9a9c
+PKR Bank | 169,336 | 15.5 500 ffedf3f2
+Balance | 42,416 | 13.5 500 ff8a9a9c
+10,000 | 166,420 | 14.0 600 ff8a9a9c
+9,590 | 260,420 | 14.0 600 ffedf3f2
+Is this Sample Neighbour PKR money going on? | 42,500 | 17.0 600 ffedf3f2
+680 is still held. Suggested because the name matches. | 42,642 | 14.5 400 ff8a9a9c
+120 of 800 passed on | 42,802 | 13.0 400 ff8a9a9c
+Record it against this loan | 54,854 | 15.0 600 ff0b1113
+Whose money was this? | 24,984 | 15.5 500 ffedf3f2
+Yours, unless you say otherwise | 24,1066 | 13.0 400 ff8a9a9c
+Where this came from | 24,1158 | 15.5 500 ffedf3f2
+You, by hand | 24,1240 | 13.0 400 ff8a9a9c
+How much was it? | 24,443 | 26.0 600 ffedf3f2
+PKR  | 44,616 | 17.0 600 ff8a9a9c
+Change the amount | 36,696 | 15.0 600 ff0b1113
+=== entry A SHOP PKR PKR Bank 2.0
+A SHOP PKR | 78,-281 | 17.0 600 ffedf3f2
+−410 PKR | 24,-224 | 17.0 500 ff8a9a9c
+# 1 #, | y -144 | 14.5 400 ff8a9a9c
+Kind | 42,-66 | 13.5 500 ff8a9a9c
+Expense | 175,-68 | 15.5 500 ffedf3f2
+Category | 42,-2 | 13.5 500 ff8a9a9c
+Groceries | 180,-24 | 15.5 500 ffedf3f2
+Account | 42,78 | 13.5 500 ff8a9a9c
+PKR Bank | 169,56 | 15.5 500 ffedf3f2
+Balance | 42,136 | 13.5 500 ff8a9a9c
+10,000 | 166,140 | 14.0 600 ff8a9a9c
+9,590 | 260,140 | 14.0 600 ffedf3f2
+Is this Sample Neighbour PKR money going on? | 42,220 | 17.0 600 ffedf3f2
+680 is still held. Suggested because the name matches. | 42,362 | 14.5 400 ff8a9a9c
+120 of 800 passed on | 42,522 | 13.0 400 ff8a9a9c
+Record it against this loan | 54,574 | 15.0 600 ff0b1113
+Whose money was this? | 24,704 | 15.5 500 ffedf3f2
+Yours, unless you say otherwise | 24,786 | 13.0 400 ff8a9a9c
+Where this came from | 24,878 | 15.5 500 ffedf3f2
+You, by hand | 24,960 | 13.0 400 ff8a9a9c
+Which account? | 24,388 | 26.0 600 ffedf3f2
+P | 35,568 | 15.36 600 ffffffff
+PKR Bank | 70,535 | 15.5 600 ffedf3f2
+9,487 | 225,555 | 15.5 600 ffedf3f2
+P | 35,666 | 15.36 600 ffffffff
+PKR Savings | 70,633 | 15.5 500 ffedf3f2
+1,310 | 255,653 | 15.5 600 ff8a9a9c
+PKR Cash | 70,731 | 15.5 500 ffedf3f2
+189 | 280,731 | 15.5 600 ff8a9a9c
+=== entry Sample Friend PKR 2.0
+Sample Friend PKR | 78,62 | 17.0 600 ffedf3f2
+−600 PKR | 24,164 | 17.0 500 ff8a9a9c
+# 1 #, | y 244 | 14.5 400 ff8a9a9c
+Kind | 42,322 | 13.5 500 ff8a9a9c
+Lent out | 199,320 | 15.5 500 ffedf3f2
+Account | 42,386 | 13.5 500 ff8a9a9c
+PKR Bank | 169,364 | 15.5 500 ffedf3f2
+Balance | 42,444 | 13.5 500 ff8a9a9c
+8,907 | 166,446 | 14.0 600 ff8a9a9c
+8,307 | 254,446 | 14.0 600 ffedf3f2
+Sample Friend PKR | 42,528 | 15.5 500 ffedf3f2
+Since 1 | y 532 | 13.0 400 ff8a9a9c
+350 | 42,654 | 20.0 600 ff8cd3e0
+still out | 130,660 | 14.5 400 ff8a9a9c
+250 of 600 back | 42,736 | 13.0 400 ff8a9a9c
+1 | y 788 | 13.0 400 ff8a9a9c
+250 | 268,788 | 14.0 600 ff8a9a9c
+Open the loan | 42,839 | 15.0 600 ff8cd3e0
+Where this came from | 24,918 | 15.5 500 ffedf3f2
+You, by hand | 24,1000 | 13.0 400 ff8a9a9c
+=== entry Sample Friend PKR Open the loan 2.0
+Sample Friend PKR | 78,-216 | 17.0 600 ffedf3f2
+−600 PKR | 24,-114 | 17.0 500 ff8a9a9c
+# 1 #, | y -34 | 14.5 400 ff8a9a9c
+Kind | 42,44 | 13.5 500 ff8a9a9c
+Lent out | 199,42 | 15.5 500 ffedf3f2
+Account | 42,108 | 13.5 500 ff8a9a9c
+PKR Bank | 169,86 | 15.5 500 ffedf3f2
+Balance | 42,166 | 13.5 500 ff8a9a9c
+8,907 | 166,168 | 14.0 600 ff8a9a9c
+8,307 | 254,168 | 14.0 600 ffedf3f2
+Sample Friend PKR | 42,250 | 15.5 500 ffedf3f2
+Since 1 | y 254 | 13.0 400 ff8a9a9c
+350 | 42,376 | 20.0 600 ff8cd3e0
+still out | 130,382 | 14.5 400 ff8a9a9c
+250 of 600 back | 42,458 | 13.0 400 ff8a9a9c
+1 | y 510 | 13.0 400 ff8a9a9c
+250 | 268,510 | 14.0 600 ff8a9a9c
+Open the loan | 42,561 | 15.0 600 ff8cd3e0
+Where this came from | 24,640 | 15.5 500 ffedf3f2
+You, by hand | 24,722 | 13.0 400 ff8a9a9c
+Sample Friend PKR | 24,88 | 26.0 600 ffedf3f2
+Owes you, since 1 # | y 214 | 14.5 400 ff8a9a9c
+350 | 24,316 | 38.0 600 ff8cd3e0
+still out | 24,400 | 14.5 400 ff8a9a9c
+250 of 600 back | 24,480 | 13.0 400 ff8a9a9c
+Kind | 24,536 | 13.5 500 ff8a9a9c
+Lent out | 196,534 | 15.5 500 ffedf3f2
+Record cash coming back | 36,592 | 15.0 600 ff0b1113
+Write it off | 106,687 | 15.0 600 ffedf3f2
+Not a loan | 106,735 | 15.0 600 ffff8a62
+=== move 2.0
+P | 32,73 | 12.0 600 ffffffff
+P | 45,86 | 12.0 600 ffffffff
+A SHOP PKR | 78,63 | 17.0 600 ffedf3f2
+90 PKR | 24,120 | 17.0 500 ff8a9a9c
+# 1 #, | y 200 | 14.5 400 ff8a9a9c
+Kind | 42,278 | 13.5 500 ff8a9a9c
+Transfer | 181,276 | 15.5 500 ffedf3f2
+From | 42,342 | 13.5 500 ff8a9a9c
+PKR Savings | 127,320 | 15.5 500 ffedf3f2
+Balance | 42,400 | 13.5 500 ff8a9a9c
+1,400 | 166,402 | 14.0 600 ff8a9a9c
+1,310 | 254,402 | 14.0 600 ffedf3f2
+To | 42,454 | 13.5 500 ff8a9a9c
+PKR Bank | 153,452 | 15.5 500 ffedf3f2
+Balance | 42,496 | 13.5 500 ff8a9a9c
+8,817 | 166,498 | 14.0 600 ff8a9a9c
+8,907 | 254,498 | 14.0 600 ffedf3f2
+Both sides are yours, so this cannot pay back a loan. | 24,564 | 14.5 400 ff8a9a9c
+Where this came from | 24,718 | 15.5 500 ffedf3f2
+You, by hand | 24,800 | 13.0 400 ff8a9a9c
+=== account 2.0
+P | 211,156 | 203.112 600 12ffffff
+P | 53,112 | 18.24 600 ffffffff
+PKR Bank | 89,103 | 
+9,487 | 40,241 | 30.0 600 ffedf3f2
+Bank | 40,206 | 12.5 500 c2edf3f2
+Recent | 24,350 | 13.5 500 ff8a9a9c
+Sample Neighbour PKR | 78,400 | 15.5 500 ffedf3f2
+Held for someone · 1 | y 441 | 13.0 400 ff8a9a9c
+−120 | 262,419 | 15.5 600 ffedf3f2
+Sample Neighbour PKR | 78,497 | 15.5 500 ffedf3f2
+Held for someone · 1 | y 538 | 13.0 400 ff8a9a9c
++800 | 262,516 | 15.5 600 ff8cd3e0
+Sample Cousin PKR | 78,594 | 15.5 500 ffedf3f2
+Borrowed · 1 | y 635 | 13.0 400 ff8a9a9c
+−50 | 280,613 | 15.5 600 ffedf3f2
+Sample Cousin PKR | 78,691 | 15.5 500 ffedf3f2
+Borrowed · 1 | y 732 | 13.0 400 ff8a9a9c
++300 | 262,710 | 15.5 600 ff8cd3e0
+Sample Friend PKR | 78,788 | 15.5 500 ffedf3f2
+Lent out · 1 | y 829 | 13.0 400 ff8a9a9c
++250 | 262,807 | 15.5 600 ff8cd3e0
+All 12 entries | 24,878 | 15.0 600 ff8a9a9c
+Adjust balance | 42,965 | 15.5 500 ffedf3f2
+Edit account | 42,1021 | 15.5 500 ffedf3f2
+No last digits saved, so alerts cannot be matched to it | 42,1061 | 13.0 400 ffe3b95f
+Icon | 42,1185 | 15.5 500 ffedf3f2
+P | 298,1198 | 14.399999999999999 600 ffffffff
+Notification sources | 42,1241 | 15.5 500 ffedf3f2
+None attached | 42,1321 | 13.0 400 ff8a9a9c
+Remove account | 42,1373 | 15.5 500 ffff8a62
+=== review 2.0
+Nothing has been captured. | 24,182 | 28.0 600 ffedf3f2
+Turn on notification access and SpendWise will start reading your bank alerts. | 24,390 | 14.5 400 ff8a9a9c
+Turn on notification access | 36,620 | 15.0 600 ffedf3f2
+Review | 24,9 | 20.0 700 ffedf3f2
+=== by hand 2.0
+0 | 24,0 | 54.0 600 ff2a373a
+PKR | 294,36 | 17.0 600 ff8a9a9c
+Expense | 36,92 | 13.5 600 ff0b1113
+Income | 145,92 | 13.5 600 ff8a9a9c
+Transfer | 245,92 | 13.5 600 ff8a9a9c
+Account | 24,142 | 15.5 500 ff8a9a9c
+PKR Bank | 164,142 | 15.5 500 ffedf3f2
+Category | 24,192 | 15.5 500 ff8a9a9c
+Other | 177,192 | 15.5 500 ffedf3f2
+Name | 24,251 | 15.5 500 ff8a9a9c
+Who or what for | 130,251 | 15.5 500 ff8a9a9c
+When | 24,310 | 15.5 500 ff8a9a9c
+#, | y 310 | 15.5 500 ffedf3f2
+Add a note, or say it was lent or borrowed | 24,355 | 15.0 600 ff8a9a9c
+Add expense | 86,456 | 15.0 600 ff0b1113
+=== by hand, a move 2.0
+0 | 24,0 | 54.0 600 ff2a373a
+PKR | 294,36 | 17.0 600 ff8a9a9c
+Expense | 36,92 | 13.5 600 ff8a9a9c
+Income | 145,92 | 13.5 600 ff8a9a9c
+Transfer | 245,92 | 13.5 600 ff0b1113
+From | 24,142 | 15.5 500 ff8a9a9c
+PKR Bank | 117,142 | 15.5 500 ffedf3f2
+To | 24,192 | 15.5 500 ff8a9a9c
+Choose | 74,192 | 15.5 500 ff8a9a9c
+Category | 24,242 | 15.5 500 ff8a9a9c
+Other | 177,242 | 15.5 500 ffedf3f2
+Name | 24,301 | 15.5 500 ff8a9a9c
+Who or what for | 130,301 | 15.5 500 ff8a9a9c
+When | 24,360 | 15.5 500 ff8a9a9c
+#, | y 360 | 15.5 500 ffedf3f2
+Add a note | 24,408 | 15.0 600 ff8a9a9c
+Add transfer | 90,470 | 15.0 600 ff0b1113
+=== subscriptions 2.0
+A month | 24,70 | 13.5 500 ff8a9a9c
+23,748 | 24,110 | 38.0 600 ffedf3f2
+Netflix renews tomorrow | 24,194 | 15.5 600 ffedf3f2
+M | 47,313 | 12.5 500 ff8a9a9c
+T | 91,313 | 12.5 500 ff8a9a9c
+W | 130,313 | 12.5 500 ff8a9a9c
+T | 175,313 | 12.5 500 ff8a9a9c
+F | 217,313 | 12.5 500 ff8a9a9c
+S | 259,313 | 12.5 500 ff8a9a9c
+S | 301,313 | 12.5 500 ff8a9a9c
+5 | 49,349 | 13.0 500 808a9a9c
+6 | 91,349 | 13.0 500 808a9a9c
+7 | 133,349 | 13.0 700 ff0b1113
+8 | 176,377 | 11.5 600 ffedf3f2
+9 | 217,349 | 13.0 500 ff8a9a9c
+10 | 254,349 | 13.0 500 ff8a9a9c
+11 | 296,349 | 13.0 500 ff8a9a9c
+12 | 46,430 | 11.5 600 ffedf3f2
+13 | 86,402 | 13.0 500 ff8a9a9c
+14 | 128,402 | 13.0 500 ff8a9a9c
+15 | 172,430 | 11.5 600 ffedf3f2
+16 | 212,402 | 13.0 500 ff8a9a9c
+17 | 254,402 | 13.0 500 ff8a9a9c
+18 | 296,402 | 13.0 500 ff8a9a9c
+19 | 46,483 | 11.5 600 ffedf3f2
+20 | 86,455 | 13.0 500 ff8a9a9c
+21 | 128,455 | 13.0 500 ff8a9a9c
+22 | 172,483 | 11.5 600 ffedf3f2
+23 | 212,455 | 13.0 500 ff8a9a9c
+24 | 254,455 | 13.0 500 ff8a9a9c
+25 | 296,455 | 13.0 500 ff8a9a9c
+26 | 44,508 | 13.0 500 ff8a9a9c
+27 | 86,508 | 13.0 500 ff8a9a9c
+28 | 128,508 | 13.0 500 ff8a9a9c
+29 | 170,508 | 13.0 500 ff8a9a9c
+30 | 212,508 | 13.0 500 ff8a9a9c
+31 | 254,508 | 13.0 500 ff8a9a9c
+1 | y 536 | 11.5 600 ffedf3f2
+2 | 49,561 | 13.0 500 ff8a9a9c
+3 | 91,561 | 13.0 500 ff8a9a9c
+4 | 133,561 | 13.0 500 ff8a9a9c
+5 | 175,561 | 13.0 500 ff8a9a9c
+6 | 217,561 | 13.0 500 ff8a9a9c
+7 | 259,561 | 13.0 500 ff8a9a9c
+8 | 302,589 | 11.5 600 ffedf3f2
+R | 301,509 | 13.8552 600 ade79494
+Netflix | 78,643 | 15.5 500 ffedf3f2
+Renews tomorrow | 78,684 | 13.0 400 ff8a9a9c
+1,100 | 255,680 | 15.5 600 ffedf3f2
+Spotify | 78,776 | 15.5 500 ffedf3f2
+Renews # 12 | y 817 | 13.0 400 ff8a9a9c
+349 | 280,813 | 15.5 600 ffedf3f2
+YouTube Premium | 78,909 | 15.5 500 ffedf3f2
+Renews # 12 | y 950 | 13.0 400 ff8a9a9c
+479 | 280,946 | 15.5 600 ffedf3f2
+Claude.ai | 78,1042 | 15.5 500 ffedf3f2
+Renews # 15 | y 1083 | 13.0 400 ff8a9a9c
+5,600 | 255,1079 | 15.5 600 ffedf3f2
+Subscriptions | 24,9 | 20.0 700 ffedf3f2
+=== subscription 2.0
+Netflix | 92,62 | 26.0 600 ffedf3f2
+A month | 24,144 | 13.5 500 ff8a9a9c
+1,100 | 24,184 | 38.0 600 ffedf3f2
+Renews tomorrow | 24,270 | 17.0 600 ffedf3f2
+Up from 800 on 8 # | y 318 | 14.5 400 ff8a9a9c
+Paid so far | 24,432 | 14.5 400 ff8a9a9c
+5,100 | 255,432 | 15.5 600 ffedf3f2
+since # | y 472 | 13.0 400 ff8a9a9c
+A year, at this price | 24,560 | 14.5 400 ff8a9a9c
+13,200 | 237,560 | 15.5 600 ffedf3f2
+6 payments | 24,678 | 13.5 500 ff8a9a9c
+8 # | y 728 | 15.5 500 ffedf3f2
+−1,100 | 237,728 | 15.5 600 ffedf3f2
+8 # | y 788 | 15.5 500 ffedf3f2
+−800 | 262,788 | 15.5 600 ffedf3f2
+8 # | y 848 | 15.5 500 ffedf3f2
+−800 | 262,848 | 15.5 600 ffedf3f2
+8 # | y 908 | 15.5 500 ffedf3f2
+−800 | 262,908 | 15.5 600 ffedf3f2
+8 # | y 968 | 15.5 500 ffedf3f2
+−800 | 262,968 | 15.5 600 ffedf3f2
+8 # | y 1028 | 15.5 500 ffedf3f2
+−800 | 262,1028 | 15.5 600 ffedf3f2

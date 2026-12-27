@@ -3,6 +3,8 @@
 //
 //   flutter test tool/shots.dart
 //   flutter test tool/shots.dart --plain-name home
+//
+// SHOTS=<folder> puts them somewhere else.
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -63,7 +65,7 @@ class Shot {
     );
     final image = await view.toImage(pixelRatio: tester.view.devicePixelRatio);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    File('build/shots/$name$suffix.png')
+    File('${Platform.environment['SHOTS'] ?? 'build/shots'}/$name$suffix.png')
       ..createSync(recursive: true)
       ..writeAsBytesSync(bytes!.buffer.asUint8List());
   });
