@@ -515,6 +515,18 @@ final class NotificationParser {
         ],
       );
     }
+    if (amountMatches.isEmpty && _hidesPayment(text)) {
+      return const ParserResult(
+        status: ParseStatus.ambiguous,
+        parserId: 'pk.prescreen',
+        parserVersion: 1,
+        confidence: 0,
+        reasons: [
+          'This is a payment in a currency none of your accounts keep, so '
+              'SpendWise could not read the amount.',
+        ],
+      );
+    }
     if (amountMatches.length != 1) {
       return ParserResult(
         status: amountMatches.isEmpty
@@ -895,15 +907,42 @@ final class NotificationParser {
 
   /// Money written with a symbol or code beside the number, readable or not.
   static final RegExp _anyMoney = RegExp(
-    r'(?:\p{Sc}|\b(?:CAD|AUD|NZD|CHF|SGD|HKD|SEK|NOK|DKK)\b)\s*\d'
-    r'|\d\s*(?:\p{Sc}|(?:CAD|AUD|NZD|CHF|SGD|HKD|SEK|NOK|DKK)\b)',
+    r'(?:\p{Sc}|\b(?:Rs\.?|(?:SR|CAD|AUD|NZD|CHF|SGD|HKD|SEK|NOK|DKK)\b))\s*\d'
+    r'|\d\s*(?:\p{Sc}|(?:SR|CAD|AUD|NZD|CHF|SGD|HKD|SEK|NOK|DKK)\b)',
     unicode: true,
   );
+
+  /// What a bank or a shop says once money has moved, and people texting one
+  /// another do not. Narrower than [_settlementWords]: with no figure that
+  /// could be read, the wording is all there is to go on.
+  static final RegExp _reportsPayment = RegExp(
+    r"\byou(?:\s+have|'ve)?(?:\s+just)?\s+(?:spent|paid|sent|received)\b|"
+    r'\b(?:debited|credited|deducted|withdrawn|refunded|charged)\b|'
+    r'\b(?:purchase|payment|withdrawal|refund)\s+of\b',
+    caseSensitive: false,
+  );
+
+  /// Somebody writing rather than something reporting, or word of what has not
+  /// happened yet.
+  static final RegExp _conversation = RegExp(
+    r"\?|\b(?:will|to) be\b|(?<!\S)(?:i|i'm|i've|i'll|me|we|we've)(?![\w-])",
+    caseSensitive: false,
+  );
+
+  /// Whether an alert with no readable amount still says money moved.
+  ///
+  /// "You spent $20.00 at A SHOP", to somebody with no dollar account, was
+  /// filed as holding no amount at all and never seen again.
+  bool _hidesPayment(String text) =>
+      _anyMoney.hasMatch(text) &&
+      _reportsPayment.hasMatch(text) &&
+      !_futureSettlement.hasMatch(text) &&
+      !_conversation.hasMatch(text);
 
   /// Whether what is left after reading is only the balance or a fee, beside
   /// a figure that could not be read.
   ///
-  /// "You spent \$20.00 at A SHOP. Your available balance is PKR 41,300.00",
+  /// "You spent $20.00 at A SHOP. Your available balance is PKR 41,300.00",
   /// to somebody with no dollar account, holds one amount the reader knows,
   /// and it is not the payment. It was posted as one, for the whole balance.
   bool _paymentIsUnread(String text, List<MoneyMatch> amounts) {

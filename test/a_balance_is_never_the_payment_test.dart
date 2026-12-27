@@ -51,4 +51,37 @@ void main() {
       isNotNull,
     );
   });
+
+  group('a payment whose only money cannot be read', () {
+    // It was filed as holding no amount and never seen again.
+    for (final body in [
+      r'You spent $20.00 at A SHOP',
+      r"You've spent $20.00 at A SHOP with card 9001",
+      'Your card was charged £15.00 at A SHOP',
+      r'Purchase of US$12.50 at A SHOP approved',
+    ]) {
+      test('is asked about: $body', () {
+        final result = read(body);
+        expect(result.candidate, isNull);
+        expect(result.status, ParseStatus.ambiguous);
+      });
+    }
+
+    for (final body in [
+      r'I paid $20 for the tickets',
+      r'did you get charged $20 as well?',
+      r'you paid $20 for that? lol',
+      r'we got charged $20 each',
+      r'Save $20 on your next order',
+      r'Your $20 voucher is waiting',
+      r'You will be charged $20.00 on 12 December',
+      'Your parcel is 3 stops away',
+    ]) {
+      test('and is not found in: $body', () {
+        final result = read(body);
+        expect(result.candidate, isNull);
+        expect(result.status, isNot(ParseStatus.ambiguous));
+      });
+    }
+  });
 }
