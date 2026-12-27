@@ -23,6 +23,18 @@ Last updated: 2026-12-25
 - The owner's Pixel 9 is upgraded in place from the same APK as the release,
   with `adb install -r`.
 
+## Unreleased: several currencies
+
+On `currency/own-and-foreign`, not shipped. Accounts can keep PKR, USD or SAR;
+`ARCHITECTURE.md` has the rules. The ledger gains two nullable columns,
+`transactions.other_amount_minor` and `other_currency`, and no existing row is
+rewritten. `test/an_upgrade_leaves_every_row_alone_test.dart` opens a ledger
+with the exact `0.10.3` schema, twice and half migrated, and compares every
+column. `test/no_currency_leaks_into_another_test.dart` compares every total
+in one currency with the same ledger holding only that one: **add any new
+total to it.** Undo for a cost or a join lasts as long as the message that
+offers it; nothing is stored to undo it later.
+
 ## Known reliability issues
 
 **The phone and the test suite ran different parsers — fixed at `0.9.41`.**
@@ -620,9 +632,6 @@ What to do, in order:
 
 ### 2. Money that is wrong on screen
 
-- **`accountRunningBalances` ignores currency.** A USD charge moves a PKR
-  account by that many rupees. Known, reproduced, and not yet fixed. Whatever
-  the fix is, it must never silently convert.
 - **Account balances drifted against the banks** (reported 2026-09-17: about
   35k on one account, 10k on another). The likely cause is a re-parse
   (`refresh_stored_evidence_v13`) rebuilding automatic entries under newer

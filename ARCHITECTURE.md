@@ -63,6 +63,26 @@ Spending is not the only way money leaves. A loan made, a borrowing repaid and a
 
 **Two category lists.** `SpendingAnalytics.categories` is this period's spending. `categoryChanges` covers both periods, so it can include something bought last month and not at all this month.
 
+## Currencies
+
+> Two currencies are never added together, and nothing is ever converted.
+
+An account keeps one currency: PKR, USD or SAR. Every total is asked for in one of them. The home currency leads, and `lib/app/currencies.dart` answers what each screen needs to know about the rest.
+
+**An entry can hold two figures.** `amount` is what the account moved by. `other` is the same money in a second currency: what was charged, or what arrived at the far end of a move. A balance takes whichever is in the account's own currency (`amountIn`). With neither, the entry is *waiting*: it is in no balance and no total, and it says so.
+
+**Only the owner says what something cost.** `priceTransaction` writes the figure and locks the entry, so a repeated alert cannot undo it. `previewCost` first looks for the two ways that would count the money twice: a later balance correction that already holds it, and the bank's own entry for the same amount. A rate is only ever read back from two given figures.
+
+**Turning one currency into another is neither spending nor income.** It has its own term, so the sum above holds in each currency separately:
+
+> came in − spent − loans − exchanged − saved = the change in what can be spent
+
+A move with one side unknown already counts on the side that is known.
+
+**The home currency is written down once.** `view_home_currency` is what the owner chose, or the currency of their oldest account at the first opening after the upgrade. If it were worked out each time, putting that account away would change which entries count.
+
+**Changing an account's currency relabels it.** It is allowed only when every entry on the account already has a figure in the new one.
+
 ## Loans and held money
 
 A debt records two separate facts: which way the money moved (`direction`), and whether it was ever the owner's (`held`).
@@ -75,6 +95,8 @@ A debt records two separate facts: which way the money moved (`direction`), and 
 
 Held money is stored as a borrowing with a flag, not as a third direction. A third value would mean rebuilding the `debts` table, and dropping the old one would delete every settlement and unlink every entry that points at it.
 
+**A loan is settled in its own currency.** A dollar loan repaid in rupees has no figure to settle it with, so the owner says how much of it that covered.
+
 **A loan is settled by attaching the entry that repaid it.** An entry leaves the month because of its `debt_id` and nothing else, so a loan closed without one would leave the repayment counted as income. Cash is the exception: it sends no alert, so an amount can be typed in alone.
 
 **Matches are suggested, never made.** A candidate has to go the right way, in the right currency, after the loan began, for no more than is still owed. It must also either name the person or be exactly the amount outstanding. A loan the owner wrongly believes is closed is money they will never ask for again.
@@ -83,6 +105,7 @@ Held money is stored as a borrowing with a flag, not as a third direction. A thi
 
 Other transfers are found by pairing a debit on one account with a credit on another. Notes in a pocket never send the second alert, so a withdrawal becomes a transfer into Cash on its own.
 
+- **One pocket for each currency.** Notes drawn from a dollar account go into USD Cash, which is made the first time it is needed.
 - **Only from now on.** `cash_routing_from` is stamped once and never moved. Without it, reconciling again would turn every withdrawal ever made into money still in a pocket.
 - **No alert can land in Cash.** It is left out of `AccountRouter`. Otherwise an account named "Cash" would match "cash withdrawn" and swallow the withdrawal.
 - **Nothing automatic takes money out.** Spending, lending or holding cash is for the owner to record.
@@ -93,7 +116,8 @@ Subscriptions are found, not stored. `findSubscriptions` in `lib/domain/subscrip
 
 1. `readPayee` separates who took the money from what it was for. If the name says too little, it reads the merchant in the original alert, but never over a name the owner typed.
 2. Payments to one payee are joined into chains a week, a month or a year apart. There is room for short months, late charges, price rises, trials, plan changes and one missed alert.
-3. Each chain is weighed against everything else that payee was paid. Top-ups, food and family are left out, and an unknown payee needs three regular payments.
+3. A payment charged in another currency is followed by what was charged. What it cost moves with the rate, and a steady USD 20 would never settle.
+4. Each chain is weighed against everything else that payee was paid. Top-ups, food and family are left out, and an unknown payee needs three regular payments.
 
 It leans towards missing one, because a wrong entry costs more trust than an absent one. `sure: false` marks what the screen should ask about. Answers are kept as JSON in the view preference `subscription_answers`.
 
