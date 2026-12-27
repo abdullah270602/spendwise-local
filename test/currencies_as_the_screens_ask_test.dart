@@ -278,7 +278,8 @@ void main() {
         await enter(model, rupees(100));
         expect(
           model.uiCurrencyChangeRefusal(id, 'USD'),
-          startsWith('1 entry has no USD figure'),
+          '1 of its entries has no dollar amount. '
+          'For dollars, add a new account.',
         );
         await expectLater(
           model.uiChangeAccountCurrency(id, usd(100)),

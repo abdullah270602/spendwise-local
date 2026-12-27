@@ -1408,7 +1408,11 @@ final class SpendWiseController extends ChangeNotifier
   @override
   String? currencyChangeRefusal(String accountId, String currency) {
     final entries = _ledger.entriesWithout(accountId, currency, on: _snapshot);
-    return entries == 0 ? null : refusalToKeep(currency, entries);
+    return entries == 0
+        ? null
+        : '$entries of its entries ${entries == 1 ? 'has' : 'have'} no '
+              '${currencyWord(currency, one: true)} amount. '
+              'For ${currencyWord(currency)}, add a new account.';
   }
 
   @override

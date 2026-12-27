@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/brightness_choice.dart';
+import '../../app/currencies.dart';
 import '../../app/theme.dart';
 import '../../widgets/spendwise_components.dart';
 import '../dashboard/home_categories.dart';
@@ -101,6 +102,15 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
               detail: viewModel.uiHomePeriod.title,
               onTap: () => _open(HomePeriodScreen(viewModel: viewModel)),
             ),
+            if (viewModel.keepsManyCurrencies)
+              SwitchListTile(
+                secondary: const Icon(Icons.payments_outlined, size: 22),
+                title: const Text('All currencies'),
+                subtitle: Text('Off shows ${viewModel.homeCurrency} alone'),
+                value: viewModel.homeShowsAllCurrencies,
+                onChanged: (all) =>
+                    setState(() => viewModel.setHomeShowsAllCurrencies(all)),
+              ),
             SettingsRow(
               icon: Icons.savings_outlined,
               title: 'Savings on Home',

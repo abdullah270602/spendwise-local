@@ -3,13 +3,16 @@ import 'package:flutter/services.dart';
 
 import '../../app/currencies.dart';
 import '../../app/failure_text.dart';
+import '../../app/money_words.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../core/currency.dart';
 import '../../core/money.dart';
+import '../../widgets/currency_kit.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
+import '../transactions/entry_parts.dart' show Reveal;
 
 const _accountTypes = ['Bank', 'Wallet', 'Cash', 'Credit card', 'Savings'];
 
@@ -33,8 +36,12 @@ bool lacksDigits(AccountViewData account) =>
 String formatBalance(int minor) =>
     minor < 0 ? formatMinor(minor, signed: true) : formatMinor(minor);
 
-Future<void> addAccount(BuildContext context, SpendWiseViewModel viewModel) =>
-    _open(context, _AddSheet(viewModel: viewModel));
+/// Opens in [currency], where one is being looked at, or in the home one.
+Future<void> addAccount(
+  BuildContext context,
+  SpendWiseViewModel viewModel, {
+  String? currency,
+}) => _open(context, _AddSheet(viewModel: viewModel, currency: currency));
 
 Future<void> editAccount(
   BuildContext context,
@@ -145,6 +152,9 @@ abstract class _SheetState<T extends StatefulWidget> extends State<T> {
   List<Widget> fields(BuildContext context);
   Future<void> save();
 
+  /// Whether what is on the sheet can be sent.
+  bool get ready => true;
+
   /// Said once the sheet has closed, when the change is not visible itself.
   String? get done => null;
 
@@ -214,7 +224,11 @@ abstract class _SheetState<T extends StatefulWidget> extends State<T> {
             ),
           ),
           const SizedBox(height: 20),
-          PrimaryAction(label: action, busy: _busy, onPressed: _submit),
+          PrimaryAction(
+            label: action,
+            busy: _busy,
+            onPressed: ready ? _submit : null,
+          ),
         ],
       ),
     ),
@@ -222,16 +236,18 @@ abstract class _SheetState<T extends StatefulWidget> extends State<T> {
 }
 
 class _AddSheet extends StatefulWidget {
-  const _AddSheet({required this.viewModel});
+  const _AddSheet({required this.viewModel, this.currency});
 
   final SpendWiseViewModel viewModel;
+  final String? currency;
 
   @override
   State<_AddSheet> createState() => _AddSheetState();
 }
 
 class _AddSheetState extends _SheetState<_AddSheet> {
-  late final _currency = widget.viewModel.homeCurrency;
+  late String _currency = widget.currency ?? _home;
+  String get _home => widget.viewModel.homeCurrency;
 
   final _name = TextEditingController();
   final _balance = TextEditingController();
@@ -285,12 +301,21 @@ class _AddSheetState extends _SheetState<_AddSheet> {
       type: _type,
       onChanged: (value) => setState(() => _type = value),
     ),
-    const SizedBox(height: 18),
+    CurrencyField(
+      currency: _currency,
+      onChanged: (value) => setState(() => _currency = value),
+    ),
     _AmountField(
       controller: _balance,
       label: 'Opening balance',
       currency: _currency,
       emptyIsZero: true,
+    ),
+    _Told(
+      _currency == _home
+          ? null
+          : 'It gets its own total. ${_capital(currencyWord(_currency))} are '
+                'never mixed into your ${currencyWord(_home)}.',
     ),
     if (_type != 'Cash') ...[
       const SizedBox(height: 12),
@@ -360,8 +385,61 @@ class _EditSheetState extends _SheetState<_EditSheet> {
   );
   late String _type = accountTypeLabel(widget.account.type);
 
+  /// The currency it is to be said it was in all along, and the balance that
+  /// has to be given again with it, because the old one was in neither.
+  late String _currency = _kept;
+  final _balance = TextEditingController();
+  final _balanceFocus = FocusNode();
+
+  /// Why it stays as it is, once another has been asked for in vain.
+  String? _refused;
+
+  String get _kept => widget.account.currency;
+  bool get _changing => _currency != _kept;
+
+  int? get _typed =>
+      Money.tryParseTyped(_balance.text, currency: _currency)?.minorUnits;
+
+  void _ask(String currency) {
+    final refused = currency == _kept
+        ? null
+        : widget.viewModel.uiCurrencyChangeRefusal(widget.account.id, currency);
+    setState(() {
+      _refused = refused;
+      _currency = refused == null ? currency : _kept;
+    });
+    if (_changing) {
+      // There is nothing to focus until the field has been built.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _balanceFocus.requestFocus(),
+      );
+    }
+  }
+
+  /// What becomes of the entries already there. Nothing, when there are none.
+  String? get _entriesStay {
+    final id = widget.account.id;
+    final entries = widget.viewModel.transactions
+        .where((it) => it.accountId == id || it.toAccountId == id)
+        .length;
+    final amount = 'a ${currencyWord(_currency, one: true)} amount';
+    return switch (entries) {
+      0 => null,
+      1 => 'The one entry here has $amount, so it stays as it is.',
+      _ => 'All $entries entries here have $amount, so they stay as they are.',
+    };
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _balance.addListener(() => setState(() {}));
+  }
+
   @override
   void dispose() {
+    _balance.dispose();
+    _balanceFocus.dispose();
     _name.dispose();
     _digits.dispose();
     _institution.dispose();
@@ -371,21 +449,31 @@ class _EditSheetState extends _SheetState<_EditSheet> {
   @override
   String get title => 'Edit account';
   @override
-  String get action => 'Save changes';
+  String get action => _changing ? 'Change to $_currency' : 'Save changes';
+  @override
+  bool get ready => !_changing || _typed != null;
   @override
   String get failure => 'Could not update account';
 
   @override
-  Future<void> save() => widget.viewModel.uiUpdateDetailedAccount(
-    widget.account.id,
-    AccountUpdateDraft(
-      name: _name.text.trim(),
-      type: _type,
-      institution: _institution.text.trim(),
-      suffix: _digits.text.trim(),
-      sourcePackages: _attached(widget.account),
-    ),
-  );
+  Future<void> save() async {
+    if (_changing) {
+      await widget.viewModel.uiChangeAccountCurrency(
+        widget.account.id,
+        MoneyViewData(_typed!, currency: _currency),
+      );
+    }
+    await widget.viewModel.uiUpdateDetailedAccount(
+      widget.account.id,
+      AccountUpdateDraft(
+        name: _name.text.trim(),
+        type: _type,
+        institution: _institution.text.trim(),
+        suffix: _digits.text.trim(),
+        sourcePackages: _attached(widget.account),
+      ),
+    );
+  }
 
   @override
   List<Widget> fields(BuildContext context) => [
@@ -395,12 +483,36 @@ class _EditSheetState extends _SheetState<_EditSheet> {
       type: _type,
       onChanged: (value) => setState(() => _type = value),
     ),
+    CurrencyField(currency: _currency, onChanged: _ask),
+    _Told(_refused, lead: 'This one stays in $_kept.'),
+    Reveal(
+      child: _changing
+          ? Padding(
+              // A field's label rides over its edge, which the opening clips.
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _AmountField(
+                    controller: _balance,
+                    focusNode: _balanceFocus,
+                    label: 'Balance now',
+                    currency: _currency,
+                  ),
+                  if (_entriesStay case final said?) ...[
+                    const SizedBox(height: 10),
+                    Text(said, style: SpendWiseType.body),
+                  ],
+                ],
+              ),
+            )
+          : null,
+    ),
     // Hidden for cash, but whatever was saved there is not thrown away.
     if (_type != 'Cash') ...[
-      const SizedBox(height: 18),
       _DigitsField(controller: _digits),
+      const SizedBox(height: 12),
     ],
-    const SizedBox(height: 12),
     _InstitutionField(controller: _institution),
   ];
 }
@@ -475,7 +587,7 @@ class _AdjustSheetState extends _SheetState<_AdjustSheet> {
             ? 'Enter what your bank shows. The difference is written to your '
                   'ledger as a balance adjustment.'
             : 'Your ledger gets a balance adjustment of '
-                  '${formatMinor(change, signed: true)}.',
+                  '${widget.viewModel.wordsFor(MoneyViewData(change, currency: _currency), signed: true)}.',
         style: SpendWiseType.body,
       ),
     ];
@@ -588,8 +700,53 @@ class _InstitutionField extends StatelessWidget {
   );
 }
 
+String _capital(String word) => word[0].toUpperCase() + word.substring(1);
+
+/// A sentence under a field, opening and closing with what it is about. With a
+/// [lead] it is an answer to what was just tapped, and is read out as one.
+class _Told extends StatelessWidget {
+  const _Told(this.said, {this.lead});
+
+  final String? said;
+  final String? lead;
+
+  @override
+  Widget build(BuildContext context) => Reveal(
+    child: said == null
+        ? null
+        : Padding(
+            padding: EdgeInsets.only(
+              top: lead == null ? 10 : 0,
+              bottom: lead == null ? 6 : 14,
+            ),
+            child: Semantics(
+              liveRegion: lead != null,
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    if (lead case final words?)
+                      TextSpan(
+                        text: '$words ',
+                        style: TextStyle(
+                          color: SpendWiseColors.warning,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    TextSpan(text: said),
+                  ],
+                ),
+                style: lead == null
+                    ? SpendWiseType.body
+                    : SpendWiseType.body.copyWith(color: SpendWiseColors.fg),
+              ),
+            ),
+          ),
+  );
+}
+
 class _AmountField extends StatelessWidget {
   const _AmountField({
+    this.focusNode,
     required this.controller,
     required this.label,
     required this.currency,
@@ -598,6 +755,7 @@ class _AmountField extends StatelessWidget {
   });
 
   final TextEditingController controller;
+  final FocusNode? focusNode;
   final String label;
   final String currency;
   final bool autofocus;
@@ -606,6 +764,7 @@ class _AmountField extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TextFormField(
     controller: controller,
+    focusNode: focusNode,
     autofocus: autofocus,
     style: SpendWiseType.amount.copyWith(color: SpendWiseColors.fg),
     keyboardType: const TextInputType.numberWithOptions(

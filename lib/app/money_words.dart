@@ -111,4 +111,5 @@ String currencyName(String code, {bool one = false}) {
 
 /// The same in one word, "dollars", for when which country's goes without
 /// saying.
-String currencyWord(String code) => currencyName(code).split(' ').last;
+String currencyWord(String code, {bool one = false}) =>
+    currencyName(code, one: one).split(' ').last;

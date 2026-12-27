@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/currencies.dart';
 import '../../app/failure_text.dart';
+import '../../app/money_words.dart';
 import '../../app/theme.dart';
+import '../../core/currency.dart';
 import '../../security/app_lock.dart';
 import '../../widgets/controller_scope.dart';
 import '../../widgets/spendwise_components.dart';
@@ -12,6 +15,7 @@ import '../reports/report_screen.dart';
 import '../review/review_inbox_screen.dart';
 import '../review/review_rules.dart';
 import '../shell/spendwise_view_model.dart';
+import '../transactions/entry_sheets.dart';
 import 'app_lock_screen.dart';
 import 'appearance_screen.dart';
 import 'erase_screen.dart';
@@ -81,6 +85,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ? 'Recognises money you send yourself'
                     : viewModel.uiOwnNames.join(', '),
                 onTap: _editOwnNames,
+              ),
+              SettingsRow(
+                icon: Icons.payments_outlined,
+                title: 'Home currency',
+                detail: '${viewModel.homeCurrency}, leads every total',
+                onTap: _chooseHomeCurrency,
               ),
               _lockRow(),
               SettingsRow(
@@ -268,6 +278,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } finally {
       if (mounted) setState(() => changingDemoData = false);
     }
+  }
+
+  Future<void> _chooseHomeCurrency() async {
+    final chosen = await showEntrySheet<String>(
+      context,
+      (sheet) => EntrySheet(
+        title: 'Which currency leads?',
+        detail: 'It is the large figure on every screen. Nothing is converted.',
+        children: [
+          for (final code in ledgerCurrencies)
+            ChoiceRow(
+              title: currencyName(code, one: true),
+              detail: code,
+              selected: code == viewModel.homeCurrency,
+              onTap: () => Navigator.pop(sheet, code),
+            ),
+        ],
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    setState(() => viewModel.setHomeCurrency(chosen));
   }
 
   Future<void> _editOwnNames() async {
