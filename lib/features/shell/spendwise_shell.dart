@@ -40,11 +40,13 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
   void initState() {
     super.initState();
     walkthroughRequested.addListener(_onWalkthroughRequested);
+    ledgerWaitingRequest.addListener(_onWaitingRequested);
   }
 
   @override
   void dispose() {
     walkthroughRequested.removeListener(_onWalkthroughRequested);
+    ledgerWaitingRequest.removeListener(_onWaitingRequested);
     _swipe.dispose();
     super.dispose();
   }
@@ -71,6 +73,14 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
       builder: (_) => ReviewPage(viewModel: widget.viewModel),
     ),
   );
+
+  /// Asked for from an account's page as well as from Home, so whatever stands
+  /// over the tabs goes first.
+  void _onWaitingRequested() {
+    if (!mounted || ledgerWaitingRequest.value == null) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    _selectPage(1);
+  }
 
   /// The guide asks for the tour from two routes above here, so unwind back
   /// to the tabs before pointing at them.
@@ -136,13 +146,7 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
       // The badge counts decisions, not alerts: fourteen unread alerts that
       // collapse into two questions is a "2", and promising fourteen would be
       // the same lie the old inbox told.
-      final decisions = buildReviewRules(
-        transactions: widget.viewModel.transactions,
-        reviews: widget.viewModel.reviews,
-        accounts: widget.viewModel.accounts,
-        unroutedAlerts: widget.viewModel.uiUnroutedAlerts,
-        debts: widget.viewModel.uiDebts,
-      ).length;
+      final decisions = reviewRulesFor(widget.viewModel).length;
 
       return Scaffold(
         extendBody: true,

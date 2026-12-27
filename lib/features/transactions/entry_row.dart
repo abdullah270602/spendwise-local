@@ -1,0 +1,136 @@
+import 'package:flutter/material.dart';
+
+import '../../app/currencies.dart';
+import '../../app/money_words.dart';
+import '../../app/motion.dart';
+import '../../app/theme.dart';
+import '../../widgets/entry_mark.dart';
+import '../../widgets/shape_kit.dart';
+import '../../widgets/waiting_line.dart';
+import '../shell/spendwise_view_model.dart';
+import 'cost_sheet.dart';
+import 'transaction_details_screen.dart';
+
+/// An entry as a row of a list, its money written the same way in all of them.
+///
+/// What the account moved by is the figure and what was charged is under it;
+/// while nobody has said the first, the charge stands grey in its place over
+/// the way to say it. Touching the row opens the entry. Touching the figures
+/// opens the sheet that asks what it cost.
+class EntryRow extends StatelessWidget {
+  const EntryRow({
+    super.key,
+    required this.viewModel,
+    required this.entry,
+    required this.marks,
+    required this.tone,
+    required this.meta,
+    this.account,
+  });
+
+  final SpendWiseViewModel viewModel;
+  final TransactionViewData entry;
+  final EntryMarks marks;
+
+  /// The colour of its category.
+  final Color tone;
+  final String meta;
+
+  /// The account whose own page this is on, where a move between two of them
+  /// has a direction.
+  final AccountViewData? account;
+
+  @override
+  Widget build(BuildContext context) {
+    final own = entry.kind == TransactionKind.transfer;
+    final (:amount, :aside, :waiting) = _money(context);
+    return RegisterRow(
+      name: entry.title,
+      meta: meta,
+      amount: amount,
+      amountColor: waiting
+          ? SpendWiseColors.dim
+          : switch (entry.kind) {
+              TransactionKind.income => SpendWiseColors.keep,
+              TransactionKind.transfer => SpendWiseColors.mine,
+              TransactionKind.expense => SpendWiseColors.spend,
+            },
+      ownTransfer: own && !waiting,
+      // One that is waiting already says so, and asks for more than a yes.
+      pending: !entry.isReviewed && !waiting,
+      aside: aside,
+      mark: marks.of(entry, own ? SpendWiseColors.mine : tone),
+      onTap: () => Navigator.push(
+        context,
+        growRoute<void>(
+          context,
+          (_) => TransactionDetailsScreen(
+            viewModel: viewModel,
+            transaction: entry,
+          ),
+        ),
+      ),
+    );
+  }
+
+  ({String amount, RowAside? aside, bool waiting}) _money(
+    BuildContext context,
+  ) {
+    final money = viewModel.moneyOf(entry);
+    final own = entry.kind == TransactionKind.transfer;
+    final arriving = own && account != null && entry.toAccountId == account!.id;
+    // Within one account even a move has a direction.
+    final figure = account == null ? null : entry.figureIn(account!.currency);
+    final MoneyViewData lead = figure == null
+        ? money.lead
+        : MoneyViewData(
+            arriving || entry.kind == TransactionKind.income
+                ? figure.minorUnits
+                : -figure.minorUnits,
+            currency: figure.currency,
+          );
+    final signed = figure != null || !own;
+    void say() => askCost(context, viewModel, entry);
+
+    if (money.state == CostState.waiting) {
+      final words = formatMoney(lead, signed: signed);
+      return (
+        amount: words,
+        aside: (
+          text: addWords(entry),
+          says:
+              '${spoken(formatMoney(lead.absolute))}, not counted yet. '
+              '${addWords(entry)}',
+          asks: true,
+          onTap: say,
+        ),
+        waiting: true,
+      );
+    }
+    final other = figure == null || figure.currency == money.lead.currency
+        ? money.beside
+        : money.lead.absolute;
+    return (
+      amount: viewModel.wordsFor(signed ? lead : lead.absolute, signed: signed),
+      aside: switch (other) {
+        null => null,
+        final it when entry.between != null => (
+          text: arriving ? formatMoney(it) : '→ ${formatMoney(it)}',
+          says: spoken('${arriving ? 'from' : 'to'} ${formatMoney(it)}'),
+          asks: false,
+          onTap: null,
+        ),
+        final it => (
+          text: formatMoney(it),
+          says: spoken(
+            '${formatMoney(lead.absolute)}, charged as ${formatMoney(it)}. '
+            'Change the cost',
+          ),
+          asks: false,
+          onTap: say,
+        ),
+      },
+      waiting: false,
+    );
+  }
+}

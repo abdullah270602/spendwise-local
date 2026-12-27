@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/category_tones.dart';
+import '../../app/currencies.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../widgets/glaze_kit.dart';
@@ -13,9 +14,15 @@ typedef LedgerFilter = ({
   TransactionKind? kind,
   String? accountId,
   String? category,
+
+  /// Only what nobody has said the cost of.
+  bool waiting,
 });
 
-const noFilter = (kind: null, accountId: null, category: null);
+const noFilter = (kind: null, accountId: null, category: null, waiting: false);
+
+/// What everything nobody has said the cost of is called.
+const waitingWords = 'Not counted yet';
 
 String kindWords(TransactionKind kind) => switch (kind) {
   TransactionKind.expense => 'Money out',
@@ -227,6 +234,19 @@ Future<LedgerFilter?> pickLedgerFilter(
                                 kind: draft.kind == kind ? null : kind,
                                 accountId: draft.accountId,
                                 category: draft.category,
+                                waiting: draft.waiting,
+                              ),
+                            ),
+                          if (draft.waiting ||
+                              viewModel.waitingEntries().isNotEmpty)
+                            choice(
+                              waitingWords,
+                              selected: draft.waiting,
+                              then: (
+                                kind: draft.kind,
+                                accountId: draft.accountId,
+                                category: draft.category,
+                                waiting: !draft.waiting,
                               ),
                             ),
                         ]),
@@ -241,6 +261,7 @@ Future<LedgerFilter?> pickLedgerFilter(
                                     ? null
                                     : account.id,
                                 category: draft.category,
+                                waiting: draft.waiting,
                               ),
                             ),
                         ]),
@@ -257,6 +278,7 @@ Future<LedgerFilter?> pickLedgerFilter(
                                   category: draft.category == category
                                       ? null
                                       : category,
+                                  waiting: draft.waiting,
                                 ),
                               ),
                           ]),

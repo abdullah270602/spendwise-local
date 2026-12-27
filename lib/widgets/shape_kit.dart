@@ -274,8 +274,10 @@ class RegisterDay extends StatelessWidget {
           Expanded(
             child: Text(
               total,
+              semanticsLabel: spoken(total),
               textAlign: TextAlign.end,
-              maxLines: 1,
+              // Two currencies in one day may need a line each.
+              maxLines: total.contains('\u2003') ? 3 : 1,
               overflow: TextOverflow.ellipsis,
               style: SpendWiseType.eyebrow,
             ),
@@ -451,6 +453,8 @@ class RegisterRow extends StatelessWidget {
     Widget button(Widget child) => asked == null
         ? child
         : Semantics(
+            // A place of its own, or a list folds it over the whole row.
+            container: true,
             button: true,
             label: aside!.says,
             excludeSemantics: true,

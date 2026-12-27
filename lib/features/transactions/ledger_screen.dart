@@ -10,9 +10,10 @@ import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../capture/capture_state.dart';
 import '../shell/spendwise_view_model.dart';
+import 'cost_sheet.dart';
+import 'entry_row.dart';
 import 'ledger_sheets.dart';
 import 'ledger_summary.dart';
-import 'transaction_details_screen.dart';
 
 /// A category the Ledger should open filtered to, raised from elsewhere.
 ///
@@ -22,6 +23,25 @@ import 'transaction_details_screen.dart';
 ///
 /// Set it, then switch tabs; the Ledger applies it and clears it.
 final ledgerCategoryRequest = ValueNotifier<String?>(null);
+
+/// Asks the Ledger to open on what is not counted yet, on one account or all of
+/// them. The shell turns to it, from however deep it was asked.
+final ledgerWaitingRequest = ValueNotifier<({String? accountId})?>(null);
+
+/// Touching the line that says [waiting] is left out: one is asked about where
+/// it stands, and several are shown together.
+void openWaiting(
+  BuildContext context,
+  SpendWiseViewModel viewModel,
+  List<TransactionViewData> waiting, {
+  String? accountId,
+}) {
+  if (waiting.length == 1) {
+    askCost(context, viewModel, waiting.single);
+  } else {
+    ledgerWaitingRequest.value = (accountId: accountId);
+  }
+}
 
 /// What survives leaving the tab, whose State does not.
 typedef _Place = ({DateTime month, LedgerFilter filter, String query});
@@ -66,7 +86,8 @@ class _LedgerScreenState extends State<LedgerScreen> {
   @override
   void initState() {
     super.initState();
-    ledgerCategoryRequest.addListener(_takeCategoryRequest);
+    ledgerCategoryRequest.addListener(_hearRequest);
+    ledgerWaitingRequest.addListener(_hearRequest);
     final now = DateTime.now();
     month = DateTime(now.year, now.month);
     allMonths = widget.viewModel.uiViewPreference(_spanKey) == 'all';
@@ -80,8 +101,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
     }
     // Tabs are built when they are first shown, so a request raised from
     // Home usually arrives before this State exists to hear it.
-    if (ledgerCategoryRequest.value case final wanted?) {
-      ledgerCategoryRequest.value = null;
+    if (_takeRequest() case final wanted?) {
       _narrowTo(wanted);
       _remember();
     }
@@ -89,22 +109,35 @@ class _LedgerScreenState extends State<LedgerScreen> {
 
   @override
   void dispose() {
-    ledgerCategoryRequest.removeListener(_takeCategoryRequest);
+    ledgerCategoryRequest.removeListener(_hearRequest);
+    ledgerWaitingRequest.removeListener(_hearRequest);
     searchController.dispose();
     super.dispose();
   }
 
-  void _takeCategoryRequest() {
-    final wanted = ledgerCategoryRequest.value;
-    if (wanted == null || !mounted) return;
+  LedgerFilter? _takeRequest() {
+    final category = ledgerCategoryRequest.value;
+    final waiting = ledgerWaitingRequest.value;
+    if (category == null && waiting == null) return null;
     ledgerCategoryRequest.value = null;
-    _change(() => _narrowTo(wanted));
+    ledgerWaitingRequest.value = null;
+    return (
+      kind: null,
+      accountId: waiting?.accountId,
+      category: category,
+      waiting: waiting != null,
+    );
   }
 
-  /// A category is a question about the whole ledger; keeping anything else
-  /// that was narrowing it would answer a different one than was asked.
-  void _narrowTo(String category) {
-    filter = (kind: null, accountId: null, category: category);
+  void _hearRequest() {
+    if (!mounted) return;
+    if (_takeRequest() case final wanted?) _change(() => _narrowTo(wanted));
+  }
+
+  /// What was asked for is a question about the whole ledger; keeping anything
+  /// else that was narrowing it would answer a different one.
+  void _narrowTo(LedgerFilter wanted) {
+    filter = wanted;
     query = '';
     searchController.clear();
     searching = false;
@@ -343,17 +376,42 @@ class _LedgerScreenState extends State<LedgerScreen> {
       if (filter.kind case final kind?)
         (
           kindWords(kind),
-          (kind: null, accountId: filter.accountId, category: filter.category),
+          (
+            kind: null,
+            accountId: filter.accountId,
+            category: filter.category,
+            waiting: filter.waiting,
+          ),
         ),
       if (filter.accountId != null)
         (
           account?.name ?? 'One account',
-          (kind: filter.kind, accountId: null, category: filter.category),
+          (
+            kind: filter.kind,
+            accountId: null,
+            category: filter.category,
+            waiting: filter.waiting,
+          ),
         ),
       if (filter.category case final category?)
         (
           category,
-          (kind: filter.kind, accountId: filter.accountId, category: null),
+          (
+            kind: filter.kind,
+            accountId: filter.accountId,
+            category: null,
+            waiting: filter.waiting,
+          ),
+        ),
+      if (filter.waiting)
+        (
+          waitingWords,
+          (
+            kind: filter.kind,
+            accountId: filter.accountId,
+            category: filter.category,
+            waiting: false,
+          ),
         ),
     ];
     return AnimatedSize(
@@ -398,7 +456,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
           .putIfAbsent(DateTime(local.year, local.month, local.day), () => [])
           .add(item);
     }
-    final (moneyIn, moneyOut) = _flow(visible);
+    final flows = _flows(visible);
     final dayList = days.entries.toList();
     final tones = widget.viewModel.tonesFor(
       visible.map((item) => item.category),
@@ -420,13 +478,19 @@ class _LedgerScreenState extends State<LedgerScreen> {
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
         if (narrowed)
-          SliverToBoxAdapter(child: _matchCount(visible, moneyIn, moneyOut))
+          SliverToBoxAdapter(child: _matchCount(visible, flows))
         else
           SliverToBoxAdapter(
             child: LedgerSummary(
-              balance: _currentBalance,
-              moneyIn: moneyIn,
-              moneyOut: moneyOut,
+              balances: [
+                MoneyViewData(
+                  _currentBalance,
+                  currency: widget.viewModel.homeCurrency,
+                ),
+                for (final it in widget.viewModel.balances.skip(1))
+                  MoneyViewData(it.available, currency: it.currency),
+              ],
+              flows: flows,
               review: widget.onOpenReview == null
                   ? null
                   : ReviewChip(
@@ -472,8 +536,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
 
   Widget _matchCount(
     List<TransactionViewData> visible,
-    int moneyIn,
-    int moneyOut,
+    List<CurrencyFlow> flows,
   ) => Padding(
     padding: const EdgeInsets.fromLTRB(
       SpendWiseTheme.gutter,
@@ -510,8 +573,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
             ),
           ],
         ),
-        if (visible.isNotEmpty)
-          LedgerFlows(moneyIn: moneyIn, moneyOut: moneyOut),
+        if (visible.isNotEmpty) LedgerFlows(flows: flows, named: _several),
       ],
     ),
   );
@@ -523,6 +585,8 @@ class _LedgerScreenState extends State<LedgerScreen> {
           ? 'Nothing recorded yet.'
           : scoped
           ? 'Nothing in ${DateFormat('MMMM').format(month)}.'
+          : _allCounted
+          ? 'Everything is counted.'
           : 'No transaction matches that.',
       detail: ledgerEmpty
           ? captureIsOff(widget.viewModel)
@@ -532,6 +596,8 @@ class _LedgerScreenState extends State<LedgerScreen> {
                       'one by hand.'
           : scoped
           ? 'Step back a month, or show every month.'
+          : _allCounted
+          ? 'Nothing is waiting for you to say what it cost.'
           : 'Try fewer words, or clear the filters.',
       action: ledgerEmpty && captureIsOff(widget.viewModel)
           ? ChooseSourcesButton(viewModel: widget.viewModel)
@@ -545,7 +611,10 @@ class _LedgerScreenState extends State<LedgerScreen> {
   }
 
   Widget _dayHeader(DateTime day, List<TransactionViewData> rows) {
-    final (moneyIn, moneyOut) = _flow(rows);
+    final moved = [
+      for (final it in widget.viewModel.flowOf(rows))
+        MoneyViewData(it.inMinor - it.outMinor, currency: it.currency),
+    ];
     return ColoredBox(
       color: SpendWiseColors.bg,
       child: Padding(
@@ -553,10 +622,16 @@ class _LedgerScreenState extends State<LedgerScreen> {
         child: RegisterDay(
           // Out of the month scope no month is named anywhere else on screen.
           label: DateFormat(scoped ? 'EEE d' : 'EEE d MMM yyyy').format(day),
-          // A day of one entry is already its own total.
-          total: rows.length == 1
-              ? ''
-              : formatMinor(moneyIn - moneyOut, signed: true),
+          total: switch (moved) {
+            // A day of one entry is already its own total.
+            _ when rows.length == 1 => '',
+            // Nothing moved that can be added up yet, which is not nothing.
+            [] when rows.any((item) => item.uncounted) => '',
+            [] => formatMinor(0, signed: true),
+            [final one] => widget.viewModel.wordsFor(one, signed: true),
+            _ =>
+              moved.map((it) => formatMoney(it, signed: true)).join('\u2003'),
+          },
         ),
       ),
     );
@@ -567,38 +642,20 @@ class _LedgerScreenState extends State<LedgerScreen> {
     required Color tone,
     required EntryMarks marks,
   }) {
-    final own = item.kind == TransactionKind.transfer;
-    // Builder, because the entry opens out of this row's own box.
-    return Builder(
-      builder: (context) => RegisterRow(
-        name: item.title,
-        meta: own
-            // Where it left and where it landed.
-            ? item.subtitle
-            : [
-                item.category,
-                if (item.accountName.isNotEmpty) item.accountName,
-              ].join(' · '),
-        amount: widget.viewModel.wordsFor(item.amount.absolute),
-        amountColor: switch (item.kind) {
-          TransactionKind.income => SpendWiseColors.keep,
-          TransactionKind.transfer => SpendWiseColors.mine,
-          TransactionKind.expense => SpendWiseColors.spend,
-        },
-        ownTransfer: own,
-        pending: !item.isReviewed,
-        mark: marks.of(item, own ? SpendWiseColors.mine : tone),
-        onTap: () => Navigator.push(
-          context,
-          growRoute<void>(
-            context,
-            (_) => TransactionDetailsScreen(
-              viewModel: widget.viewModel,
-              transaction: item,
-            ),
-          ),
-        ),
-      ),
+    return EntryRow(
+      // By name, so that a row keeps its own figures when others leave.
+      key: ValueKey(item.id),
+      viewModel: widget.viewModel,
+      entry: item,
+      marks: marks,
+      tone: tone,
+      meta: item.kind == TransactionKind.transfer
+          // Where it left and where it landed.
+          ? item.subtitle
+          : [
+              item.category,
+              if (item.accountName.isNotEmpty) item.accountName,
+            ].join(' · '),
     );
   }
 
@@ -644,19 +701,25 @@ class _LedgerScreenState extends State<LedgerScreen> {
   int get _heldForOthers =>
       widget.viewModel.balanceIn(widget.viewModel.homeCurrency).held;
 
-  /// In and out in the home currency.
-  // ponytail: other currencies are left off these sums until the screen has
-  // somewhere to name them; `flowOf` already returns every one.
-  (int, int) _flow(List<TransactionViewData> rows) => switch (widget.viewModel
-      .flowOf(rows)
-      .where((it) => it.currency == widget.viewModel.homeCurrency)
-      .firstOrNull) {
-    final flow? => (flow.inMinor, flow.outMinor),
-    null => (0, 0),
-  };
+  /// Whether figures here have to say which currency they are in.
+  bool get _several => widget.viewModel.currencies.length > 1;
+
+  bool get _allCounted =>
+      query.isEmpty &&
+      filter.waiting &&
+      widget.viewModel.waitingEntries().isEmpty;
+
+  /// In and out, one for each currency.
+  List<CurrencyFlow> _flows(List<TransactionViewData> rows) => [
+    for (final it in widget.viewModel.flowOf(rows))
+      // Everything in one currency, so nothing here says which. A figure in
+      // another cannot be shown as though it were in it.
+      if (_several || it.currency == widget.viewModel.homeCurrency) it,
+  ];
 
   bool _matches(TransactionViewData item, LedgerFilter by) {
     if (by.kind != null && item.kind != by.kind) return false;
+    if (by.waiting && !item.uncounted) return false;
     if (by.category != null && item.category != by.category) return false;
     if (by.accountId != null &&
         item.accountId != by.accountId &&
@@ -664,8 +727,14 @@ class _LedgerScreenState extends State<LedgerScreen> {
       return false;
     }
     if (query.isEmpty) return true;
+    // The codes of an entry with something other than the home currency on it.
+    final home = widget.viewModel.homeCurrency;
+    final codes = item.amount.currency == home && item.other == null
+        ? ''
+        : '${item.amount.currency} ${item.other?.currency ?? ''}';
     final haystack =
-        '${item.title} ${item.subtitle} ${item.category} ${item.accountName}';
+        '${item.title} ${item.subtitle} ${item.category} ${item.accountName} '
+        '$codes ${item.uncounted ? waitingWords : ''}';
     return haystack.toLowerCase().contains(query.toLowerCase());
   }
 

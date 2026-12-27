@@ -1,73 +1,110 @@
 import 'package:flutter/material.dart';
 
+import '../../app/money_words.dart';
 import '../../app/theme.dart';
+import '../../widgets/money_figure.dart';
 import '../../widgets/shape_kit.dart';
+import '../shell/spendwise_view_model.dart';
+
+/// What came in and went out in one currency.
+typedef CurrencyFlow = ({String currency, int inMinor, int outMinor});
+
+/// Text large enough that figures stop sharing a line.
+bool _large(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(1) > 1.3;
 
 /// The answer above the list: what can be spent now, and what came in against
 /// what went out.
 class LedgerSummary extends StatelessWidget {
   const LedgerSummary({
     super.key,
-    required this.balance,
-    required this.moneyIn,
-    required this.moneyOut,
+    required this.balances,
+    required this.flows,
     this.review,
   });
 
-  final int balance;
-  final int moneyIn;
-  final int moneyOut;
+  /// One for each currency, the home one first. A lone one is not named: there
+  /// is nothing to tell it from.
+  final List<MoneyViewData> balances;
+  final List<CurrencyFlow> flows;
   final Widget? review;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      SpendWiseTheme.gutter,
-      14,
-      SpendWiseTheme.gutter,
-      0,
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Eyebrow('Balance now'),
-                  const SizedBox(height: 4),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: AnimatedMinor(
-                      balance,
-                      duration: const Duration(milliseconds: 800),
-                      style: SpendWiseType.figure,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (review != null)
-              Flexible(
-                flex: 0,
-                child: MediaQuery.withClampedTextScaling(
-                  maxScaleFactor: 1.3,
-                  child: review!,
+  Widget build(BuildContext context) {
+    final named = balances.length > 1;
+    final chip = review == null
+        ? null
+        : MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.3,
+            child: review!,
+          );
+    final under = named && _large(context);
+    const travel = Duration(milliseconds: 800);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        SpendWiseTheme.gutter,
+        14,
+        SpendWiseTheme.gutter,
+        0,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Eyebrow('Balance now'),
+                    const SizedBox(height: 4),
+                    if (named)
+                      MoneyFigure(
+                        balances.first,
+                        style: SpendWiseType.figure,
+                        travel: travel,
+                      )
+                    else
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: AnimatedMinor(
+                          balances.first.minorUnits,
+                          duration: travel,
+                          style: SpendWiseType.figure,
+                        ),
+                      ),
+                  ],
                 ),
               ),
+              if (chip != null && !under) Flexible(flex: 0, child: chip),
+            ],
+          ),
+          if (named) ...[
+            const SizedBox(height: 7),
+            Wrap(
+              spacing: 22,
+              runSpacing: 4,
+              children: [
+                for (final other in balances.skip(1))
+                  MoneyFigure(
+                    other,
+                    style: SpendWiseType.amount,
+                    travel: travel,
+                  ),
+              ],
+            ),
           ],
-        ),
-        if (moneyIn != 0 || moneyOut != 0) ...[
-          const SizedBox(height: 10),
-          LedgerFlows(moneyIn: moneyIn, moneyOut: moneyOut),
+          if (chip != null && under) chip,
+          if (flows.any((it) => it.inMinor != 0 || it.outMinor != 0)) ...[
+            SizedBox(height: named ? 12 : 10),
+            LedgerFlows(flows: flows, named: named),
+          ],
         ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 /// What came in and went out across the entries listed below it.
@@ -76,21 +113,106 @@ class LedgerSummary extends StatelessWidget {
 /// a list of what moved, and a total that left some of those rows out could
 /// not be reconciled against them.
 class LedgerFlows extends StatelessWidget {
-  const LedgerFlows({super.key, required this.moneyIn, required this.moneyOut});
+  const LedgerFlows({super.key, required this.flows, required this.named});
 
-  final int moneyIn;
-  final int moneyOut;
+  final List<CurrencyFlow> flows;
+
+  /// Whether each figure has to say which currency it is.
+  final bool named;
+
+  static const _between = 16.0;
 
   @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 22,
-    runSpacing: 2,
-    children: [
-      for (final (word, minor, color) in [
-        ('In', moneyIn, SpendWiseColors.keep),
-        ('Out', moneyOut, SpendWiseColors.fg),
+  Widget build(BuildContext context) {
+    if (!named) {
+      return flows.isEmpty ? const SizedBox.shrink() : _line(flows.first);
+    }
+    final rows = [
+      for (final (word, color, of) in [
+        ('In', SpendWiseColors.keep, (CurrencyFlow it) => it.inMinor),
+        ('Out', SpendWiseColors.fg, (CurrencyFlow it) => it.outMinor),
       ])
         // Nothing in one direction is not worth a line saying so.
+        if (flows.any((it) => of(it) != 0))
+          (
+            word: TextSpan(text: word, style: SpendWiseType.eyebrow),
+            figures: [
+              for (final flow in flows)
+                of(flow) == 0
+                    ? null
+                    : (
+                        span: moneySpan(
+                          MoneyViewData(of(flow), currency: flow.currency),
+                          style: SpendWiseType.rowStrong.copyWith(color: color),
+                        ),
+                        says: spoken(
+                          formatMoney(
+                            MoneyViewData(of(flow), currency: flow.currency),
+                          ),
+                        ),
+                      ),
+            ],
+          ),
+    ];
+    final scaler = MediaQuery.textScalerOf(context);
+    double wide(InlineSpan span) => TextPainter.computeWidth(
+      text: span,
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    );
+    double column(Iterable<InlineSpan?> cells) => cells.nonNulls
+        .map(wide)
+        .fold(0, (widest, it) => it > widest ? it : widest);
+    var width = column(rows.map((it) => it.word));
+    for (var i = 0; i < flows.length; i++) {
+      width += _between + column(rows.map((it) => it.figures[i]?.span));
+    }
+    return LayoutBuilder(
+      builder: (context, space) => width > space.maxWidth || _large(context)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final flow in flows) _line(flow, name: flow.currency),
+              ],
+            )
+          : Table(
+              defaultColumnWidth: const IntrinsicColumnWidth(),
+              defaultVerticalAlignment: TableCellVerticalAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                for (final (i, row) in rows.indexed)
+                  TableRow(
+                    children: [
+                      Text.rich(row.word),
+                      for (final figure in row.figures)
+                        Padding(
+                          padding: EdgeInsets.only(
+                            left: _between,
+                            top: i == 0 ? 0 : 3,
+                          ),
+                          child: figure == null
+                              ? const SizedBox.shrink()
+                              : Text.rich(
+                                  figure.span,
+                                  semanticsLabel: figure.says,
+                                ),
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+    );
+  }
+
+  Widget _line(CurrencyFlow flow, {String? name}) => Wrap(
+    spacing: name == null ? 22 : 14,
+    runSpacing: 2,
+    children: [
+      if (name != null) Text(name, style: SpendWiseType.eyebrow),
+      for (final (word, minor, color) in [
+        ('In', flow.inMinor, SpendWiseColors.keep),
+        ('Out', flow.outMinor, SpendWiseColors.fg),
+      ])
         if (minor != 0)
           Text.rich(
             TextSpan(
