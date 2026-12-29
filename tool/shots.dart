@@ -210,6 +210,35 @@ Future<void> _decoded(WidgetTester tester) async {
   }
 }
 
+/// An account whose alerts state its balance, with one payment [missed].
+void _alerts(LocalLedger ledger, {required bool missed}) {
+  ledger.addAccount(
+    name: 'Northbank Current',
+    type: AccountType.bank,
+    accountSuffix: '4821',
+    openingBalanceMinor: 18780000,
+  );
+  final now = DateTime.now();
+  for (final (i, (days, spent, left, at)) in [
+    (4, 2800, 185000, 'HILL GROCERS'),
+    (2, 12000, 171550, 'BOOK CORNER'),
+    (0, 350, 171200, 'VALLEY MART'),
+  ].indexed) {
+    ledger.ingestNotification({
+      'packageName': 'com.example.bank',
+      'notificationKey': 'n$i',
+      'snapshotHash': 'n$i',
+      'title': 'Northbank',
+      'text':
+          'PKR $spent.00 debited from A/C ****4821 at $at. '
+          'Avl Bal PKR ${missed || i == 0 ? left : left + 1450}.00',
+      'postedAt': now
+          .subtract(Duration(days: days, minutes: 7))
+          .millisecondsSinceEpoch,
+    });
+  }
+}
+
 /// The first [count] of a dozen accounts chosen to be awkward.
 void _purse(LocalLedger ledger, int count) {
   const names = [
@@ -1523,6 +1552,28 @@ void supportingShots() {
     still('savings', (model) => HomeSavingsScreen(viewModel: model));
     still('categories', (model) => HomeCategoriesScreen(viewModel: model));
     still('export', (model) => ExportScreen(viewModel: model));
+    for (final missed in [true, false]) {
+      still(
+        missed ? 'bank-gap' : 'bank-same',
+        (_) {
+          final ledger = LocalLedger.openInMemoryForTests()
+            ..completeOnboarding();
+          addTearDown(ledger.close);
+          _alerts(ledger, missed: missed);
+          final model = SpendWiseController.forTests(ledger);
+          return AccountScreen(
+            viewModel: model,
+            account: model.accounts.firstWhere((it) => !it.isCash),
+          );
+        },
+        (tester, shot) async {
+          await shot.save('-1');
+          if (!missed) return;
+          await _tapText(tester, 'Add the missing 1,450');
+          await shot.save('-2');
+        },
+      );
+    }
     still('backup', (model) => BackupScreen(viewModel: model));
     still('restore', (_) => RestoreScreen(viewModel: FakeKeeper()), (
       tester,

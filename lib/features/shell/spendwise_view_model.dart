@@ -735,6 +735,25 @@ abstract class BackupKeeper {
   Future<void> restoreBackup(String file, String password);
 }
 
+/// What the newest alert with a balance said, and where the account parted
+/// from the bank if it has. A negative [missing] left; a positive one came.
+typedef BankCheckViewData = ({
+  DateTime at,
+  MoneyViewData said,
+  BankGapView? gap,
+});
+typedef BankGapView = ({
+  MoneyViewData missing,
+  TransactionViewData before,
+  TransactionViewData after,
+});
+
+/// A view model whose accounts can be held against their own alerts.
+abstract class BankCheckSource {
+  /// Null when there is nothing worth saying.
+  BankCheckViewData? bankCheck(String accountId);
+}
+
 /// A view model that keeps accounts in more than one currency.
 ///
 /// Its own interface for the reason [CategoryLessonSource] is: the test fakes

@@ -18,10 +18,25 @@ import '../debts/debt_sheets.dart';
 import '../shell/spendwise_view_model.dart';
 import 'cost_sheet.dart';
 import 'entry_parts.dart';
+import 'entry_sheets.dart' show typedAmount;
 
 class ManualTransactionSheet extends StatefulWidget {
-  const ManualTransactionSheet({super.key, required this.viewModel});
+  const ManualTransactionSheet({
+    super.key,
+    required this.viewModel,
+    this.startAmount,
+    this.startKind = TransactionKind.expense,
+    this.startAccountId,
+    this.startAt,
+  });
   final SpendWiseViewModel viewModel;
+
+  /// What is already known when the sheet opens. All of it can be changed, and
+  /// nothing is saved until the owner says so.
+  final MoneyViewData? startAmount;
+  final TransactionKind startKind;
+  final String? startAccountId;
+  final DateTime? startAt;
   @override
   State<ManualTransactionSheet> createState() => _ManualTransactionSheetState();
 }
@@ -29,11 +44,18 @@ class ManualTransactionSheet extends StatefulWidget {
 class _ManualTransactionSheetState extends State<ManualTransactionSheet> {
   final formKey = GlobalKey<FormState>();
   final title = TextEditingController();
-  final amount = TextEditingController();
+  late final amount = TextEditingController(
+    text: switch (widget.startAmount) {
+      final money? => typedAmount(
+        Money(minorUnits: money.minorUnits, currency: money.currency),
+      ),
+      null => '',
+    },
+  );
   final arrived = TextEditingController();
   final note = TextEditingController();
-  TransactionKind kind = TransactionKind.expense;
-  String? accountId;
+  late TransactionKind kind = widget.startKind;
+  late String? accountId = widget.startAccountId;
 
   /// The currency of the account this entry is being filed against, so
   /// the field is labelled and parsed as the same thing. It used to be
@@ -70,7 +92,7 @@ class _ManualTransactionSheetState extends State<ManualTransactionSheet> {
   /// one money story in this app with no bank alert behind it, so it is
   /// exactly the story the rest of the pipeline cannot help with.
   bool lending = false;
-  DateTime occurredAt = DateTime.now();
+  late DateTime occurredAt = widget.startAt ?? DateTime.now();
   @override
   void dispose() {
     title.dispose();

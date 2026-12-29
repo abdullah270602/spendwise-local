@@ -460,7 +460,14 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'When a '
         'balance drifts from what the bank says, correcting it writes a '
         'Balance adjustment entry for the difference rather than quietly '
-        'moving the number, so the ledger still explains itself.',
+        'moving the number, so the ledger still explains itself. '
+        'Many alerts state the balance the bank has. While yours agrees, the '
+        'account\'s page says "Same as the bank" and when. If two alerts in a '
+        'row say it does not, the page names the two entries it went wrong '
+        'between and how much is missing, and offers to add it: the sheet '
+        'opens filled in and saves nothing until you do. It stays silent '
+        'about cards, about alerts with no balance, and when anything else '
+        'could be the reason.',
     body: () => [
       HelpExample(
         caption:
@@ -489,6 +496,12 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       const HelpProse(
         'An account keeps rupees, dollars or riyals, and each has its own '
         'total. Tap a total to see only its cards.',
+      ),
+      const HelpHeading('Checked against the bank'),
+      const HelpProse(
+        'When alerts state a balance, the account\'s page says if yours is '
+        'the same. If a payment is missing, it says how much and between '
+        'which two entries.',
       ),
       const HelpHeading('Icons'),
       const HelpProse(

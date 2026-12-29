@@ -16,6 +16,7 @@ import '../core/notification_noise.dart';
 import '../core/perf.dart';
 import '../domain/domain.dart';
 import '../domain/parsing/parser_definition_codec.dart';
+import 'bank_check.dart';
 import 'ledger_backup.dart';
 import 'parser_health.dart';
 
@@ -937,6 +938,10 @@ final class LocalLedger {
     // truer shape: direction is which way the money went, this is whose it
     // was, and the two vary independently.
     _addColumn('debts', 'held', 'INTEGER NOT NULL DEFAULT 0');
+    // What the alert says was left in the account. Empty for every alert read
+    // before there was anywhere to put it.
+    _addColumn('event_candidates', 'stated_balance_minor', 'INTEGER');
+    _addColumn('event_candidates', 'stated_balance_currency', 'TEXT');
 
     _db.execute('''
       INSERT OR IGNORE INTO categories(id,name,icon_key,color_value,kind,is_system) VALUES
@@ -3524,8 +3529,11 @@ final class LocalLedger {
   }
 
   void _insertCandidate(EventCandidate item) {
+    final stated = item.observation.kind == ObservationKind.notification
+        ? _parser.statedBalance(_textOf(item.observation))
+        : null;
     _db.execute(
-      'INSERT OR REPLACE INTO event_candidates(id,observation_id,account_id,direction,amount_minor,currency,occurred_at,counterparty,reference,description,confidence,candidate_type,parser_id,parser_version,reasons_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      'INSERT OR REPLACE INTO event_candidates(id,observation_id,account_id,direction,amount_minor,currency,occurred_at,counterparty,reference,description,confidence,candidate_type,parser_id,parser_version,reasons_json,stated_balance_minor,stated_balance_currency) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
       [
         item.id,
         item.observation.id,
@@ -3542,6 +3550,8 @@ final class LocalLedger {
         item.parserId,
         item.parserVersion,
         jsonEncode(item.reasons),
+        stated?.minorUnits,
+        stated?.currency,
       ],
     );
     _db.execute(
@@ -3572,6 +3582,150 @@ final class LocalLedger {
         _now,
       ],
     );
+  }
+
+  static String _textOf(RawObservation raw) =>
+      raw.snapshot?.combinedText ?? '${raw.title ?? ''} ${raw.body}';
+
+  /// Holds an account against the balances its own alerts state, or null when
+  /// there is nothing worth saying.
+  ///
+  /// [ledger] is what the screens are showing, with [running] its
+  /// [LedgerSnapshot.accountRunningBalances].
+  BankCheck? checkAgainstBank(
+    String accountId, {
+    required LedgerSnapshot ledger,
+    required Map<String, Map<String, int>> running,
+  }) {
+    final account = ledger.accounts
+        .where((it) => it.id == accountId)
+        .firstOrNull;
+    // A card's figure is credit left or money owed, and which is not said.
+    if (account == null || account.type == AccountType.card) return null;
+    final said = <String, List<(int, int)>>{};
+    for (final row in _db.select(
+      'SELECT evidence.transaction_id, candidate.stated_balance_minor, '
+      'raw.observed_at FROM event_candidates candidate '
+      'JOIN transaction_evidence evidence '
+      'ON evidence.observation_id = candidate.observation_id '
+      'JOIN raw_observations raw ON raw.id = candidate.observation_id '
+      'WHERE candidate.account_id = ? AND candidate.stated_balance_currency = ?',
+      [accountId, account.currency],
+    )) {
+      (said[row['transaction_id'] as String] ??= []).add((
+        row['stated_balance_minor'] as int,
+        row['observed_at'] as int,
+      ));
+    }
+    if (said.isEmpty) return null;
+    final entries = [
+      for (final item in ledger.transactions.reversed)
+        if (running[item.id]?[accountId] != null) item,
+    ];
+    final stated = <Stated>[
+      for (final item in entries)
+        // Two alerts for one payment confirm it once, and two that disagree
+        // about it say nothing.
+        if (said[item.id] case final alerts?
+            when alerts.every((it) => it.$1 == alerts.first.$1))
+          (
+            entryId: item.id,
+            at: DateTime.fromMillisecondsSinceEpoch(
+              alerts.map((it) => it.$2).reduce(min),
+              isUtc: true,
+            ),
+            saidMinor: alerts.first.$1,
+            hereMinor: running[item.id]![accountId]!,
+          ),
+    ];
+    return compareWithBank(
+      stated,
+      explained: (gap, last) =>
+          _explains(gap, last, accountId, ledger, entries),
+    );
+  }
+
+  /// Whether something the ledger already knows of could be the difference.
+  bool _explains(
+    BankGap gap,
+    Stated last,
+    String accountId,
+    LedgerSnapshot ledger,
+    List<CanonicalTransaction> entries,
+  ) {
+    int place(Stated it) => entries.indexWhere((e) => e.id == it.entryId);
+    final from = place(gap.before), to = place(gap.after);
+    final starts = entries[from].occurredAt.millisecondsSinceEpoch;
+    final ends = entries[to].occurredAt.millisecondsSinceEpoch;
+    // Where it could have gone, and what no alert has been held against yet.
+    final loose = [
+      ...entries.getRange(from + 1, to),
+      ...entries.skip(place(last) + 1),
+    ];
+    final byHand = {
+      for (final row in _db.select(
+        "SELECT id FROM transactions WHERE category_id = 'balance-adjustment'",
+      ))
+        row['id'] as String,
+    };
+    bool like(int minor) => (minor.abs() - gap.missingMinor.abs()).abs() < 100;
+
+    // The same money here already: later than it happened, or twice, or still
+    // being asked about. Or the owner has set the balance by hand since.
+    if (loose.any(
+      (it) =>
+          it.needsReview ||
+          byHand.contains(it.id) ||
+          like(ledger.effectOn(it, accountId) ?? 0),
+    )) {
+      return true;
+    }
+    // A charge whose cost nobody has said, or an entry taken out by hand.
+    if (_db.select(
+      'SELECT 1 FROM transactions WHERE occurred_at BETWEEN ? AND ? '
+      'AND ? IN (account_id,from_account_id,to_account_id) '
+      'AND deleted_at IS NOT NULL LIMIT 1',
+      [starts, ends, accountId],
+    ).isNotEmpty) {
+      return true;
+    }
+    final uncounted = ledger.uncountedIds;
+    if (ledger.transactions.any(
+      (it) =>
+          uncounted.contains(it.id) &&
+          !it.occurredAt.isBefore(entries[from].occurredAt) &&
+          (it.accountId == accountId ||
+              it.fromAccountId == accountId ||
+              it.toAccountId == accountId),
+    )) {
+      return true;
+    }
+    // An alert that did come, and could not be read.
+    if (_db.select(
+      'SELECT 1 FROM raw_observations '
+      "WHERE parse_status NOT IN ('parsed','ignored','duplicate') "
+      'AND observed_at BETWEEN ? AND ? '
+      'AND (account_id = ? OR account_id IS NULL) LIMIT 1',
+      [
+        min(starts, gap.before.at.millisecondsSinceEpoch),
+        max(ends, gap.after.at.millisecondsSinceEpoch),
+        accountId,
+      ],
+    ).isNotEmpty) {
+      return true;
+    }
+    // A fee the alert itself names is known, and needs no entry invented.
+    final charges = [
+      for (final row in _db.select(
+        'SELECT raw.* FROM raw_observations raw JOIN transaction_evidence it '
+        'ON it.observation_id = raw.id WHERE it.transaction_id = ?',
+        [gap.after.entryId],
+      ))
+        ..._parser.statedCharges(_textOf(_rawFromRow(row))),
+    ];
+    return gap.missingMinor < 0 &&
+        (charges.any((it) => like(it.minorUnits)) ||
+            like(charges.fold(0, (sum, it) => sum + it.minorUnits)));
   }
 
   void _reparseSource(String packageName, String accountId) {

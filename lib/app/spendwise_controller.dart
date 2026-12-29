@@ -31,7 +31,8 @@ final class SpendWiseController extends ChangeNotifier
         SpendWiseAdvancedViewModel,
         CategoryLessonSource,
         CurrencySource,
-        BackupKeeper {
+        BackupKeeper,
+        BankCheckSource {
   SpendWiseController._(this._ledger, this._bridge, this._snapshot);
 
   @visibleForTesting
@@ -68,6 +69,8 @@ final class SpendWiseController extends ChangeNotifier
   List<AlertViewData>? _unroutedAlertsCache;
   List<CategoryViewData>? _categoriesCache;
   List<DebtViewData>? _debtsCache;
+  Map<String, Map<String, int>>? _runningCache;
+  final _bankChecks = <String, BankCheckViewData?>{};
   HomePeriod? _homePeriodCache;
 
   static Future<SpendWiseController> create() async {
@@ -276,6 +279,8 @@ final class SpendWiseController extends ChangeNotifier
     _unroutedAlertsCache = null;
     _categoriesCache = null;
     _debtsCache = null;
+    _runningCache = null;
+    _bankChecks.clear();
     notifyListeners();
   }
 
@@ -370,6 +375,34 @@ final class SpendWiseController extends ChangeNotifier
           .firstOrNull ??
       'Unassigned';
 
+  Map<String, Map<String, int>> get _running =>
+      _runningCache ??= _snapshot.accountRunningBalances();
+
+  @override
+  BankCheckViewData? bankCheck(String accountId) =>
+      _bankChecks.putIfAbsent(accountId, () {
+        final check = _ledger.checkAgainstBank(
+          accountId,
+          ledger: _snapshot,
+          running: _running,
+        );
+        if (check == null) return null;
+        final currency = _snapshot.currencies[accountId]!;
+        final entries = {for (final item in transactions) item.id: item};
+        final gap = check.gap;
+        return (
+          at: check.last.at.toLocal(),
+          said: MoneyViewData(check.last.saidMinor, currency: currency),
+          gap: gap == null
+              ? null
+              : (
+                  missing: MoneyViewData(gap.missingMinor, currency: currency),
+                  before: entries[gap.before.entryId]!,
+                  after: entries[gap.after.entryId]!,
+                ),
+        );
+      });
+
   @override
   List<TransactionViewData> get transactions {
     final cached = _transactionsCache;
@@ -378,7 +411,7 @@ final class SpendWiseController extends ChangeNotifier
     // Walked once for the whole ledger rather than per row: the walk is over
     // every entry there is, and doing it inside the map would make drawing a
     // list quadratic in the size of somebody's history.
-    final running = _snapshot.accountRunningBalances();
+    final running = _running;
     return _transactionsCache = _snapshot.transactions
         .map((item) {
           final kind = switch (item.kind) {
