@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 436" width="960" height="436" role="img" aria-labelledby="trust-boundary-title trust-boundary-desc">
   <title id="trust-boundary-title">What can get in and what can get out</title>
-  <desc id="trust-boundary-desc">Only alerts from apps you picked enter. The queue and the ledger are encrypted under separate keys held through Android Keystore. Two things can leave: files you export, and the ratios the home screen widget draws. There is no way to the internet.</desc>
+  <desc id="trust-boundary-desc">Only alerts from apps you picked enter by themselves. The queue and the ledger are encrypted under separate keys held through Android Keystore. Two things can leave: files you save, and the ratios the home screen widget draws. There is no way to the internet.</desc>
   <defs>
     <marker id="trust-boundary-to" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#9AA9AB"/></marker>
     <marker id="trust-boundary-key" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#8CD3E0"/></marker>
@@ -33,9 +33,9 @@
   <text x="480.0" y="349.5" fill="#EDF3F2" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">Android Keystore</text>
   <text x="480.0" y="368.5" fill="#9AA9AB" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">guards both keys, and they are separate</text>
   <rect x="760" y="76" width="176" height="72" rx="10" fill="#0B1113" stroke="#2A373A" stroke-width="1"/>
-  <text x="848.0" y="102.0" fill="#EDF3F2" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">Files you export</text>
-  <text x="848.0" y="121.0" fill="#9AA9AB" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">PDF, CSV, JSON</text>
-  <text x="848.0" y="136.0" fill="#9AA9AB" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">not encrypted</text>
+  <text x="848.0" y="102.0" fill="#EDF3F2" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">Files you save</text>
+  <text x="848.0" y="121.0" fill="#9AA9AB" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">backup: your password</text>
+  <text x="848.0" y="136.0" fill="#9AA9AB" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">exports: not encrypted</text>
   <rect x="760" y="180" width="176" height="72" rx="10" fill="#0B1113" stroke="#2A373A" stroke-width="1"/>
   <text x="848.0" y="206.0" fill="#EDF3F2" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">Home screen widget</text>
   <text x="848.0" y="225.0" fill="#9AA9AB" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif">ratios and colours,</text>

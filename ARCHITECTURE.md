@@ -7,6 +7,7 @@ SpendWise is an offline Android ledger. It reads the alerts your bank already se
 - [Capturing alerts](#capturing-alerts)
 - [The numbers](#the-numbers)
 - [Loans and held money](#loans-and-held-money)
+- [Backup](#backup)
 - [Cash](#cash)
 - [Subscriptions](#subscriptions)
 - [The interface](#the-interface)
@@ -36,8 +37,8 @@ Reconciliation runs again from the stored evidence, so a better parser can impro
 | Folder | Job |
 |---|---|
 | `lib/domain` | Exact money in minor units, parsing, matching, account routing, categories, subscriptions. No Flutter, storage or Android. |
-| `lib/data` | The SQLCipher ledger and the exporter. |
-| `lib/platform` | The two bridges to Kotlin: notifications and the widget. |
+| `lib/data` | The SQLCipher ledger, its backup, the check against the bank, and the exporter. |
+| `lib/platform` | The bridges to Kotlin: notifications, the widget, saving a file, the reminder, and what other apps send. |
 | `lib/app` | The controller, the theme, and the rules shared by more than one screen. |
 | `lib/features`, `lib/widgets` | The screens and what they are drawn with. |
 | `lib/security` | The app lock. |
@@ -51,6 +52,10 @@ The listener checks the list of apps the owner picked before it reads what a not
 
 Flutter reads the queue, commits to the ledger, and only then tells the queue to let go. If the app dies in between, the alert is read again and recognised as one the ledger already has. An alert can be replayed, but not silently lost.
 
+Whether alerts can arrive is asked of the running listener, not read from a stored flag (`CaptureHealthSource`). The foot of Home says when the last one came, and warns only when access is missing, no app is chosen or the connection is really cut. A quiet week is not a warning.
+
+**Text from other apps** arrives through `IncomingActivity`, which draws nothing, keeps the text in memory and brings the one running app forward. It is read by the same parsers and fills in the Add sheet. Taking it lets go of it, so it can't open twice.
+
 ## The numbers
 
 > What came in, minus everything that left, is the change in the spendable balance.
@@ -60,6 +65,8 @@ Spending is not the only way money leaves. A loan made, a borrowing repaid and a
 **One window.** `homeFigures` in `lib/features/dashboard/home_savings.dart` works out every number on Home over a single stretch of time, using the shared rules in `lib/app/period_figures.dart`. The categories below it are asked for that same window through `categorySpendingIn`. Home doesn't use the dashboard's cached figures, because those resolve a window of their own and the two can disagree.
 
 **One number you can check.** `LedgerSnapshot.accountRunningBalances` walks the entries from each account's opening balance and records what the account held after each one. The entry screen prints it either side of the amount. It can be checked against a bank statement without trusting anything SpendWise added up. Its last value for an account is that account's balance, and a test holds the two together.
+
+**The bank's own figure.** An alert that plainly states the balance has it kept (`stated_balance_minor` on `event_candidates`), and `lib/data/bank_check.dart` holds the account against it. A gap is mentioned only when the next alert still disagrees by the same amount and nothing in the ledger explains it: an entry waiting for an answer, a fee the alert names, an alert that couldn't be read. Cards are left out, because their figure can mean credit left or money owed. Alerts read before `0.12.0` have no stored balance, so the check begins with new ones.
 
 **Two category lists.** `SpendingAnalytics.categories` is this period's spending. `categoryChanges` covers both periods, so it can include something bought last month and not at all this month.
 
@@ -107,6 +114,18 @@ Held money is stored as a borrowing with a flag, not as a third direction. A thi
 
 **Matches are suggested, never made.** A candidate has to go the right way, in the right currency, after the loan began, for no more than is still owed. It must also either name the person or be exactly the amount outstanding. A loan the owner wrongly believes is closed is money they will never ask for again.
 
+**A running total is a loan that amounts have been joined to.** There is no new table: once any row of `debt_settlements` says which way it went (`went_out`), the loan is a total, and both sides are added up from its rows each time. It can cross zero and turn from money owed to the owner into money they owe, which is what a committee does. A joined entry leaves spending and income like any other loan entry. Loans stay apart until the owner joins them, and held money can't be joined.
+
+Changing an entry's date also moves the opening date of a loan it opened.
+
+## Backup
+
+A backup is the ledger itself, copied by `sqlcipher_export` under a key made from the owner's password (`lib/data/ledger_backup.dart`). Nothing lists the tables, so a new one travels by itself. The app lock's settings are taken out. The written file is opened and counted again before anything says it was saved.
+
+Restoring builds the new ledger beside the old one, migrates and checks it there, and puts it in place with one rename. If the app dies on the way, the phone has one ledger or the other, whole. It is refused while there is any entry or loan. `LocalLedger.book` is a different object afterwards, which is how anything remembered from the old ledger knows not to write into the new one.
+
+`ledgerSchemaVersion` has to rise with every change to the tables, or an older app won't know that it can't read a newer backup.
+
 ## Cash
 
 Other transfers are found by pairing a debit on one account with a credit on another. Notes in a pocket never send the second alert, so a withdrawal becomes a transfer into Cash on its own.
@@ -127,13 +146,13 @@ Subscriptions are found, not stored. `findSubscriptions` in `lib/domain/subscrip
 
 It leans towards missing one, because a wrong entry costs more trust than an absent one. `sure: false` marks what the screen should ask about. Answers are kept as JSON in the view preference `subscription_answers`.
 
-One the owner pays themselves (`byHand`) is read differently. It is told by a last payment that was sent and not taken, or by the owner, kept in `subscription_by_hand`. Once they have said it is a subscription, all its payments count however late they came, and the next is due one cycle after the last.
+One the owner pays themselves (`byHand`) is read differently. It is told by a last payment that was sent and not taken, or by the owner, kept in `subscription_by_hand`. Such a one can have a reminder, off until it is switched on. The app hands Android the whole list of coming days whenever it changes, and `Reminders.kt` is the only code that notifies. Once they have said it is a subscription, all its payments count however late they came, and the next is due one cycle after the last.
 
 ## The interface
 
 [DESIGN.md](DESIGN.md) is the binding description of the look. These are the parts the code depends on.
 
-**Colour is two choices.** A `SpendWisePalette` is picked by the owner, and a `Ground` follows light or dark: `graphite` or `paper`. Their ids are stored on people's phones, so they outlive any repaint. `SpendWiseColors` joins the two for widgets and painters. Light tones are worked out from the dark ones until they reach 4.5:1 against paper; Slate is drawn by hand.
+**Colour is two choices.** A `SpendWisePalette` is picked by the owner, and a `Ground` follows light or dark: `graphite` or `paper`. Their ids are stored on people's phones, so they outlive any repaint. `SpendWiseColors` joins the two for widgets and painters. A light tone keeps the hue and strength of its dark one and is darkened to 4.6:1 against paper; Slate is drawn by hand.
 
 **Every painter has to notice the ground change.** Each `CustomPainter` mixes in `GroundAware`. A painter only compares what it was given, and none is given a colour, so without this a picture stays dark on a light screen.
 
@@ -147,7 +166,13 @@ One the owner pays themselves (`byHand`) is read differently. It is told by a la
 
 **Review isn't a tab.** Home and the Ledger show the way in only while something is waiting. A Review question carries a list of `ReviewAction`s, because its answers need different things: an account, a direction, or nothing.
 
-**A saved preference announces itself.** Writing one without notifying would leave open screens showing the old choice.
+**A saved preference announces itself.** Writing one without notifying would leave open screens showing the old choice. The exception is `keepQuietly`, for what no open screen is drawn from: whether a wallet is closed, and how Home last stood (`view_home_stood_<CUR>`), which lets Home open as it was left and show what has happened since. Neither is kept for a ledger other than the one it was seen in.
+
+**An entry flies between its row and its page.** A row that opens one is an `EntrySeat`, and its icon, name and amount are `EntryPart`s, found by the entry's id. Open an entry with `openEntry`, never with a route of its own. Deleting writes at once and tells the screens when the page has closed.
+
+**The app lock wraps the navigator,** not the first page, so a page or a sheet that was open is behind it too.
+
+**Colours change under a picture.** `OneMovement` sits above `MaterialApp`, draws the whole tree again when the ground or palette changes, and fades a picture of the old screen over it. The theme itself doesn't animate.
 
 ## The home screen widget
 

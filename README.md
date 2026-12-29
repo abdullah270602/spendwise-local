@@ -112,7 +112,7 @@ Given the kind of information this app has access to, I wanted everything to sta
 - Encrypted local database using SQLCipher.
 - Optional PIN and fingerprint lock.
 
-There's no automatic backup either, so make sure you export your data before switching phones. The export is a copy for you to keep: SpendWise can't load it back in yet.
+There's no automatic backup, so save one before switching phones: **Settings → Backup** puts everything in one file, locked with a password you choose. On the new phone, tap **I have a backup** on the first screen. If you forget the password, nobody can open the file, including me.
 
 [SECURITY.md](SECURITY.md) covers what this does and doesn't protect against.
 

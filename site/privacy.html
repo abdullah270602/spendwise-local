@@ -91,7 +91,7 @@
       SpendWise
     </a>
     <h1>Privacy policy</h1>
-    <p class="date">Last updated 18 September 2026</p>
+    <p class="date">Last updated 29 December 2026</p>
   </header>
 
   <p class="lede">SpendWise is an offline personal finance ledger for Android. It reads the notifications your bank already sends you and turns them into a record of your own money.</p>
@@ -113,7 +113,7 @@
     <li>You choose which apps SpendWise may read, one at a time, in Settings, then Notification sources. <strong>Nothing is read from an app you have not enabled.</strong></li>
     <li>Notifications from the apps you enabled are read on the device, to pull out an amount, a direction, a date, who was paid and a reference number.</li>
     <li>Notifications that are not about money, such as one time passcodes, delivery updates and marketing, are thrown away rather than stored.</li>
-    <li>SpendWise only reads. It never posts a notification, dismisses one, or acts on one.</li>
+    <li>SpendWise only reads other apps' notifications. It never dismisses one or acts on one. It sends one of its own only if you switch on a reminder for a payment you make yourself, and then only on the day it is due.</li>
     <li>You can revoke notification access at any time in Android settings, and switch off individual sources inside the app.</li>
   </ul>
   <p>SpendWise does <strong>not</strong> ask for <code>READ_SMS</code>, <code>RECEIVE_SMS</code> or any call log permission. Where your bank sends an SMS, SpendWise sees only the notification your messaging app posts about it, and only if you enabled that app.</p>
@@ -125,11 +125,12 @@
     <li>What the app read out of those alerts, and the transactions it made from them</li>
     <li>Local preferences, none of them secret</li>
   </ul>
-  <p>The main database is encrypted with SQLCipher. A random 256 bit key is generated on the device and held in Android secure storage, backed by the Android Keystore. Alerts captured while the app is not running are encrypted field by field with AES-GCM, under a separate key that cannot be exported.</p>
+  <p>The main database is encrypted with SQLCipher. A random 256 bit key is generated on the device and held in Android secure storage, backed by the Android Keystore. Alerts captured while the app is not running are encrypted field by field with AES-GCM, under a separate key that cannot be exported. A reminder you switch on is kept the same way.</p>
+  <p>If you send a message to SpendWise from another app, its text is held in memory to fill in a new entry. Nothing is saved until you add the entry.</p>
 
   <h2>What leaves your device</h2>
   <p><strong>Nothing.</strong> There is no backend, no telemetry, no analytics, no advertising, no remote crash reporting and no AI provider. The app contains no third party code that collects anything.</p>
-  <p>The one exception is something you do on purpose. An export you start yourself writes a CSV or JSON file to a place you pick, through Android's own document picker. SpendWise does not upload it and cannot see where it went.</p>
+  <p>The one exception is something you do on purpose. A backup or an export you start yourself writes a file to a place you pick, through Android's own document picker. A backup is encrypted with a password you choose, which SpendWise never keeps. An export (PDF, CSV or JSON) is not encrypted. SpendWise does not upload either and cannot see where it went.</p>
 
   <h2>Data collection and sharing</h2>
   <p>SpendWise collects no data, shares no data with anyone, and sells no data.</p>

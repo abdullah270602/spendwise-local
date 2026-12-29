@@ -50,6 +50,24 @@ were changed for that and nothing else.
 Onboarding asks which currency leads; its word budget is still held by
 `test/onboarding_test.dart`.
 
+## What `0.12.0` added
+
+The owner chose 23 ideas from a report. `ARCHITECTURE.md` and `DESIGN.md`
+describe them; these are the parts that need care later.
+
+- **Three nullable columns:** `event_candidates.stated_balance_minor` and
+  `stated_balance_currency`, and `debt_settlements.went_out`. No existing row is
+  rewritten. `test/an_upgrade_leaves_every_row_alone_test.dart` opens a ledger
+  with the exact `0.11.1` schema (`test/fixtures/schema_0_11_1.sql`).
+- **`user_version` is now read,** so raise `ledgerSchemaVersion` with every
+  change to the tables. A backup from a newer app is refused by it.
+- **The JSON export is not a backup** and nothing may call it one again. It
+  leaves out loans, learned shops and settings, and cannot be loaded.
+- **The reminder learns of a payment only when the app is opened,** and a list
+  of three due days is handed over at a time.
+- `tool/shots.dart` draws the movements frame by frame: `entry-flight`,
+  `ledger-moves`, `ledger-deletes` and `home-reopens`.
+
 ## Known reliability issues
 
 **The phone and the test suite ran different parsers — fixed at `0.9.41`.**
@@ -284,9 +302,9 @@ in `AGENTS.md`. In particular:
   leather, light-or-dark and colour. Colour is no longer filed under "Home": it repaints the whole app and
   only lived there because that was the section that existed.
 - Light mode is a ground of its own, cooler than the paper the PDF prints on.
-  Each palette's light twin is derived by the exporter's own
-  `paperTone` plus a 4.5:1 floor; Slate's is hand-built, because the relight's
-  0.35 lightness cap flattens the one palette whose identity is lightness spread.
+  Each palette's light twin keeps the hue and strength of the dark tone and is
+  darkened to 4.6:1 on paper; tones that would look alike are pushed apart
+  (`relitForPaper`). Slate's is hand-built, because a grey has no hue to keep.
   Known limitation: the Android splash resolves from the *system* theme alone, so
   somebody who overrides to Light on a dark phone still gets a dark splash. With
   System as the default that is right for nearly everyone, and the preference
@@ -308,8 +326,8 @@ in `AGENTS.md`. In particular:
   the same register beneath, so nothing is lost by preferring one, and the
   choice defaults to whatever Insights is already drawing. Drawing them for
   paper was not a recolour: the desk's two-tone bevel inverts on white and
-  carries its machined feel in line weight instead, and every tone is relit by
-  `paperTone` and held to a measured contrast minimum by test.
+  carries its machined feel in line weight instead, and every tone is the
+  palette's light one (`onPaper`, `categoryOnPaper`).
 - The report is one `pw.MultiPage`. It was a fixed `pw.Page` bounded only by
   curation, and a plain `Page` does not clip -- a busy month could push content
   past the physical edge, invisible rather than ugly, on a document whose whole
@@ -514,7 +532,7 @@ current configured paths rather than assume another user's home directory.
 - **Never mint a key without asking whether there is data to lose.** Secure
   storage coming back empty is not proof there is no ledger; it is proof the
   key is missing. Writing a new one over it destroys the only key to a
-  database still on disk, and there is no backup by design.
+  database still on disk, and the owner may never have saved a backup.
 - **A label is part of the arithmetic.** "Call it settled" recorded no money
   and touched no entry, so somebody used it to close a loan that had been
   repaid and the repayment went on counting as income. It is "Write it off"
@@ -522,7 +540,8 @@ current configured paths rather than assume another user's home directory.
 - **A stored setting must notify.** `setViewPreference` wrote to the ledger and
   told nobody, so screens already built kept the previous choice and the whole
   setting looked broken. Every earlier setting had masked this by also calling
-  something that notified.
+  something that notified. The one exception is `keepQuietly`, for what no open
+  screen is drawn from.
 - **Test the screen, not just the helper.** The category fold was unit-tested
   and its preview was widget-tested, and both passed while the feature did
   nothing on Home. A setting is only real if the screen it configures obeys it.
@@ -629,7 +648,6 @@ current configured paths rather than assume another user's home directory.
   Mixing Desk cannot draw dead channels — a channel that exists with nothing
   spent on it this period — because it receives only the active categories.
   `CategoryTones` already holds the full list; it just does not expose it.
-  Until then the desk's channel numbers skip.
 - **CSV/XLS import is slated for removal.** The user has asked for the whole
   import path to be carved out, along with the orphaned `csv_mappings`,
   `csv.user-mapping` and the dead `parser_definitions` table.
@@ -757,7 +775,8 @@ where this repository stands on each:
   alerts as notifications, including the ones a messaging app posts -- which
   keeps it clear of the declaration that most often blocks finance apps.
 - **Data safety: nothing collected, nothing shared,** and provably so. The
-  manifest declares `USE_BIOMETRIC`, `USE_FINGERPRINT` and a dynamic-receiver
+  manifest declares `USE_BIOMETRIC`, `USE_FINGERPRINT`, `POST_NOTIFICATIONS` and
+  `RECEIVE_BOOT_COMPLETED` (both for the one reminder) and a dynamic-receiver
   permission. There is no `INTERNET` permission and there must never be one.
 - **Privacy policy** is served from `site/` by `.github/workflows/pages.yml`
   at `/privacy.html`. It is deliberately not built from `docs/`, which this
