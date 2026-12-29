@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/theme.dart';
+import 'package:spendwise/features/review/alert_card.dart';
 import 'package:spendwise/features/review/review_inbox_screen.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
 
@@ -9,13 +10,17 @@ import 'package:spendwise/features/shell/spendwise_view_model.dart';
 /// away. If it was a real payment — which it usually is — there was nowhere
 /// to go.
 void main() {
-  Future<void> openInbox(WidgetTester tester, _Fake viewModel) async {
+  Future<void> openInbox(
+    WidgetTester tester,
+    _Fake viewModel, {
+    bool light = false,
+  }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: SpendWiseTheme.dark,
+        theme: light ? SpendWiseTheme.light : SpendWiseTheme.dark,
         home: Scaffold(body: ReviewInboxScreen(viewModel: viewModel)),
       ),
     );
@@ -26,12 +31,15 @@ void main() {
     tester,
   ) async {
     await openInbox(tester, _Fake());
-    expect(find.text('File all 2'), findsOneWidget);
-    expect(find.text('Drop all 2'), findsOneWidget);
+    expect(find.text('Are these payments?'), findsOneWidget);
+    expect(find.text('Yes, money out'), findsOneWidget);
+    expect(find.text('Yes, money in'), findsOneWidget);
+    expect(find.text('No, ignore both'), findsOneWidget);
+    expect(find.textContaining('Attach'), findsNothing);
     expect(find.textContaining('Read them first'), findsOneWidget);
   });
 
-  testWidgets('the two follow-up answers are one row of equal halves', (
+  testWidgets('the two ways of saying yes are one row of equal halves', (
     tester,
   ) async {
     // Stacked, the wider button read as the more important one purely because
@@ -40,10 +48,10 @@ void main() {
     await openInbox(tester, _Fake());
 
     final file = tester.getRect(
-      find.widgetWithText(OutlinedButton, 'File all 2'),
+      find.widgetWithText(FilledButton, 'Yes, money out'),
     );
     final drop = tester.getRect(
-      find.widgetWithText(OutlinedButton, 'Drop all 2'),
+      find.widgetWithText(FilledButton, 'Yes, money in'),
     );
 
     expect(
@@ -71,13 +79,9 @@ void main() {
     final viewModel = _Fake();
     await openInbox(tester, viewModel);
 
-    await tester.tap(find.text('File all 2'));
+    await tester.tap(find.text('Yes, money out'));
     await tester.pumpAndSettle();
-
-    // It asks the one thing it could not read, rather than guessing.
-    expect(find.text('Which way did the money go, for all 2?'), findsOneWidget);
-    await tester.tap(find.text('Money out'));
-    await tester.pumpAndSettle();
+    expect(find.text('Which account?'), findsNothing, reason: 'they have one');
 
     expect(tester.takeException(), isNull);
     final decision = viewModel.applied.single;
@@ -91,9 +95,7 @@ void main() {
   ) async {
     final viewModel = _Fake();
     await openInbox(tester, viewModel);
-    await tester.tap(find.text('File all 2'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Money in'));
+    await tester.tap(find.text('Yes, money in'));
     await tester.pumpAndSettle();
 
     expect(viewModel.applied.single.expense, isFalse);
@@ -101,10 +103,11 @@ void main() {
 
   testWidgets('backing out of the question files nothing', (tester) async {
     // A half-answered question must not become a decision.
-    final viewModel = _Fake();
+    final viewModel = _Fake()..stuck = true;
     await openInbox(tester, viewModel);
-    await tester.tap(find.text('File all 2'));
+    await tester.tap(find.text('Yes, money out'));
     await tester.pumpAndSettle();
+    expect(find.text('Which account?'), findsOneWidget);
 
     await tester.tapAt(const Offset(20, 20));
     await tester.pumpAndSettle();
@@ -116,10 +119,10 @@ void main() {
     final viewModel = _Fake();
     await openInbox(tester, viewModel);
 
-    await tester.tap(find.text('Drop all 2'));
+    await tester.tap(find.text('No, ignore both'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Which way'), findsNothing);
+    expect(find.textContaining('Which'), findsNothing);
     expect(viewModel.applied.single.kind, ReviewDecisionKind.dismissSource);
   });
 
@@ -132,11 +135,11 @@ void main() {
     final viewModel = _Fake();
     await openInbox(tester, viewModel);
 
-    await tester.tap(find.text('Drop all 2'));
+    await tester.tap(find.text('No, ignore both'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    expect(find.text('2 alerts settled.'), findsOneWidget);
+    expect(find.text('2 ignored.'), findsOneWidget);
     expect(find.text('Undo'), findsOneWidget);
   });
 
@@ -144,7 +147,7 @@ void main() {
     final viewModel = _Fake();
     await openInbox(tester, viewModel);
 
-    await tester.tap(find.text('Drop all 2'));
+    await tester.tap(find.text('No, ignore both'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     await tester.tap(find.text('Undo'));
@@ -159,20 +162,118 @@ void main() {
   testWidgets('an answer that is not destructive offers no Undo', (
     tester,
   ) async {
-    // Filing and attaching are undone by editing the entry they created,
-    // which the ledger already offers. Only dropping has no other way back.
-    final viewModel = _Fake();
+    // Filing is undone by editing the entry it created, which the ledger
+    // already offers. Only ignoring has no other way back.
+    final viewModel = _Fake()..files = true;
     await openInbox(tester, viewModel);
 
-    await tester.tap(find.text('File all 2'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Money out'));
+    await tester.tap(find.text('Yes, money out'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    expect(find.textContaining('settled.'), findsOneWidget);
+    expect(find.text('2 added to Wallet.'), findsOneWidget);
     expect(find.text('Undo'), findsNothing);
   });
+
+  testWidgets('where they went both ways, each is answered by itself', (
+    tester,
+  ) async {
+    final viewModel = _Fake()..raw = true;
+    await openInbox(tester, viewModel);
+    await tester.tap(find.text('Read them first'));
+    await tester.pumpAndSettle();
+    expect(find.text('Money out'), findsNWidgets(2));
+    await tester.ensureVisible(find.text('Money in').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Money in').last);
+    await tester.pumpAndSettle();
+
+    final decision = viewModel.applied.single;
+    expect(decision.kind, ReviewDecisionKind.fileAlerts);
+    expect(decision.alertIds, ['a2']);
+    expect(decision.expense, isFalse);
+    expect(find.text('Are these payments?'), findsOneWidget);
+  });
+
+  for (final light in [false, true]) {
+    testWidgets('it fits at twice the text, ${light ? 'light' : 'dark'}', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await openInbox(tester, _Fake(), light: light);
+      expect(tester.takeException(), isNull);
+      final out = tester.getRect(
+        find.widgetWithText(FilledButton, 'Yes, money out'),
+      );
+      final into = tester.getRect(
+        find.widgetWithText(FilledButton, 'Yes, money in'),
+      );
+      expect(out.bottom, lessThan(into.top), reason: 'one under the other');
+      expect(out.width, into.width);
+    });
+  }
+
+  testWidgets('a move that went to someone else is spent, with a way back', (
+    tester,
+  ) async {
+    final viewModel = _Moved();
+    await openInbox(tester, viewModel);
+    await tester.tap(find.byType(AlertCard));
+    await tester.pumpAndSettle();
+    expect(viewModel.corrected, isEmpty, reason: 'looking is not answering');
+    expect(find.text('One alert, up close'), findsOneWidget);
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('No, it went to someone else'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(viewModel.corrected.single.kind, TransactionKind.expense);
+    expect(viewModel.corrected.single.accountId, 'wallet');
+    expect(viewModel.corrected.single.rememberPayeeCategory, isNull);
+    expect(find.text('Now an expense.'), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(viewModel.corrected.last.kind, TransactionKind.transfer);
+    expect(viewModel.corrected.last.toAccountId, 'savings');
+  });
+}
+
+class _Moved extends _Fake {
+  @override
+  String? viewPreference(String key) => null;
+
+  final corrected = <TransactionCorrectionDraft>[];
+
+  @override
+  List<ReviewViewData> get reviews => const [];
+
+  @override
+  List<TransactionViewData> get transactions => [
+    TransactionViewData(
+      id: 'move',
+      title: 'Sample Person',
+      subtitle: '',
+      amount: const MoneyViewData(-50000),
+      kind: TransactionKind.transfer,
+      occurredAt: DateTime(2026, 9, 3),
+      category: 'Transfer',
+      accountId: 'wallet',
+      accountName: 'Wallet',
+      toAccountId: 'savings',
+      isReviewed: corrected.isNotEmpty,
+    ),
+  ];
+
+  @override
+  Future<void> correctTransaction(
+    String id,
+    TransactionCorrectionDraft draft,
+  ) async {
+    corrected.add(draft);
+    notifyListeners();
+  }
 }
 
 class _Fake extends ChangeNotifier implements SpendWiseAdvancedViewModel {
@@ -216,8 +317,39 @@ class _Fake extends ChangeNotifier implements SpendWiseAdvancedViewModel {
     waiting = {...statuses};
   }
 
+  /// Whether filing works, whether the alerts lack an account, and whether
+  /// the alerts themselves can be read.
+  bool files = false;
+  bool stuck = false;
+  bool raw = false;
+
+  AlertViewData _raw(String id) => AlertViewData(
+    id: id,
+    observedAt: DateTime(2026, 9, 3),
+    title: 'Wallet',
+    body: 'Amount Rs. 250 was processed.',
+    sourceLabel: 'Wallet',
+    packageName: 'pk.wallet',
+    status: 'review',
+    accountName: stuck ? null : 'Wallet',
+  );
+
   @override
-  List<TransactionViewData> get transactions => const [];
+  List<TransactionViewData> get transactions => [
+    if (files && applied.isNotEmpty)
+      for (final id in const ['a1', 'a2'])
+        TransactionViewData(
+          id: id,
+          title: 'Sample Shop',
+          subtitle: '',
+          amount: const MoneyViewData(-25000),
+          kind: TransactionKind.expense,
+          occurredAt: DateTime(2026, 9, 3),
+          category: 'Shopping',
+          accountId: 'wallet',
+          accountName: 'Wallet',
+        ),
+  ];
 
   @override
   List<AccountViewData> get accounts => const [
@@ -241,18 +373,22 @@ class _Fake extends ChangeNotifier implements SpendWiseAdvancedViewModel {
   ];
 
   @override
-  List<AlertViewData> get unroutedAlerts => const [];
+  List<AlertViewData> get unroutedAlerts => [if (stuck) _raw('a1')];
 
   @override
   List<AlertViewData> alerts({
     String? packageName,
     bool onlyUnresolved = true,
-  }) => const [];
+  }) => [
+    if (raw) ...[_raw('a1'), _raw('a2')],
+  ];
 
   @override
   Future<void> applyReviewDecision(ReviewDecision decision) async {
     applied.add(decision);
-    if (decision.kind == ReviewDecisionKind.dismissSource) waiting.clear();
+    if (files || decision.kind == ReviewDecisionKind.dismissSource) {
+      waiting.clear();
+    }
   }
 
   /// Review asks about loans coming home before it asks anything else, so

@@ -14,6 +14,7 @@ import '../../widgets/entry_mark.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
 import '../accounts/account_mark.dart';
+import '../accounts/account_sheets.dart' show addAccount;
 import '../capture/capture_state.dart';
 import '../settings/source_selection_screen.dart';
 import '../shell/spendwise_view_model.dart';
@@ -24,9 +25,14 @@ import '../transactions/transaction_details_screen.dart'
 import 'alert_card.dart';
 import 'review_rules.dart';
 
-/// What the ledger held at one moment: how many entries it has, and how much
-/// of the question being answered was still open.
-typedef _Reading = ({int entries, int waiting});
+/// What the ledger held at one moment: the entries in it, and what the
+/// question being answered had still open. An alert is kept with the status it
+/// had, which is what putting it back takes.
+typedef _Reading = ({
+  Set<String> entries,
+  int waiting,
+  Map<String, String> alerts,
+});
 
 /// Review as a place you go to, not a tab you live beside.
 class ReviewPage extends StatelessWidget {
@@ -154,6 +160,7 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
                       busyAction: applyingAction,
                       onApply: (action) => _apply(rule, action),
                       onAlternative: () => _alternative(rule),
+                      onOpen: () => _open(rule),
                     )
                   // The rest state waits until the answer has been read. An
                   // answer that clears the last question is the one most worth
@@ -212,32 +219,16 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
       return;
     }
 
-    // Asked one after another rather than one instead of another: filing needs
-    // both the account and the direction, and collecting only the direction
-    // was how the answer came to be applied with nothing to apply it to. The
-    // account goes first because it is the question that can turn out to have
-    // no answer at all, and finding that out afterwards wastes the other one.
     if (action.needsAccount) {
       final accountId = await _pickAccount();
       if (accountId == null || !mounted) return;
       decision = _answered(decision, accountId: accountId);
-    }
-    if (action.needsDirection) {
-      final expense = await _askDirection(rule);
-      if (expense == null || !mounted) return;
-      decision = _answered(decision, expense: expense);
     }
     if (action.needsCategory) {
       final category = await _pickCategory();
       if (category == null || !mounted) return;
       decision = _answered(decision, category: category);
     }
-
-    // Captured before the change, because afterwards there is no query that
-    // can tell which rows this particular answer touched.
-    final undo = decision.kind == ReviewDecisionKind.dismissSource
-        ? widget.viewModel.uiUnresolvedAlertStatuses(decision.packageName)
-        : null;
 
     // What the rule covers is what the answer is meant to settle; what the
     // ledger managed is a different number, and it is the one the user is
@@ -256,17 +247,18 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
           : _Exit.settled;
     });
     try {
-      await widget.viewModel.uiApplyReviewDecision(decision);
+      final model = widget.viewModel;
+      await model.uiApplyReviewDecision(decision);
+      var after = _read(decision);
+      if (action.files &&
+          after.entries.length - before.entries.length < before.waiting) {
+        // The ledger sets aside what it still could not read. That was not
+        // the answer given, so the question about it stands.
+        await model.uiRestoreAlerts(before.alerts);
+        after = _read(decision);
+      }
       if (!mounted) return;
-      _show(
-        _Receipt(
-          count: _settledBetween(decision, before, _read(decision)),
-          of: before.waiting,
-          mark: _markFor(decision),
-          lesson: widget.viewModel.uiTakeCategoryLesson(),
-          undo: undo != null && undo.isNotEmpty ? undo : null,
-        ),
-      );
+      _show(_receiptFor(decision, before, after, model.uiTakeCategoryLesson()));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -277,8 +269,47 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
         setState(() {
           applying = null;
           applyingAction = null;
+          // Still being asked about what is left, so with one of those.
+          if (_queue.any((it) => it.id == rule.id)) _sample = null;
         });
       }
+    }
+  }
+
+  /// "No, it went to someone else", about one move: money that was spent.
+  Future<void> _spend(TransactionViewData was) async {
+    final model = widget.viewModel;
+    Future<void> correct(TransactionKind kind, String category) =>
+        model.uiCorrectTransaction(
+          was.id,
+          TransactionCorrectionDraft(
+            kind: kind,
+            category: category,
+            accountId: was.accountId,
+            toAccountId: was.toAccountId,
+            // Says nothing about where this name is filed.
+            rememberPayeeCategory: null,
+          ),
+        );
+    setState(() => _exit = _Exit.settled);
+    final spent = model.uiGuessCategory(was.title, TransactionKind.expense);
+    try {
+      await correct(TransactionKind.expense, spent ?? 'Other');
+      if (!mounted) return;
+      _show(
+        _Receipt(
+          text: 'Now an expense.',
+          mark: _markFor(
+            const ReviewDecision(kind: ReviewDecisionKind.redirect),
+          ),
+          undo: () => correct(TransactionKind.transfer, was.category),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(failureText('Could not apply that', error))),
+      );
     }
   }
 
@@ -300,20 +331,18 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
     }
     final dropped = decision.kind == ReviewDecisionKind.dismissSource;
     return (size) => Icon(
-      dropped ? Icons.delete_outline_rounded : Icons.check_circle_rounded,
+      dropped ? Icons.visibility_off_outlined : Icons.check_circle_rounded,
       size: size,
       color: dropped ? SpendWiseColors.dim : SpendWiseColors.keep,
     );
   }
 
   /// One question answered, folded back into the decision. Every other field
-  /// is carried through: a rule that needs two answers would otherwise lose
-  /// the first one to the second, and an alert answer that loses its package
-  /// name stops naming the alerts it is about.
+  /// is carried through: an alert answer that loses its package name stops
+  /// naming the alerts it is about.
   ReviewDecision _answered(
     ReviewDecision decision, {
     String? accountId,
-    bool? expense,
     String? category,
   }) => ReviewDecision(
     kind: decision.kind,
@@ -321,46 +350,112 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
     alertIds: decision.alertIds,
     packageName: decision.packageName,
     accountId: accountId ?? decision.accountId,
-    expense: expense ?? decision.expense,
+    expense: decision.expense,
     category: category ?? decision.category,
   );
 
   /// One reading of the ledger. Taken either side of an answer, the difference
   /// between two of them is what the answer did, which is not always what it
   /// was asked to do.
-  _Reading _read(ReviewDecision decision) => (
-    entries: widget.viewModel.transactions.length,
-    waiting: switch (decision.kind) {
+  _Reading _read(ReviewDecision decision) {
+    final model = widget.viewModel;
+    final raw = switch (decision.kind) {
       ReviewDecisionKind.fileAlerts ||
       ReviewDecisionKind.routeAlerts ||
-      ReviewDecisionKind.dismissSource =>
-        widget.viewModel.uiUnresolvedAlertStatuses(decision.packageName).length,
-      _ =>
-        widget.viewModel.transactions
-            .where(
-              (item) =>
-                  decision.transactionIds.contains(item.id) && !item.isReviewed,
-            )
-            .length,
-    },
-  );
+      ReviewDecisionKind.dismissSource => {
+        for (final MapEntry(:key, :value)
+            in model.uiUnresolvedAlertStatuses(decision.packageName).entries)
+          if (decision.alertIds.isEmpty || decision.alertIds.contains(key))
+            key: value,
+      },
+      _ => null,
+    };
+    return (
+      entries: {for (final item in model.transactions) item.id},
+      alerts: raw ?? const {},
+      waiting:
+          raw?.length ??
+          model.transactions
+              .where(
+                (item) =>
+                    decision.transactionIds.contains(item.id) &&
+                    !item.isReviewed,
+              )
+              .length,
+    );
+  }
 
-  /// What an answer settled, in the terms that answer was given in.
+  /// What an answer did, in the terms it was given in.
   ///
-  /// Filing and attaching are judged by what they wrote, not by how much of
-  /// the inbox they emptied: an alert whose amount is still unreadable is
-  /// marked read-and-ignored rather than left waiting, so an inbox that empties
-  /// is no evidence at all that anything reached the ledger. Everything else
-  /// settles by leaving the queue, which is exactly what it promised to do.
-  int _settledBetween(
+  /// Filing is judged by what it wrote, not by how much of the inbox it
+  /// emptied. Everything else settles by leaving the queue, which is exactly
+  /// what it promised to do.
+  _Receipt _receiptFor(
     ReviewDecision decision,
     _Reading before,
     _Reading after,
-  ) => switch (decision.kind) {
-    ReviewDecisionKind.fileAlerts || ReviewDecisionKind.routeAlerts =>
-      (after.entries - before.entries).clamp(0, before.waiting),
-    _ => (before.waiting - after.waiting).clamp(0, before.waiting),
-  };
+    CategoryLesson? lesson,
+  ) {
+    final gone = (before.waiting - after.waiting).clamp(0, before.waiting);
+    final mark = _markFor(decision);
+    switch (decision.kind) {
+      case ReviewDecisionKind.dismissSource:
+        return _Receipt(
+          text: gone == 0 ? 'Nothing to ignore.' : '$gone ignored.',
+          mark: gone == 0 ? null : mark,
+          undo: gone == 0
+              ? null
+              : () => widget.viewModel.uiRestoreAlerts(before.alerts),
+        );
+      case ReviewDecisionKind.fileAlerts || ReviewDecisionKind.routeAlerts:
+        final added = widget.viewModel.transactions
+            .where((item) => !before.entries.contains(item.id))
+            .toList();
+        final names = {for (final item in added) item.accountName};
+        final where = names.length == 1 && names.single.isNotEmpty
+            ? ' to ${names.single}'
+            : '';
+        final there = gone - added.length;
+        final left = after.waiting;
+        return _Receipt(
+          text: [
+            if (added.isNotEmpty)
+              '${added.length} added$where.'
+            else if (left > 0)
+              'Nothing added.',
+            // Two alerts about one payment are one entry.
+            if (there > 0)
+              there == 1
+                  ? '1 was in your ledger already.'
+                  : '$there were in your ledger already.',
+            if (left > 0)
+              left == 1
+                  ? '1 could not be read, so it is still here.'
+                  : '$left could not be read, so they are still here.',
+          ].join(' '),
+          mark: gone == 0 ? null : mark,
+          slow: left > 0 || there > 0,
+        );
+      default:
+        final settled = gone == 0
+            ? 'Nothing settled.'
+            : gone < before.waiting
+            ? '$gone of ${before.waiting} alerts settled.'
+            : gone == 1
+            ? '1 alert settled.'
+            : '$gone alerts settled.';
+        final taught = gone > 0 && gone == before.waiting
+            ? lesson?.merchant
+            : null;
+        return _Receipt(
+          text: taught == null
+              ? settled
+              : '$settled ${categoryLessonSentence(lesson!)}',
+          mark: gone == 0 ? null : mark,
+          slow: lesson != null,
+        );
+    }
+  }
 
   /// Holds long enough to be read and to be taken back. Shorter when there is
   /// nothing to take back and nothing new to learn from it.
@@ -368,7 +463,7 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
     HapticFeedback.lightImpact();
     _receiptTimer?.cancel();
     _receiptTimer = Timer(
-      next.undo == null && next.lesson == null
+      next.undo == null && !next.slow
           ? const Duration(milliseconds: 1400)
           : const Duration(seconds: 4),
       _clearReceipt,
@@ -382,11 +477,11 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
   }
 
   Future<void> _undo() async {
-    final statuses = receipt?.undo;
-    if (statuses == null) return;
+    final undo = receipt?.undo;
+    if (undo == null) return;
     _clearReceipt();
     try {
-      await widget.viewModel.uiRestoreAlerts(statuses);
+      await undo();
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -410,6 +505,19 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
       }
       return;
     }
+    final moved = rule.primary.decision.transactionIds;
+    if (rule.id == 'transfer' && moved.length == 1) {
+      final item = widget.viewModel.transactions
+          .where((item) => item.id == moved.single)
+          .firstOrNull;
+      if (item != null) unawaited(_spend(item));
+      return;
+    }
+    _open(rule);
+  }
+
+  /// Everything the question is about, to be looked at. Changes nothing.
+  void _open(ReviewRule rule) {
     if (rule.opensAlertReader) {
       _showAlerts(rule);
       return;
@@ -578,14 +686,41 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
                   final alert = alerts[index - 1];
                   return Padding(
                     padding: const EdgeInsets.only(top: 12),
-                    child: AlertCard(
-                      sample: AlertSample.ofAlert(alert),
-                      viewModel: widget.viewModel,
-                      note: [
-                        _status(alert),
-                        if (alert.reason case final why? when why.isNotEmpty)
-                          why,
-                      ].join('. '),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AlertCard(
+                          sample: AlertSample.ofAlert(alert),
+                          viewModel: widget.viewModel,
+                          note: [
+                            _status(alert),
+                            if (alert.reason case final why?
+                                when why.isNotEmpty)
+                              why,
+                          ].join('. '),
+                        ),
+                        // Where they went different ways, one answer cannot
+                        // be given for all of them.
+                        if (alerts.length > 1)
+                          Wrap(
+                            alignment: WrapAlignment.end,
+                            children: [
+                              for (final action in rule.actions)
+                                if (action.files)
+                                  TextButton(
+                                    onPressed: () {
+                                      Navigator.pop(sheetContext);
+                                      _apply(rule, _about(action, alert));
+                                    },
+                                    child: Text(
+                                      action.decision.expense
+                                          ? 'Money out'
+                                          : 'Money in',
+                                    ),
+                                  ),
+                            ],
+                          ),
+                      ],
                     ),
                   );
                 },
@@ -627,70 +762,33 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
     );
   }
 
-  /// The one thing the parser could not read. Everything else about these
-  /// alerts -- the amount, who it was with, the reference -- it already has.
-  Future<bool?> _askDirection(ReviewRule rule) => showModalBottomSheet<bool>(
-    context: context,
-    showDragHandle: true,
-    useSafeArea: true,
-    builder: (sheetContext) => SafeArea(
-      top: false,
-      minimum: const EdgeInsets.fromLTRB(
-        SpendWiseTheme.gutter,
-        0,
-        SpendWiseTheme.gutter,
-        20,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            rule.count == 1
-                ? 'Which way did the money go?'
-                : 'Which way did the money go, for all ${rule.count}?',
-            style: SpendWiseType.title,
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'SpendWise read the amount but not the direction.',
-            style: SpendWiseType.body,
-          ),
-          const SizedBox(height: 22),
-          PrimaryAction(
-            label: 'Money out',
-            onPressed: () => Navigator.pop(sheetContext, true),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton(
-              onPressed: () => Navigator.pop(sheetContext, false),
-              child: const Text('Money in'),
-            ),
-          ),
-        ],
-      ),
+  /// [action], for one alert of the pile.
+  ReviewAction _about(ReviewAction action, AlertViewData alert) => ReviewAction(
+    label: action.label,
+    needsAccount: alert.accountName == null,
+    decision: ReviewDecision(
+      kind: action.decision.kind,
+      packageName: action.decision.packageName,
+      expense: action.decision.expense,
+      alertIds: [alert.id],
     ),
   );
 
-  Future<String?> _pickAccount() {
+  Future<String?> _pickAccount() async {
     // Never the cash pocket. These are bank alerts looking for somewhere to
     // land, and cash is the one account no alert can belong to -- offering it
     // to somebody who has added nothing else files their bank's money into
     // their pocket, silently and wrongly.
-    final accounts = widget.viewModel.accounts
+    List<AccountViewData> own() => widget.viewModel.accounts
         .where((item) => !item.isCash)
         .toList(growable: false);
+    final accounts = own();
     if (accounts.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Add an account first. There is nowhere to file these.',
-          ),
-        ),
-      );
-      return Future.value();
+      final add = await _offerAccount();
+      if (add != true || !mounted) return null;
+      await addAccount(context, widget.viewModel);
+      // Added for this, so it is the answer. None if they thought better.
+      return own().firstOrNull?.id;
     }
     return showModalBottomSheet<String>(
       context: context,
@@ -734,6 +832,39 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
       ),
     );
   }
+
+  Future<bool?> _offerAccount() => showModalBottomSheet<bool>(
+    context: context,
+    showDragHandle: true,
+    useSafeArea: true,
+    builder: (sheetContext) => SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(
+        SpendWiseTheme.gutter,
+        0,
+        SpendWiseTheme.gutter,
+        20,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Which account?', style: SpendWiseType.title),
+          const SizedBox(height: 6),
+          Text(
+            'There is none yet. Add the one this money moved in, and it goes '
+            'there.',
+            style: SpendWiseType.body,
+          ),
+          const SizedBox(height: 22),
+          PrimaryAction(
+            label: 'Add an account',
+            onPressed: () => Navigator.pop(sheetContext, true),
+          ),
+        ],
+      ),
+    ),
+  );
 
   Future<String?> _pickCategory() =>
       pickCategory(context, viewModel: widget.viewModel);
@@ -926,6 +1057,7 @@ class _Question extends StatelessWidget {
     required this.busyAction,
     required this.onApply,
     required this.onAlternative,
+    required this.onOpen,
   });
 
   final ReviewRule rule;
@@ -937,6 +1069,7 @@ class _Question extends StatelessWidget {
   final ReviewAction? busyAction;
   final void Function(ReviewAction action) onApply;
   final VoidCallback onAlternative;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -965,7 +1098,7 @@ class _Question extends StatelessWidget {
                       busyAction == null &&
                           rule.alternative != null &&
                           !rule.primary.needsCost
-                      ? onAlternative
+                      ? onOpen
                       : null,
                   child: AlertCard(
                     sample: sample,
@@ -1028,37 +1161,44 @@ class _Question extends StatelessWidget {
 
   List<Widget> _answers(BuildContext context) {
     final busy = busyAction;
-    final others = [
-      for (final action in rule.actions.skip(1))
+    final twoWays = rule.twoWays;
+    Widget yes(ReviewAction action) => PrimaryAction(
+      label: action.label,
+      busy: busy == action,
+      onPressed: busy == null ? () => onApply(action) : null,
+    );
+    // Two ways of saying yes are one size, so neither looks likelier. Past a
+    // large text size a half is too narrow for either, and they stack.
+    final beside = MediaQuery.textScalerOf(context).scale(10) < 13;
+    return [
+      if (twoWays && beside)
+        FilledButtonTheme(
+          data: FilledButtonThemeData(
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ).merge(FilledButtonTheme.of(context).style),
+          ),
+          child: Row(
+            children: [
+              Expanded(child: yes(rule.actions[0])),
+              const SizedBox(width: 10),
+              Expanded(child: yes(rule.actions[1])),
+            ],
+          ),
+        )
+      else ...[
+        yes(rule.primary),
+        if (twoWays) ...[const SizedBox(height: 10), yes(rule.actions[1])],
+      ],
+      for (final action in rule.actions.skip(twoWays ? 2 : 1)) ...[
+        const SizedBox(height: 10),
         _SecondaryAction(
           action: action,
           busy: busy == action,
           enabled: busy == null,
           onPressed: onApply,
         ),
-    ];
-    // Two follow-ups share a row at equal width: stacked, the longer label
-    // reads as the more important one. Past a large text size a half is too
-    // narrow for either, and they stack after all.
-    final paired =
-        others.length == 2 && MediaQuery.textScalerOf(context).scale(10) < 14;
-    return [
-      PrimaryAction(
-        label: rule.primary.label,
-        busy: busy == rule.primary,
-        onPressed: busy == null ? () => onApply(rule.primary) : null,
-      ),
-      if (paired) ...[
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(child: others.first),
-            const SizedBox(width: 10),
-            Expanded(child: others.last),
-          ],
-        ),
-      ] else
-        for (final other in others) ...[const SizedBox(height: 10), other],
+      ],
       if (rule.alternative case final alternative?) ...[
         const SizedBox(height: 4),
         TextButton(
@@ -1193,41 +1333,19 @@ class _Pile extends StatelessWidget {
 
 /// What an answer did, counted from the ledger rather than assumed.
 class _Receipt {
-  const _Receipt({
-    required this.count,
-    required this.of,
-    required this.mark,
-    this.lesson,
-    this.undo,
-  });
+  const _Receipt({required this.text, this.mark, this.slow = false, this.undo});
 
-  final int count;
+  final String text;
 
-  /// What the question covered. Usually [count]; when it is not, the
-  /// shortfall is stated instead of rounded up.
-  final int of;
+  /// Where they went: the account, the category, or that it is done. Null
+  /// when nothing went anywhere.
+  final Widget Function(double size)? mark;
 
-  /// Where they went: the account, the category, or that it is done.
-  final Widget Function(double size) mark;
+  /// Says more than that it is done, so it stays long enough to be read.
+  final bool slow;
 
-  /// What the answer taught, when it taught anything. A correction that
-  /// changes what the app will do next should not do it silently.
-  final CategoryLesson? lesson;
-
-  /// What "drop" hid, so it can be put back. Null for answers that are not
-  /// destructive: filing and attaching are undone by editing the entry they
-  /// created, which the ledger already offers.
-  final Map<String, String>? undo;
-
-  String get text {
-    if (count == 0) return 'Nothing settled.';
-    if (count < of) return '$count of $of alerts settled.';
-    final settled = count == 1 ? '1 alert settled.' : '$count alerts settled.';
-    final lesson = this.lesson;
-    return lesson == null || lesson.merchant == null
-        ? settled
-        : '$settled ${categoryLessonSentence(lesson)}';
-  }
+  /// The way back, for the answers that leave no entry to correct instead.
+  final Future<void> Function()? undo;
 }
 
 /// The receipt while another question is already up: it borrows the line
@@ -1241,7 +1359,10 @@ class _ReceiptLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      if (receipt.count > 0) ...[receipt.mark(24), const SizedBox(width: 10)],
+      if (receipt.mark case final mark?) ...[
+        mark(24),
+        const SizedBox(width: 10),
+      ],
       Expanded(
         child: Semantics(
           liveRegion: true,
@@ -1273,8 +1394,8 @@ class _LastReceipt extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (receipt.count > 0) ...[
-          receipt.mark(56),
+        if (receipt.mark case final mark?) ...[
+          mark(56),
           const SizedBox(height: 26),
         ],
         Semantics(
@@ -1305,9 +1426,7 @@ class _SecondaryAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = action.destructive
-        ? SpendWiseColors.spend
-        : SpendWiseColors.fg;
+    final tone = SpendWiseColors.fg;
     return OutlinedButton(
       onPressed: enabled ? () => onPressed(action) : null,
       style: OutlinedButton.styleFrom(

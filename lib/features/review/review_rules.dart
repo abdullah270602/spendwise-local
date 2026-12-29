@@ -14,9 +14,8 @@ import '../shell/spendwise_view_model.dart';
 /// One answer a rule offers.
 ///
 /// The requirements live here rather than on the rule because a rule can offer
-/// several answers that need different things: attaching alerts to an account
-/// needs an account, filing them as transactions needs a direction, and
-/// dropping them needs nothing. Hanging those flags off the rule forced every
+/// several answers that need different things: filing alerts may need an
+/// account, and ignoring them needs nothing. Hanging those flags off the rule forced every
 /// answer to share one set, which is why the rule that most needed a second
 /// answer could not have one.
 class ReviewAction {
@@ -25,9 +24,7 @@ class ReviewAction {
     required this.decision,
     this.needsAccount = false,
     this.needsCategory = false,
-    this.needsDirection = false,
     this.needsCost = false,
-    this.destructive = false,
   });
 
   final String label;
@@ -37,18 +34,11 @@ class ReviewAction {
   final bool needsAccount;
   final bool needsCategory;
 
-  /// The action cannot run until the user says which way the money went. The
-  /// parser read everything else; this is the half it could not.
-  final bool needsDirection;
-
   /// The answer is a figure, asked for by the sheet that asks it everywhere
   /// else. That sheet saves it, and offers the way back.
   final bool needsCost;
 
-  /// Throws evidence away, so it is drawn last and quietest. It is still a
-  /// real answer -- a rule that only offers destruction is not offering a
-  /// choice, and a rule that hides it forces the user to file spam.
-  final bool destructive;
+  bool get files => decision.kind == ReviewDecisionKind.fileAlerts;
 }
 
 class ReviewRule {
@@ -95,6 +85,11 @@ class ReviewRule {
   final List<ReviewAction> actions;
 
   ReviewAction get primary => actions.first;
+
+  /// Whether the first two answers are two ways of saying yes, so neither may
+  /// look like the likelier one.
+  bool get twoWays =>
+      actions.length > 1 && actions[0].files && actions[1].files;
 
   /// Set when the rule is about raw alerts rather than parsed transactions,
   /// so the screen can offer to open the alerts themselves. A rule the user
@@ -330,7 +325,9 @@ List<ReviewRule> buildReviewRules({
             : 'Did you send these to yourself?',
         claim: 'Money moved between accounts you own. Not spending.',
         evidence: _sampleTitles(ownMoves),
-        alternative: 'Some went to someone else',
+        alternative: ownMoves.length == 1
+            ? 'No, it went to someone else'
+            : 'Some went to someone else',
         actions: [
           ReviewAction(
             label: ownMoves.length == 1
@@ -496,50 +493,37 @@ List<ReviewRule> buildReviewRules({
         // The line above already says how many, and from where.
         ask: one ? 'Is this a payment?' : 'Are these payments?',
         claim: one
-            ? 'This never reached your ledger.'
-            : 'These never reached your ledger.',
+            ? 'It is not in your ledger yet.'
+            : 'They are not in your ledger yet.',
         evidence: stuck.isNotEmpty
             ? _trim(stuck.first.body)
             : _reasonOnly(review.description),
         alternative: 'Read $them first',
         alertPackage: package.isEmpty ? null : package,
         readableAlerts: count,
-        // Three answers, always the same three, in the order a person would
-        // try them. Attaching an account is first because it is the fix that
-        // also teaches SpendWise where the app's future alerts belong.
+        // Three answers to the question above, always the same three. The way
+        // the money went is the half the parser could not read; where an
+        // alert says it itself, the alert wins.
         actions: [
-          ReviewAction(
-            label: one
-                ? 'Attach it to an account'
-                : 'Attach all $count to an account',
-            needsAccount: true,
-            decision: ReviewDecision(
-              kind: ReviewDecisionKind.routeAlerts,
-              alertIds: [for (final alert in stuck) alert.id],
-              packageName: package,
+          for (final out in const [true, false])
+            ReviewAction(
+              label: out ? 'Yes, money out' : 'Yes, money in',
+              // Filing writes an entry, and an entry that belongs to no
+              // account reaches no balance, so the ledger will not store one.
+              // Asked only when an alert never found its own.
+              needsAccount: stuck.isNotEmpty,
+              decision: ReviewDecision(
+                kind: ReviewDecisionKind.fileAlerts,
+                packageName: package,
+                expense: out,
+              ),
             ),
-          ),
           ReviewAction(
-            // Verb first, and the two follow-ups are the same shape so they
-            // can share a row without one looking like the important one.
-            label: one ? 'File it' : 'File all $count',
-            // Filing writes an entry, and an entry that belongs to no account
-            // reaches no balance -- the ledger will not store one. So when any
-            // of these alerts never found an account, the direction alone is
-            // half an answer: the ledger skipped every one of them and the
-            // screen still said they were settled. Asked only when it is
-            // genuinely missing, because the alerts of an app that already has
-            // an account need no second question.
-            needsAccount: stuck.isNotEmpty,
-            needsDirection: true,
-            decision: ReviewDecision(
-              kind: ReviewDecisionKind.fileAlerts,
-              packageName: package,
-            ),
-          ),
-          ReviewAction(
-            label: one ? 'Drop it' : 'Drop all $count',
-            destructive: true,
+            label: switch (count) {
+              1 => 'No, ignore it',
+              2 => 'No, ignore both',
+              _ => 'No, ignore all $count',
+            },
             decision: ReviewDecision(
               kind: ReviewDecisionKind.dismissSource,
               packageName: package,

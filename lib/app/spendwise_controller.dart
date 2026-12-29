@@ -608,7 +608,7 @@ final class SpendWiseController extends ChangeNotifier
       title:
           '${source.count} unread alert${source.count == 1 ? '' : 's'} from $app',
       description: source.needsAccount
-          ? 'These are not linked to an account yet, so nothing from $app reaches your ledger. Attach it to an account to capture them.'
+          ? 'These are not linked to an account yet, so nothing from $app reaches your ledger.'
           : '${source.reason ?? 'SpendWise could not read these as transactions.'} If $app does not send payment alerts, dismiss them.',
       transactions: const [],
     );

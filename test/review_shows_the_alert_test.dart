@@ -53,7 +53,7 @@ void main() {
     await tester.tapAt(const Offset(180, 30));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Drop all 2'));
+    await tester.tap(find.text('No, ignore both'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     // Still the same alert on its way out, whatever the ledger says by now.
@@ -63,7 +63,7 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(AlertCard), findsNothing);
-    expect(find.text('2 alerts settled.'), findsOneWidget);
+    expect(find.text('2 ignored.'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
   });

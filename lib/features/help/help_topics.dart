@@ -240,26 +240,27 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'Looking closer at a group shows the individual entries, where '
         'swiping right confirms, swiping left deletes, and tapping opens '
         'the entry with the alert it came from, word for word.\n\n'
-        'Everything one app failed to deliver is a single question, '
-        'whichever way it failed, and it always offers the same three '
-        'answers. Attach them to an account, for alerts that read as money '
-        'but named a bank SpendWise does not know. File them as '
-        'transactions, saying which way the money went and which account it '
-        'landed in, for alerts it could not read at all: usually real '
-        'payments it read the amount of but not the direction. Or drop '
-        'them, for the ones that were never transactions: a promotion, a '
-        'balance notice, a delivery text.\n\n'
+        'Everything one app failed to deliver is a single question: "Are '
+        'these payments?" It always has the same three answers. "Yes, money '
+        'out" and "Yes, money in" write them down that way; where an alert '
+        'says itself which way it went, the alert wins. It asks which '
+        'account only when an alert never said, and if you have none it '
+        'offers to add one. "No, ignore both" is for the ones that were '
+        'never payments: a promotion, a balance notice, a delivery text. '
+        'Where some went out and others came in, "Read them first" shows '
+        'every alert with its own Money out and Money in.\n\n'
         'A payment in another currency is a question too: "What did this USD '
         '20 cost?", because the alert does not say what it took from your '
         'account. "Add cost" asks for the amount. "I don\'t know yet" takes '
         'it out of Review for good, and it goes on waiting in Ledger and on '
         'its account.\n\n'
-        'Dropping offers Undo for a few seconds. Nothing is erased either '
-        'way: a dropped alert is set aside, not deleted.\n\n'
-        'What the answer reports is counted, not assumed. If some of the '
-        'alerts could not be read even after you said which way the money '
-        'went, it says so, as in "3 of 5 settled", rather than claiming all '
-        'five.',
+        'Ignoring offers Undo for a few seconds. Nothing is erased either '
+        'way: an ignored alert is set aside, not deleted. A single transfer '
+        'you say went to someone else becomes an expense, with Undo too.\n\n'
+        'What the answer reports is counted, not assumed, as in "2 added to '
+        'Everyday". An alert that could not be read even after you said '
+        'which way the money went is not lost: it says so, and the question '
+        'about it stays.',
     body: () => [
       const HelpProse(
         'One question at a time. Ten alerts uncertain for the same reason are '
@@ -281,21 +282,21 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         caption: 'Right confirms, left deletes. A tap opens the entry.',
         child: SwipeDemo(),
       ),
-      const HelpHeading('Alerts that never arrived'),
+      const HelpHeading('Alerts it could not read'),
       const HelpStep(
         index: 1,
-        title: 'Attach',
-        detail: 'It read the money but not the account. Say which one.',
+        title: 'Yes, money out',
+        detail: 'Written down as spending. It asks the account if it must.',
       ),
       const HelpStep(
         index: 2,
-        title: 'File',
-        detail: 'A real payment in new wording. Say which way it went.',
+        title: 'Yes, money in',
+        detail: 'Written down as income.',
       ),
       const HelpStep(
         index: 3,
-        title: 'Drop',
-        detail: 'It was never a transaction. Undo waits a few seconds.',
+        title: 'No, ignore it',
+        detail: 'It was never a payment. Undo waits a few seconds.',
       ),
     ],
   ),

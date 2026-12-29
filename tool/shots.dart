@@ -1475,8 +1475,8 @@ void supportingShots() {
       await tester.pumpAndSettle();
       await tap(tester, find.text('Later'));
       await shot.save('-3');
-      await tester.ensureVisible(find.text('Drop all 2'));
-      await tap(tester, find.text('Drop all 2'));
+      await tester.ensureVisible(find.text('No, ignore both'));
+      await tap(tester, find.text('No, ignore both'));
       await shot.save('-4');
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
@@ -1507,7 +1507,7 @@ void supportingShots() {
         await roll('later');
         await tester.tap(find.text('Later'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Drop all 2'));
+        await tester.tap(find.text('No, ignore both'));
         await roll('drop');
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
