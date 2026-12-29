@@ -901,10 +901,13 @@ final class SpendWiseController extends ChangeNotifier
   }
 
   @override
-  void keepQuietly(String key, String value) {
+  bool keepQuietly(String key, String value) {
+    // Somebody who has just erased everything is not to find any of it kept.
+    if (!onboardingComplete) return false;
     if (_ledger.viewPreference(key) != value) {
       _ledger.setViewPreference(key, value);
     }
+    return true;
   }
 
   @override

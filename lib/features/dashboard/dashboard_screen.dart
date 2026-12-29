@@ -22,6 +22,7 @@ import 'currency_strip.dart';
 import 'home_categories.dart';
 import 'home_savings.dart';
 import 'coins/home_coins.dart';
+import 'coins/home_stood.dart';
 import 'month_view.dart';
 import 'month_trail.dart';
 
@@ -81,6 +82,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final figures = homeFigures(viewModel, now: now, currency: currency);
     final anything =
         figures.received != 0 || figures.spent != 0 || figures.exchanged != 0;
+    if (!anything) HomeStood.forget(viewModel, currency);
     final categoryStyle = HomeCategories.fromId(
       viewModel.uiViewPreference('home_categories'),
     );
@@ -156,6 +158,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     height: height,
                     loans: loansIn(viewModel, figures),
                     memory: viewModel,
+                    stretch: _stretch(period, figures),
                     named: several,
                     marked: currency != home,
                   ),
@@ -303,6 +306,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ],
     ),
   );
+
+  /// What the stretch of time is known by when Home is looked at again.
+  static String _stretch(HomePeriod period, HomeFigures figures) =>
+      switch (period.kind) {
+        HomePeriodKind.calendarMonth || HomePeriodKind.dayRange =>
+          '${period.encode()} '
+              '${figures.from.toIso8601String().substring(0, 10)}',
+        _ => period.encode(),
+      };
 
   /// The stretch of time joined to the words before it: " in December".
   static String _within(HomePeriod period, String month) =>

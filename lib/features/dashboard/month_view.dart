@@ -25,9 +25,10 @@ class MonthView {
     required this.height,
     this.loans = const {},
     this.memory,
+    String? stretch,
     this.named = false,
     this.marked = false,
-  });
+  }) : stretch = stretch ?? '${figures.from}';
 
   final HomeFigures figures;
 
@@ -47,6 +48,10 @@ class MonthView {
   /// Whose month this is. A picture that comes back to the same one goes on
   /// from what it last showed.
   final Object? memory;
+
+  /// Which stretch of time this is. A month is a new one when it begins; the
+  /// last thirty days are the same ones tomorrow.
+  final String stretch;
 
   /// Whether the figure at the top says which currency it is, because there is
   /// more than one it could be; and whether every other does too, because this
@@ -135,5 +140,6 @@ class MonthView {
 
   /// Whether there is anything to divide. Asked of the period, never of the
   /// day.
-  bool get hasShare => figures.received > 0 || figures.exchanged < 0;
+  bool get hasShare => sharedBy(on(null));
+  bool sharedBy(MonthSum at) => at.received > 0 || at.exchanged < 0;
 }

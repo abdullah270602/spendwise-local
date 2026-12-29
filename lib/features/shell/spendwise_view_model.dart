@@ -679,8 +679,9 @@ abstract class QuietLedger {
   /// Deletes [id] at once, and hands back what tells the screens.
   VoidCallback deleteQuietly(String id);
 
-  /// Keeps a view preference that nothing on the screen is drawn from.
-  void keepQuietly(String key, String value);
+  /// Keeps a view preference that nothing on the screen is drawn from, and
+  /// says whether it did.
+  bool keepQuietly(String key, String value);
 }
 
 /// Undoes the change that handed it back.
@@ -933,13 +934,10 @@ extension SpendWiseAdvancedAccess on SpendWiseViewModel {
   }
 
   /// Whether [value] was kept.
-  bool uiKeepQuietly(String key, String value) {
-    if (this case final QuietLedger ledger) {
-      ledger.keepQuietly(key, value);
-      return true;
-    }
-    return false;
-  }
+  bool uiKeepQuietly(String key, String value) => switch (this) {
+    final QuietLedger ledger => ledger.keepQuietly(key, value),
+    _ => false,
+  };
 
   List<AlertViewData> uiAlerts({
     String? packageName,
