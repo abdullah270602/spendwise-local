@@ -332,9 +332,9 @@ Notification sources | 42,865 | 15.5 500 ffedf3f2
 None attached | 42,885 | 13.0 400 ff8a9a9c
 Remove account | 42,927 | 15.5 500 ffff8a62
 === review 1.0
-Nothing has been captured. | 24,182 | 28.0 600 ffedf3f2
-Turn on notification access and SpendWise will start reading your bank alerts. | 24,258 | 14.5 400 ff8a9a9c
-Turn on notification access | 48,336 | 15.0 600 ffedf3f2
+Nothing has been captured. | 24,100 | 28.0 600 ffedf3f2
+Turn on notification access and SpendWise will start reading your bank alerts. | 24,176 | 14.5 400 ff8a9a9c
+Turn on notification access | 48,254 | 15.0 600 ffedf3f2
 Review | 24,14 | 20.0 700 ffedf3f2
 === by hand 1.0
 0 | 24,0 | 54.0 600 ff2a373a
@@ -778,9 +778,9 @@ Notification sources | 42,1269 | 15.5 500 ffedf3f2
 None attached | 42,1349 | 13.0 400 ff8a9a9c
 Remove account | 42,1401 | 15.5 500 ffff8a62
 === review 2.0
-Nothing has been captured. | 24,182 | 28.0 600 ffedf3f2
-Turn on notification access and SpendWise will start reading your bank alerts. | 24,390 | 14.5 400 ff8a9a9c
-Turn on notification access | 36,620 | 15.0 600 ffedf3f2
+Nothing has been captured. | 24,100 | 28.0 600 ffedf3f2
+Turn on notification access and SpendWise will start reading your bank alerts. | 24,308 | 14.5 400 ff8a9a9c
+Turn on notification access | 36,538 | 15.0 600 ffedf3f2
 Review | 24,9 | 20.0 700 ffedf3f2
 === by hand 2.0
 0 | 24,0 | 54.0 600 ff2a373a

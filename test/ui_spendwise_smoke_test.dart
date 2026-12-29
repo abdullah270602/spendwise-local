@@ -192,6 +192,10 @@ void main() {
   testWidgets('first account accepts grouped balance and closes cleanly', (
     tester,
   ) async {
+    // The empty wallet is as wide as the screen, so the screen is a phone's.
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final viewModel = _AccountCreateViewModel();
     await tester.pumpWidget(
       MaterialApp(
@@ -262,6 +266,10 @@ void main() {
   testWidgets('savings can be selected during account creation', (
     tester,
   ) async {
+    // The empty wallet is as wide as the screen, so the screen is a phone's.
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final viewModel = _AccountCreateViewModel();
     await tester.pumpWidget(
       MaterialApp(
