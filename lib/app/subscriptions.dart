@@ -7,6 +7,7 @@ import '../features/shell/spendwise_view_model.dart';
 const _answersKey = 'subscription_answers';
 const _cancelledKey = 'subscription_cancelled';
 const _byHandKey = 'subscription_by_hand';
+const _remindKey = 'subscription_reminders';
 
 typedef _Found = ({
   List<TransactionViewData> from,
@@ -104,6 +105,21 @@ extension SubscriptionsFor on SpendWiseViewModel {
       _byHandKey,
       jsonEncode({..._decode(uiViewPreference(_byHandKey)), key: byHand}),
     );
+    // It pays itself now, so there is nothing left to be told.
+    if (!byHand && remindsOf(key)) remindOfSubscription(key, false);
+  }
+
+  /// Whether the owner asked to be told on the day [key] is due.
+  bool remindsOf(String key) =>
+      _decode(uiViewPreference(_remindKey))[key] ?? false;
+
+  bool get remindsOfAny =>
+      _decode(uiViewPreference(_remindKey)).containsValue(true);
+
+  void remindOfSubscription(String key, bool on) {
+    final all = {..._decode(uiViewPreference(_remindKey))};
+    on ? all[key] = true : all.remove(key);
+    uiSetViewPreference(_remindKey, jsonEncode(all));
   }
 
   /// Remembers that [key] was cancelled today. A payment after today brings

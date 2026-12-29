@@ -7,10 +7,12 @@ import '../../app/motion.dart';
 import '../../app/subscriptions.dart';
 import '../../app/theme.dart';
 import '../../domain/subscriptions/subscription.dart';
+import '../../platform/reminder_bridge.dart';
 import '../../widgets/currency_kit.dart' show typeStacks;
 import '../../widgets/money_figure.dart';
 import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
+import '../transactions/entry_parts.dart' show Reveal;
 import '../transactions/entry_row.dart';
 import '../transactions/entry_sheets.dart' show changeReceipt;
 import '../transactions/transaction_details_screen.dart';
@@ -142,6 +144,11 @@ class SubscriptionScreen extends StatelessWidget {
         if (item.usualDays case (final first, final last)?)
           _Fact('Usual days', '$first to $last'),
         if (!ended) _HowPaid(item, viewModel),
+        Reveal(
+          child: !ended && item.byHand
+              ? _TellMe(key: ValueKey(item.key), item, viewModel)
+              : null,
+        ),
         const SizedBox(height: 26),
         Eyebrow(
           charges.length == 1 ? '1 payment' : '${charges.length} payments',
@@ -317,6 +324,100 @@ class _HowPaid extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The one notification the app sends, for one payment, if it is wanted.
+class _TellMe extends StatefulWidget {
+  const _TellMe(this.item, this.viewModel, {super.key});
+
+  final Subscription item;
+  final SpendWiseViewModel viewModel;
+
+  @override
+  State<_TellMe> createState() => _TellMeState();
+}
+
+class _TellMeState extends State<_TellMe> with WidgetsBindingObserver {
+  static const _bridge = ReminderBridge();
+
+  /// Android will not show it: refused just now, or turned off since.
+  bool _blocked = false;
+
+  bool get _on => widget.viewModel.remindsOf(widget.item.key);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    if (_on) _check();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Back from the settings, perhaps with a different answer.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && (_on || _blocked)) _check();
+  }
+
+  Future<void> _check() async {
+    final allowed = await _bridge.allowed();
+    if (mounted) setState(() => _blocked = !allowed);
+  }
+
+  Future<void> _set(bool on) async {
+    final model = widget.viewModel;
+    model.remindOfSubscription(widget.item.key, on);
+    if (!on) {
+      setState(() => _blocked = false);
+      return;
+    }
+    final allowed = await _bridge.ask();
+    if (!allowed) model.remindOfSubscription(widget.item.key, false);
+    if (mounted) setState(() => _blocked = !allowed);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SwitchListTile(
+        value: _on,
+        onChanged: _set,
+        contentPadding: EdgeInsets.zero,
+        title: Text('Tell me on the day', style: SpendWiseType.body),
+        subtitle: Text('Once, at 9 in the morning', style: SpendWiseType.meta),
+      ),
+      Reveal(
+        child: _blocked
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Notifications are off for SpendWise, so it cannot tell '
+                    'you.',
+                    style: SpendWiseType.meta.copyWith(
+                      color: SpendWiseColors.warning,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _bridge.openSettings,
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(48, 48),
+                    ),
+                    child: const Text('Turn them on in settings'),
+                  ),
+                ],
+              )
+            : null,
+      ),
+    ],
+  );
 }
 
 /// A name for a fact and the fact, with when it was under it.

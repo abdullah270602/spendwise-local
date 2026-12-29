@@ -17,7 +17,9 @@ import '../domain/domain.dart' as domain;
 import '../features/dashboard/home_savings.dart';
 import '../features/dashboard/home_widget_snapshot.dart';
 import '../features/shell/spendwise_view_model.dart';
+import '../features/subscriptions/reminders.dart';
 import '../platform/notification_bridge.dart';
+import '../platform/reminder_bridge.dart';
 import '../platform/widget_bridge.dart';
 import 'money_words.dart';
 import 'palette.dart';
@@ -98,6 +100,7 @@ final class SpendWiseController extends ChangeNotifier
     // until now that swallowed the widget publish that happened to sit at
     // the end of the same method along with everything else in it.
     controller._publishWidgetSnapshot();
+    controller._publishReminders();
     WidgetsBinding.instance.addObserver(controller);
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => unawaited(controller._refreshPlatform()),
@@ -124,6 +127,25 @@ final class SpendWiseController extends ChangeNotifier
   void notifyListeners() {
     super.notifyListeners();
     _publishWidgetSnapshot();
+    _publishReminders();
+  }
+
+  static const _reminders = ReminderBridge();
+  String? _lastReminders;
+
+  /// Hands Android the mornings to come, whenever they are not the ones it
+  /// was last handed. The same signal as the widget, for the same reason: a
+  /// payment, an answer and an erased ledger all come through here.
+  void _publishReminders() {
+    final list = jsonEncode(remindersFor(this));
+    if (list == _lastReminders) return;
+    _lastReminders = list;
+    unawaited(
+      _reminders.publish(list).then((taken) {
+        // Tried again with the next change rather than believed.
+        if (!taken && _lastReminders == list) _lastReminders = null;
+      }),
+    );
   }
 
   /// Sends the widget the one thing it draws: the kept fraction, the saved
@@ -202,6 +224,7 @@ final class SpendWiseController extends ChangeNotifier
     // bridge -- an unrelated system -- happening to answer cleanly on this
     // particular resume.
     _publishWidgetSnapshot();
+    _publishReminders();
     _refreshPlatform();
   }
 

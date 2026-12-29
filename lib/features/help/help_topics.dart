@@ -709,8 +709,16 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'Manual, and you can change it. A manual one reads "You pay" with the '
         'day, a week, a month or a year after you last paid. The day after '
         'that it reads "Was due" and "not paid yet", there and on Home, until '
-        'a payment arrives. SpendWise does not send a notification or pay '
-        'anything for you.\n\n'
+        'a payment arrives. SpendWise does not pay anything for you.\n\n'
+        '"Tell me on the day", under Manual, is a reminder for that one '
+        'payment: a single notification at about 9 in the morning on the day '
+        'it is due, and none if SpendWise knows it is paid. It is off until '
+        'you switch it on, and it is the only notification SpendWise ever '
+        'sends. On a lock screen that hides private content it says only "A '
+        'payment is due today". A tap opens the subscription. Android asks '
+        'your permission the first time. Changing to Automatic, cancelling '
+        'or erasing the ledger ends it. SpendWise learns of a payment when '
+        'it is opened, so one paid that morning may still be named.\n\n'
         '"I cancelled this", on the page of any subscription, does the same '
         'at once: it leaves the monthly figure, the calendar and Home, and '
         'stays under Cancelled with everything it was ever paid. SpendWise '
@@ -746,6 +754,10 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       const HelpProse(
         'One you pay yourself, like a gym, can be set to Manual on its page. '
         'Home then says when it is due, and if it is still not paid.',
+      ),
+      const HelpProse(
+        '"Tell me on the day" adds one notification that morning. It is off '
+        'until you switch it on, and SpendWise sends no other.',
       ),
       const HelpHeading('When one does not come'),
       const HelpContrast(
@@ -809,6 +821,9 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'off, so nothing syncs; data leaves only when you export it yourself. '
         'A message you send to SpendWise from another app is read as plain '
         'text, behind the app lock, and is not kept. '
+        'SpendWise sends no notifications, but for a reminder you switch on '
+        'yourself for a payment you make by hand; the permissions to notify '
+        'and to start with the phone are for that alone. '
         'The app lock is separate from all of that: because the ledger is '
         'already encrypted, a PIN is about somebody holding your unlocked '
         'phone rather than someone taking the device apart. A forgotten PIN '
@@ -838,6 +853,14 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       ),
       const HelpStep(
         index: 3,
+        title: 'No notifications of its own',
+        detail:
+            'But for a reminder you switch on yourself, for a payment you '
+            'make by hand. The permissions to notify and to start with the '
+            'phone are for that alone.',
+      ),
+      const HelpStep(
+        index: 4,
         title: 'A PIN, if you want one',
         detail:
             'For somebody holding your unlocked phone. It cannot be '

@@ -55,6 +55,7 @@ import 'package:spendwise/features/transactions/transaction_details_screen.dart'
 import 'package:spendwise/security/app_lock.dart';
 import 'package:spendwise/security/pin_codec.dart';
 import 'package:spendwise/platform/incoming_bridge.dart';
+import 'package:spendwise/platform/reminder_bridge.dart';
 
 import '../test/light_mode_fixture.dart';
 
@@ -1388,6 +1389,18 @@ void main() {
       );
       await _tapText(tester, 'Manual');
       await shot.save('-manual');
+      // Android says no, so the second is what a refusal looks like.
+      final messenger = tester.binding.defaultBinaryMessenger;
+      const channel = ReminderBridge.channel;
+      messenger.setMockMethodCallHandler(channel, (_) async => false);
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await tester.ensureVisible(find.byType(Switch));
+      await tester.pumpAndSettle();
+      await shot.save('-reminder');
+      await tap(tester, find.byType(Switch));
+      await tester.ensureVisible(find.text('Turn them on in settings'));
+      await tester.pumpAndSettle();
+      await shot.save('-refused');
     }, home: (model) => SubscriptionsScreen(viewModel: model));
     money('add', (tester, shot) async {
       await tap(tester, find.byTooltip('Record something by hand'));

@@ -12,6 +12,8 @@ import '../insights/insights_screen.dart';
 import '../onboarding/onboarding_screen.dart';
 import '../review/review_inbox_screen.dart';
 import '../review/review_rules.dart';
+import '../subscriptions/renewals.dart' show subscriptionsOf;
+import '../subscriptions/subscription_screen.dart';
 import '../tour/spotlight.dart';
 import '../transactions/ledger_screen.dart';
 import '../transactions/manual_transaction_sheet.dart';
@@ -68,7 +70,19 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
         return;
       }
       _showManual(context, message: text);
+      return;
     }
+    // One that is gone since has nothing to show, and the app is open.
+    final item = subscriptionsOf(widget.viewModel)
+        .where((item) => item.key == came.subscription)
+        .firstOrNull;
+    if (item == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            SubscriptionScreen(viewModel: widget.viewModel, item: item),
+      ),
+    );
   }
 
   @override

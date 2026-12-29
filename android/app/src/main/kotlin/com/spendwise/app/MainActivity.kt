@@ -1,8 +1,10 @@
 package com.spendwise.app
 
+import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -26,6 +28,9 @@ class MainActivity : FlutterFragmentActivity() {
     private var notificationTaskQueue: BinaryMessenger.TaskQueue? = null
     private var incoming: MethodChannel? = null
 
+    /// Whoever asked to be allowed to notify, until Android has an answer.
+    private var asking: MethodChannel.Result? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         // This channel does SQLite and PackageManager/icon work that must not run on the
@@ -48,6 +53,8 @@ class MainActivity : FlutterFragmentActivity() {
         // thread.
         MethodChannel(messenger, WIDGET_CHANNEL).setMethodCallHandler(::handleWidgetMethod)
 
+        MethodChannel(messenger, REMINDER_CHANNEL).setMethodCallHandler(::handleReminderMethod)
+
         incoming = MethodChannel(messenger, INCOMING_CHANNEL).apply {
             setMethodCallHandler { call, result ->
                 if (call.method == "take") result.success(Incoming.take())
@@ -55,6 +62,63 @@ class MainActivity : FlutterFragmentActivity() {
             }
         }
     }
+
+    private fun handleReminderMethod(call: MethodCall, result: MethodChannel.Result) {
+        try {
+            when (call.method) {
+                "publish" -> {
+                    Reminders.publish(applicationContext, call.arguments as? String ?: "[]")
+                    result.success(true)
+                }
+                "allowed" -> result.success(Reminders.allowed(applicationContext))
+                "ask" -> askToNotify(result)
+                "openSettings" -> {
+                    startActivity(notificationSettingsIntent())
+                    result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        } catch (error: Exception) {
+            result.error("reminder_error", error.message, null)
+        }
+    }
+
+    /// Android asks once or twice and after that answers no by itself, which
+    /// comes back here the same way.
+    private fun askToNotify(result: MethodChannel.Result) {
+        val permission = Manifest.permission.POST_NOTIFICATIONS
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+        ) {
+            result.success(Reminders.allowed(applicationContext))
+            return
+        }
+        asking?.success(false)
+        asking = result
+        requestPermissions(arrayOf(permission), ASK_TO_NOTIFY)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != ASK_TO_NOTIFY) return
+        asking?.success(Reminders.allowed(applicationContext))
+        asking = null
+    }
+
+    private fun notificationSettingsIntent(): Intent =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        } else {
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", packageName, null),
+            )
+        }
 
     /// What was asked for while the app was already open. A cold start asks
     /// for itself once it can show something, and whoever takes it first is
@@ -72,6 +136,9 @@ class MainActivity : FlutterFragmentActivity() {
         notificationTaskQueue = null
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, WIDGET_CHANNEL)
             .setMethodCallHandler(null)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, REMINDER_CHANNEL)
+            .setMethodCallHandler(null)
+        asking = null
         incoming?.setMethodCallHandler(null)
         incoming = null
         super.cleanUpFlutterEngine(flutterEngine)
@@ -157,6 +224,7 @@ class MainActivity : FlutterFragmentActivity() {
                 "clearNotificationData" -> {
                     NotificationEventStore(applicationContext).use { it.clear() }
                     NotificationSourceStore(applicationContext).clear()
+                    Reminders.clear(applicationContext)
                     NotificationFieldCipher.deleteKey()
                     result.success(true)
                 }
@@ -336,6 +404,8 @@ class MainActivity : FlutterFragmentActivity() {
         const val NOTIFICATION_CHANNEL = "com.spendwise.app/notifications"
         const val WIDGET_CHANNEL = "com.spendwise.app/home_widget"
         const val INCOMING_CHANNEL = "com.spendwise.app/incoming"
+        const val REMINDER_CHANNEL = "com.spendwise.app/reminders"
+        private const val ASK_TO_NOTIFY = 21
         private const val ICON_SIZE_PX = 128
     }
 }
