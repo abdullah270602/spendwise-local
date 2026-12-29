@@ -672,6 +672,20 @@ abstract class CategoryLessonSource {
   bool filesItself(String merchant);
 }
 
+/// What Android says about whether alerts can reach the app.
+typedef CaptureHealth = ({bool connected, DateTime? lastAlert});
+
+/// A view model that knows that.
+///
+/// Its own interface for the reason [CategoryLessonSource] is.
+abstract class CaptureHealthSource {
+  /// Null until Android has answered.
+  CaptureHealth? get captureHealth;
+
+  /// Asks it again.
+  Future<void> checkCapture();
+}
+
 /// A view model that can keep a thing now and leave the screens as they are.
 ///
 /// Its own interface for the reason [CategoryLessonSource] is.
@@ -935,6 +949,15 @@ extension SpendWiseAdvancedAccess on SpendWiseViewModel {
     if (this case final QuietLedger ledger) return ledger.deleteQuietly(id);
     await deleteTransaction(id);
     return () {};
+  }
+
+  CaptureHealth? get uiCaptureHealth => switch (this) {
+    final CaptureHealthSource source => source.captureHealth,
+    _ => (connected: true, lastAlert: null),
+  };
+
+  Future<void> uiCheckCapture() async {
+    if (this case final CaptureHealthSource source) await source.checkCapture();
   }
 
   /// The ledger that is open, or this where there is only ever one.

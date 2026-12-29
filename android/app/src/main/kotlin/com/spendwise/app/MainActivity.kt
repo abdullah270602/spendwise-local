@@ -252,9 +252,12 @@ class MainActivity : FlutterFragmentActivity() {
     private fun notificationIngestionHealth(): Map<String, Any?> {
         val listener = NotificationSourceStore(applicationContext).health()
         val queue = NotificationEventStore(applicationContext).use { it.queueHealth() }
+        val granted = isNotificationAccessGranted()
+        val connected = SpendWiseNotificationListenerService.isConnected
+        if (granted && !connected) requestNotificationListenerRebind()
         return mapOf(
-            "notificationAccessGranted" to isNotificationAccessGranted(),
-            "listenerConnected" to listener.connected,
+            "notificationAccessGranted" to granted,
+            "listenerConnected" to connected,
             "lastConnectedAt" to listener.lastConnectedAt,
             "lastDisconnectedAt" to listener.lastDisconnectedAt,
             "lastActiveSyncAt" to listener.lastActiveSyncAt,

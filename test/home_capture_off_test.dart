@@ -77,14 +77,24 @@ void main() {
     expect(find.textContaining('No app is being read'), findsNothing);
   });
 
-  testWidgets('the tray scan is offered on an empty month too', (tester) async {
+  testWidgets('looking for alerts is offered on an empty month too', (
+    tester,
+  ) async {
     // It is the recovery for Android dropping an alert before the listener
     // wakes, so it was hidden in exactly the state that produces -- including
     // a new user's first hour, where a dropped alert looks like an app that
     // does not work.
-    await pumpHome(tester, _Fake());
+    await pumpHome(tester, _Fake(enabled: true));
+    expect(find.text('No alert yet'), findsOneWidget);
+  });
 
-    expect(find.text('Missing something? Scan'), findsOneWidget);
+  testWidgets('and what is off is said once, not again at the foot', (
+    tester,
+  ) async {
+    for (final model in [_Fake(), _Fake(granted: false)]) {
+      await pumpHome(tester, model);
+      expect(find.textContaining('Not hearing from'), findsNothing);
+    }
   });
 }
 

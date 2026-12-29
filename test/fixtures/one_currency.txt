@@ -10,7 +10,6 @@ Home, 393.0 wide, text at 1.0
   24,588 14.5 ffedf3f2 350 out on loan
   24,615 14.5 ffedf3f2 250 you owe
   24,642 14.5 ffedf3f2 680 held for someone else
-  41,1255 13.5 ff8a9a9c Missing something? Scan
   63,1350 13.0 ffedf3f2 Home
   337,1346 26.0 ff0b1113 
 Insights, 393.0 wide, text at 1.0
@@ -55,7 +54,6 @@ Home, 360.0 wide, text at 1.0
   24,606 14.5 ffedf3f2 350 out on loan
   24,633 14.5 ffedf3f2 250 you owe
   24,660 14.5 ffedf3f2 680 held for someone else
-  36,1244 13.5 ff8a9a9c Missing something? Scan
   63,1350 13.0 ffedf3f2 Home
   304,1346 26.0 ff0b1113 
 Insights, 360.0 wide, text at 1.0

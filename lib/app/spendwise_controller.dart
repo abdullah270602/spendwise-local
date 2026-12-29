@@ -29,6 +29,7 @@ final class SpendWiseController extends ChangeNotifier
         SpendWiseAdvancedViewModel,
         CategoryLessonSource,
         QuietLedger,
+        CaptureHealthSource,
         CurrencySource {
   SpendWiseController._(this._ledger, this._bridge, this._snapshot);
 
@@ -657,6 +658,26 @@ final class SpendWiseController extends ChangeNotifier
   Future<void> completeOnboarding() async {
     _ledger.completeOnboarding();
     _reload();
+  }
+
+  @override
+  CaptureHealth? get captureHealth => switch (_ingestionHealth) {
+    final it? => (connected: it.listenerConnected, lastAlert: it.lastCaptureAt),
+    _ => null,
+  };
+
+  @override
+  Future<void> checkCapture() async {
+    final before = (captureHealth, _notificationAccess);
+    try {
+      _notificationAccess = await _bridge.hasAccess();
+      _ingestionHealth = await _bridge.health();
+    } on MissingPluginException {
+      return;
+    } on PlatformException {
+      return;
+    }
+    if (before != (captureHealth, _notificationAccess)) notifyListeners();
   }
 
   @override

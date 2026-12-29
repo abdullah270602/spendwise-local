@@ -11,7 +11,7 @@ import 'home_categories_honoured_test.dart' as home;
 ///
 /// The bound at the top of that range is not cosmetic. A fixed 210 looked
 /// right on one phone and nowhere else, and the first attempt at scaling --
-/// half the usable height -- pushed the tray scan clean off a 640dp screen,
+/// half the usable height -- pushed the last alert clean off a 640dp screen,
 /// which is the opposite of where that control belongs.
 void main() {
   const devices = [
@@ -56,14 +56,14 @@ void main() {
     expect(large.height, greaterThan(medium.height));
   });
 
-  testWidgets('and never so far that the tray scan leaves the screen', (
+  testWidgets('and never so far that the last alert leaves the screen', (
     tester,
   ) async {
     for (final (name, width, height) in devices) {
       await shapeOn(tester, width, height, categories: 'off');
       final tray = tester.getRect(
         find.ancestor(
-          of: find.text('Missing something? Scan'),
+          of: find.text('No alert yet'),
           matching: find.byType(InkWell),
         ),
       );

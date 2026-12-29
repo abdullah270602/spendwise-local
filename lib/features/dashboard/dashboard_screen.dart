@@ -12,6 +12,7 @@ import '../../widgets/money_figure.dart';
 import '../../widgets/shape_kit.dart';
 import '../accounts/account_mark.dart';
 import '../capture/capture_state.dart';
+import '../capture/last_heard.dart';
 import '../settings/home_period_screen.dart';
 import '../settings/settings_screen.dart';
 import '../shell/spendwise_view_model.dart';
@@ -232,7 +233,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               padding: EdgeInsets.only(bottom: SpendWiseTheme.footer(context)),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.end,
-                children: [_TrayScan(viewModel: viewModel)],
+                children: [LastHeard(viewModel: viewModel, asked: !anything)],
               ),
             ),
           ),
@@ -607,72 +608,6 @@ class _AsideNotes extends StatelessWidget {
       ],
     );
     return Text.rich(said, semanticsLabel: spoken(said.toPlainText()));
-  }
-}
-
-/// Deliberately the quietest control on the screen. It exists because Android
-/// can drop a notification before the listener wakes, not because anyone should
-/// be pressing it every day.
-class _TrayScan extends StatefulWidget {
-  const _TrayScan({required this.viewModel});
-
-  final SpendWiseViewModel viewModel;
-
-  @override
-  State<_TrayScan> createState() => _TrayScanState();
-}
-
-class _TrayScanState extends State<_TrayScan> {
-  bool running = false;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      SpendWiseTheme.gutter,
-      28,
-      SpendWiseTheme.gutter,
-      0,
-    ),
-    child: TextButton(
-      onPressed: running ? null : _scan,
-      style: TextButton.styleFrom(
-        foregroundColor: SpendWiseColors.dim,
-        disabledForegroundColor: SpendWiseColors.dim,
-        minimumSize: const Size(48, 48),
-        textStyle: SpendWiseType.eyebrow,
-      ),
-      child: Text(
-        running ? 'Scanning…' : 'Missing something? Scan',
-        textAlign: TextAlign.center,
-      ),
-    ),
-  );
-
-  Future<void> _scan() async {
-    setState(() => running = true);
-    try {
-      final result = await widget.viewModel.uiScanNotificationTray();
-      if (!mounted) return;
-      final message = switch (result.status) {
-        NotificationTrayScanViewStatus.accessRequired =>
-          'Notification access is off, so there is nothing to scan.',
-        NotificationTrayScanViewStatus.listenerUnavailable =>
-          'The capture service is not running yet. Try again in a moment.',
-        NotificationTrayScanViewStatus.completed when result.queuedCount == 0 =>
-          'Nothing new. Everything there is already recorded.',
-        NotificationTrayScanViewStatus.completed =>
-          'Picked up ${result.queuedCount} '
-              '${result.queuedCount == 1 ? 'alert' : 'alerts'} you were missing.',
-      };
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Could not scan: $error')));
-    } finally {
-      if (mounted) setState(() => running = false);
-    }
   }
 }
 
