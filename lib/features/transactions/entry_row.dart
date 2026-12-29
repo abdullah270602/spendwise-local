@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../app/currencies.dart';
 import '../../app/money_words.dart';
-import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../widgets/entry_mark.dart';
+import '../../widgets/entry_seat.dart';
 import '../../widgets/shape_kit.dart';
 import '../../widgets/waiting_line.dart';
 import '../shell/spendwise_view_model.dart';
 import 'cost_sheet.dart';
-import 'transaction_details_screen.dart';
+import 'entry_flight.dart';
 
 /// An entry as a row of a list, its money written the same way in all of them.
 ///
@@ -56,38 +56,30 @@ class EntryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final own = entry.kind == TransactionKind.transfer;
     final (:amount, :aside, :waiting) = _money(context);
-    return RegisterRow(
-      name: name ?? entry.title,
-      meta: meta,
-      amount: amount,
-      amountColor: waiting
-          ? SpendWiseColors.dim
-          : switch (entry.kind) {
-              TransactionKind.income => SpendWiseColors.keep,
-              TransactionKind.transfer => SpendWiseColors.mine,
-              TransactionKind.expense => SpendWiseColors.spend,
-            },
-      ownTransfer: own && !waiting,
-      quiet: quiet,
-      // One that is waiting already says so, and asks for more than a yes.
-      pending: !entry.isReviewed && !waiting,
-      aside: aside,
-      mark: marks?.of(
-        entry,
-        own ? SpendWiseColors.mine : tone ?? SpendWiseColors.dim,
+    return EntrySeat(
+      id: entry.id,
+      child: RegisterRow(
+        name: name ?? entry.title,
+        meta: meta,
+        amount: amount,
+        amountColor: waiting
+            ? SpendWiseColors.dim
+            : switch (entry.kind) {
+                TransactionKind.income => SpendWiseColors.keep,
+                TransactionKind.transfer => SpendWiseColors.mine,
+                TransactionKind.expense => SpendWiseColors.spend,
+              },
+        ownTransfer: own && !waiting,
+        quiet: quiet,
+        // One that is waiting already says so, and asks for more than a yes.
+        pending: !entry.isReviewed && !waiting,
+        aside: aside,
+        mark: marks?.of(
+          entry,
+          own ? SpendWiseColors.mine : tone ?? SpendWiseColors.dim,
+        ),
+        onTap: () => openEntry(context, viewModel, entry, before: onOpen),
       ),
-      onTap: () {
-        final page = growRoute<void>(
-          context,
-          (_) => TransactionDetailsScreen(
-            viewModel: viewModel,
-            transaction: entry,
-          ),
-        );
-        final navigator = Navigator.of(context);
-        onOpen?.call();
-        navigator.push(page);
-      },
     );
   }
 

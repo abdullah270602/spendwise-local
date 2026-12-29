@@ -11,6 +11,21 @@ import '../../shell/spendwise_view_model.dart';
 import '../account_screen.dart';
 import 'wallet_kit.dart';
 
+/// Something a page came out of the list below it with, that a [PullBack] can
+/// take hold of.
+abstract interface class Pulled {
+  /// See [CardFlight.still].
+  bool get still;
+  ValueNotifier<bool> get settled;
+
+  /// It is past being caught.
+  bool get gone;
+  bool holds(Offset point);
+  void hold(Offset point);
+  void drag(Offset by);
+  bool release(Offset speed);
+}
+
 /// A card between the wallet and the head of its own page, either way, and in a
 /// hand on the way back.
 ///
@@ -18,7 +33,7 @@ import 'wallet_kit.dart';
 /// has it, in its order among the others; the page's card is over everything,
 /// and clears once the page has. So the card goes in behind what stands before
 /// it, and what is left at the end is the wallet's own.
-class CardFlight extends ChangeNotifier {
+class CardFlight extends ChangeNotifier implements Pulled {
   CardFlight(
     TickerProvider vsync, {
     required this.id,
@@ -43,6 +58,7 @@ class CardFlight extends ChangeNotifier {
   final double strip;
 
   /// Nothing flies for somebody who asked for less motion: the page fades.
+  @override
   final bool still;
 
   /// Where the wallet has the card, asked every frame because it may have
@@ -61,6 +77,7 @@ class CardFlight extends ChangeNotifier {
   final _near = Sprung(0);
 
   /// At rest at the head of its page, and part of it.
+  @override
   final settled = ValueNotifier(false);
 
   /// How much of the whole face is laid out.
@@ -74,6 +91,7 @@ class CardFlight extends ChangeNotifier {
   bool orphan = false;
 
   /// The page has nothing left to draw and can go.
+  @override
   bool get gone => _back && _near.at <= _clear.$1;
 
   /// Everything has come to rest in the wallet.
@@ -105,6 +123,7 @@ class CardFlight extends ChangeNotifier {
   double get width => _wide(_near.at);
   Offset get at => Offset(_x.at, _y.at);
 
+  @override
   bool holds(Offset point) =>
       (at & Size(width, width * _slot.height / _slot.width)).contains(point);
 
@@ -128,6 +147,7 @@ class CardFlight extends ChangeNotifier {
   }
 
   /// Takes it from under [point], on the page or on its way.
+  @override
   void hold(Offset point) {
     if (_over || _head == null && !_meet()) return;
     if (settled.value) _stand();
@@ -143,6 +163,7 @@ class CardFlight extends ChangeNotifier {
     _mover.wake();
   }
 
+  @override
   void drag(Offset by) {
     if (!_held) return;
     _finger += by;
@@ -163,11 +184,16 @@ class CardFlight extends ChangeNotifier {
     _y.start(to.dy);
   }
 
+  /// Whether letting go at [speed], having come [far] down, sends it back.
+  static bool sends(Offset speed, double far) =>
+      speed.dy > _flick || speed.dy > _refused && far > enough;
+
   /// Lets go of it at [speed]. True if that sends it back to the wallet.
+  @override
   bool release(Offset speed) {
     if (!_held) return _back;
     _held = false;
-    final back = speed.dy > _flick || speed.dy > _refused && _pulled > enough;
+    final back = sends(speed, _pulled);
     // What it was doing it goes on doing, and that includes shrinking.
     final own = speed - _grip * ((_wide(1) - _wide(0)) * _near.speed);
     _back = back;
@@ -452,7 +478,7 @@ class PullBack extends StatefulWidget {
     required this.child,
   });
 
-  final CardFlight flight;
+  final Pulled flight;
   final ScrollController page;
 
   /// Let go of where nothing flies back.
@@ -466,7 +492,7 @@ class PullBack extends StatefulWidget {
 class _PullBackState extends State<PullBack> {
   bool _top = false, _caught = false, _pulling = false;
 
-  CardFlight get flight => widget.flight;
+  Pulled get flight => widget.flight;
 
   void _down(PointerDownEvent event) {
     if (_pulling || _caught) return;

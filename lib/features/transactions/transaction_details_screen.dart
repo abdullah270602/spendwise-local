@@ -10,11 +10,13 @@ import '../../app/theme.dart';
 import '../../core/money.dart';
 import '../../widgets/category_picker.dart';
 import '../../widgets/entry_mark.dart';
+import '../../widgets/entry_seat.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/money_figure.dart';
 import '../../widgets/shape_kit.dart';
 import '../../widgets/waiting_line.dart';
 import '../../widgets/spendwise_components.dart';
+import '../accounts/wallet/card_flight.dart' show PullBack;
 import '../debts/debt_matching.dart';
 import '../debts/loan_share.dart';
 import '../shell/spendwise_view_model.dart';
@@ -23,6 +25,7 @@ import '../subscriptions/ways_in.dart';
 import 'cost_sheet.dart';
 import 'entry_evidence.dart';
 import 'entry_facts.dart';
+import 'entry_flight.dart';
 import 'entry_loan.dart';
 import 'entry_parts.dart';
 import 'entry_sheets.dart';
@@ -37,10 +40,14 @@ class TransactionDetailsScreen extends StatefulWidget {
     super.key,
     required this.viewModel,
     required this.transaction,
+    this.flight,
   });
 
   final SpendWiseViewModel viewModel;
   final TransactionViewData transaction;
+
+  /// What brought it out of its row, when a row is what opened it.
+  final EntryFlight? flight;
 
   @override
   State<TransactionDetailsScreen> createState() =>
@@ -52,6 +59,13 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
   /// asking if the next payment should go the same way.
   bool _filed = false;
   bool _working = false;
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   /// Which entry this is. Joined with another it may be the other that stays.
   late String _id = widget.transaction.id;
@@ -71,10 +85,41 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
       _model.accounts.where((item) => item.id == id).firstOrNull;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _model,
-    builder: (context, _) => _page(context, _entry),
-  );
+  Widget build(BuildContext context) {
+    final page = ListenableBuilder(
+      listenable: _model,
+      builder: (context, _) => _page(context, _entry),
+    );
+    final flight = widget.flight;
+    if (flight == null) return page;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) flight.close();
+      },
+      child: page,
+    );
+  }
+
+  /// The page as something that can be pulled down from anywhere on it.
+  Widget _pulled(Widget page) {
+    final flight = widget.flight;
+    if (flight == null) return page;
+    return PullBack(
+      flight: flight,
+      page: _scroll,
+      onBack: () {},
+      child: ColoredBox(
+        color: Colors.transparent,
+        child: ValueListenableBuilder(
+          valueListenable: flight.ready,
+          builder: (_, ready, page) =>
+              IgnorePointer(ignoring: !ready, child: page),
+          child: page,
+        ),
+      ),
+    );
+  }
 
   Widget _page(BuildContext context, TransactionViewData entry) {
     final debt = entry.debtId == null
@@ -125,99 +170,123 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
           const SizedBox(width: SpendWiseTheme.gutter - 12),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          SpendWiseTheme.gutter,
-          6,
-          SpendWiseTheme.gutter,
-          32 + MediaQuery.viewPaddingOf(context).bottom,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _Headline(
-              viewModel: _model,
-              entry: entry,
-              tone: debt != null
-                  ? toneForDebtKind(debt.kind)
-                  : transfer
-                  ? SpendWiseColors.mine
-                  : _model.tonesFor([entry.category]).of(entry.category),
-              held: debt?.kind == DebtKind.holding,
-              onName: _changeName,
-              onAmount: _changeAmount,
-              onWhen: entry.evidenceCount == 0 ? _changeWhen : null,
-              under: entry.note.isEmpty ? 22 : 10,
-            ),
-            if (entry.note.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 22),
-                child: Text(entry.note, style: SpendWiseType.body),
+      body: LayoutBuilder(
+        builder: (context, space) => SingleChildScrollView(
+          controller: _scroll,
+          child: _pulled(
+            Container(
+              constraints: BoxConstraints(minHeight: space.maxHeight),
+              padding: EdgeInsets.fromLTRB(
+                SpendWiseTheme.gutter,
+                6,
+                SpendWiseTheme.gutter,
+                32 + MediaQuery.viewPaddingOf(context).bottom,
               ),
-            Reveal(
-              child: waiting
-                  ? _NotCounted(viewModel: _model, entry: entry, onAdd: _say)
-                  : null,
-            ),
-            const SizedBox(height: 2),
-            Reveal(
-              child: asks
-                  ? Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _Unconfirmed(
-                        entry: entry,
-                        busy: _working,
-                        onConfirm: _confirm,
-                      ),
-                    )
-                  : null,
-            ),
-            EntryFacts(
-              viewModel: _model,
-              entry: entry,
-              kind: debt != null
-                  ? debt.kind.categoryName
-                  : cash
-                  ? 'Cash withdrawal'
-                  : titleCase(entry.kind.name),
-              showsCategory: !transfer && debt == null,
-              filesItself: files || _filed ? files : null,
-              // What makes an entry a loan is the loan, so that is changed
-              // where the loan is.
-              onKind: debt == null ? _changeKind : null,
-              onCategory: _changeCategory,
-              onFilesItself: _changeRule,
-              onAccount: _changeAccount,
-              onCharge: _restate,
-              onSide: _say,
-            ),
-            PartOfSubscription(viewModel: _model, entryId: entry.id),
-            if (cash && entry.between == null)
-              const _Aside(
-                'Still yours, in a pocket. It becomes spending when you record '
-                'what the cash went on.',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  EntrySeat(
+                    key: widget.flight?.head,
+                    id: entry.id,
+                    child: _Headline(
+                      viewModel: _model,
+                      entry: entry,
+                      tone: debt != null
+                          ? toneForDebtKind(debt.kind)
+                          : transfer
+                          ? SpendWiseColors.mine
+                          : _model
+                                .tonesFor([entry.category])
+                                .of(entry.category),
+                      held: debt?.kind == DebtKind.holding,
+                      onName: _changeName,
+                      onAmount: _changeAmount,
+                      onWhen: entry.evidenceCount == 0 ? _changeWhen : null,
+                      under: entry.note.isEmpty ? 22 : 10,
+                      marks: widget.flight?.marks ?? kAlwaysCompleteAnimation,
+                    ),
+                  ),
+                  if (entry.note.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 22),
+                      child: Text(entry.note, style: SpendWiseType.body),
+                    ),
+                  Reveal(
+                    child: waiting
+                        ? _NotCounted(
+                            viewModel: _model,
+                            entry: entry,
+                            onAdd: _say,
+                          )
+                        : null,
+                  ),
+                  const SizedBox(height: 2),
+                  Reveal(
+                    child: asks
+                        ? Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: _Unconfirmed(
+                              entry: entry,
+                              busy: _working,
+                              onConfirm: _confirm,
+                            ),
+                          )
+                        : null,
+                  ),
+                  EntryFacts(
+                    viewModel: _model,
+                    entry: entry,
+                    kind: debt != null
+                        ? debt.kind.categoryName
+                        : cash
+                        ? 'Cash withdrawal'
+                        : titleCase(entry.kind.name),
+                    showsCategory: !transfer && debt == null,
+                    filesItself: files || _filed ? files : null,
+                    // What makes an entry a loan is the loan, so that is changed
+                    // where the loan is.
+                    onKind: debt == null ? _changeKind : null,
+                    onCategory: _changeCategory,
+                    onFilesItself: _changeRule,
+                    onAccount: _changeAccount,
+                    onCharge: _restate,
+                    onSide: _say,
+                  ),
+                  PartOfSubscription(viewModel: _model, entryId: entry.id),
+                  if (cash && entry.between == null)
+                    const _Aside(
+                      'Still yours, in a pocket. It becomes spending when you record '
+                      'what the cash went on.',
+                    ),
+                  if (_worksOut(entry, money.rate) case final said?)
+                    _Aside(said),
+                  if (debt != null) ...[
+                    const SizedBox(height: 12),
+                    AttachedLoan(viewModel: _model, entry: entry, debt: debt),
+                  ] else if (transfer) ...[
+                    if (transferRefusal(_model.uiDebts) case final said?)
+                      _Aside(said),
+                  ] else if (matches.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    LoanSuggestion(
+                      viewModel: _model,
+                      entry: entry,
+                      matches: matches,
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  if (!transfer && debt == null)
+                    WhoseMoney(viewModel: _model, entry: entry),
+                  // The question quotes it already, while there is one.
+                  Reveal(
+                    child: asks && entry.quoted.isNotEmpty
+                        ? null
+                        : EntryEvidence(entry: entry),
+                  ),
+                ],
               ),
-            if (_worksOut(entry, money.rate) case final said?) _Aside(said),
-            if (debt != null) ...[
-              const SizedBox(height: 12),
-              AttachedLoan(viewModel: _model, entry: entry, debt: debt),
-            ] else if (transfer) ...[
-              if (transferRefusal(_model.uiDebts) case final said?)
-                _Aside(said),
-            ] else if (matches.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              LoanSuggestion(viewModel: _model, entry: entry, matches: matches),
-            ],
-            const SizedBox(height: 18),
-            if (!transfer && debt == null)
-              WhoseMoney(viewModel: _model, entry: entry),
-            // The question quotes it already, while there is one.
-            Reveal(
-              child: asks && entry.quoted.isNotEmpty
-                  ? null
-                  : EntryEvidence(entry: entry),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -657,6 +726,7 @@ class _Headline extends StatelessWidget {
     required this.onAmount,
     required this.onWhen,
     required this.under,
+    required this.marks,
   });
 
   final SpendWiseViewModel viewModel;
@@ -683,7 +753,10 @@ class _Headline extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: Row(
             children: [
-              Text.rich(moneySpan(money.lead, style: style)),
+              EntryPart(
+                EntryPiece.amount,
+                child: Text.rich(moneySpan(money.lead, style: style)),
+              ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 9),
                 child: Icon(
@@ -732,6 +805,10 @@ class _Headline extends StatelessWidget {
   /// Null where the date came from a bank.
   final VoidCallback? onWhen;
 
+  /// How plainly the marks beside the name and the figure are there: they
+  /// stand where those are going to be.
+  final Animation<double> marks;
+
   /// The space between the date and what follows it.
   final double under;
 
@@ -753,26 +830,33 @@ class _Headline extends StatelessWidget {
         Row(
           children: [
             // The face it had in the list, turning over when it is refiled.
-            AnimatedSwitcher(
-              duration: Motion.of(context, Motion.base),
-              switchInCurve: Motion.curve,
-              switchOutCurve: Motion.curve,
-              child: KeyedSubtree(
-                key: ValueKey((
-                  entry.category,
-                  entry.kind,
-                  entry.accountId,
-                  entry.toAccountId,
-                )),
-                child: EntryMarks(viewModel).of(entry, tone),
+            EntryPart(
+              EntryPiece.mark,
+              child: AnimatedSwitcher(
+                duration: Motion.of(context, Motion.base),
+                switchInCurve: Motion.curve,
+                switchOutCurve: Motion.curve,
+                child: KeyedSubtree(
+                  key: ValueKey((
+                    entry.category,
+                    entry.kind,
+                    entry.accountId,
+                    entry.toAccountId,
+                  )),
+                  child: EntryMarks(viewModel).of(entry, tone),
+                ),
               ),
             ),
             const SizedBox(width: 14),
             Expanded(
               child: Changeable(
                 label: 'Change the name',
+                marks: marks,
                 onTap: onName,
-                child: TurningText(entry.title, style: SpendWiseType.lead),
+                child: EntryPart(
+                  EntryPiece.name,
+                  child: TurningText(entry.title, style: SpendWiseType.lead),
+                ),
               ),
             ),
           ],
@@ -786,22 +870,29 @@ class _Headline extends StatelessWidget {
                 ? 'Change what it cost'
                 : 'Change the amount',
             onTap: onAmount,
-            child: AnimatedSwitcher(
-              duration: Motion.of(context, Motion.base),
-              switchInCurve: Motion.curve,
-              switchOutCurve: Motion.curve,
-              layoutBuilder: (current, previous) => Stack(
-                alignment: Alignment.centerLeft,
-                children: [...previous, ?current],
-              ),
-              child: MoneyFigure(
-                // The size of a figure travels. One that turns round, or into
-                // another currency, only becomes the other.
-                key: ValueKey((money.lead.currency, money.lead.minorUnits < 0)),
-                money.lead,
-                signed: entry.kind != TransactionKind.transfer,
-                travel: Motion.slow,
-                style: SpendWiseType.figure.copyWith(color: ink),
+            marks: marks,
+            child: EntryPart(
+              EntryPiece.amount,
+              child: AnimatedSwitcher(
+                duration: Motion.of(context, Motion.base),
+                switchInCurve: Motion.curve,
+                switchOutCurve: Motion.curve,
+                layoutBuilder: (current, previous) => Stack(
+                  alignment: Alignment.centerLeft,
+                  children: [...previous, ?current],
+                ),
+                child: MoneyFigure(
+                  // The size of a figure travels. One that turns round, or into
+                  // another currency, only becomes the other.
+                  key: ValueKey((
+                    money.lead.currency,
+                    money.lead.minorUnits < 0,
+                  )),
+                  money.lead,
+                  signed: entry.kind != TransactionKind.transfer,
+                  travel: Motion.slow,
+                  style: SpendWiseType.figure.copyWith(color: ink),
+                ),
               ),
             ),
           ),

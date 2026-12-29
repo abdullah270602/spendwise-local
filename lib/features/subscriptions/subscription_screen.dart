@@ -3,7 +3,6 @@ import 'package:intl/intl.dart';
 
 import '../../app/currencies.dart';
 import '../../app/money_words.dart';
-import '../../app/motion.dart';
 import '../../app/subscriptions.dart';
 import '../../app/theme.dart';
 import '../../domain/subscriptions/subscription.dart';
@@ -13,7 +12,7 @@ import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
 import '../transactions/entry_row.dart';
 import '../transactions/entry_sheets.dart' show changeReceipt;
-import '../transactions/transaction_details_screen.dart';
+import '../transactions/entry_flight.dart';
 import 'renewals.dart';
 import 'subscription_answers.dart';
 import 'subscription_face.dart';
@@ -158,27 +157,16 @@ class SubscriptionScreen extends StatelessWidget {
               meta: '',
             )
           else
-            Builder(
+            RegisterRow(
               key: ValueKey(charge.id),
-              builder: (row) => RegisterRow(
-                name: day(charge),
-                meta: '',
-                amount: amountWords(charge.minor, charge.currency, home),
-                amountColor: SpendWiseColors.spend,
-                onTap: switch (entries[charge.id]) {
-                  null => null,
-                  final entry => () => Navigator.push(
-                    row,
-                    growRoute<void>(
-                      row,
-                      (_) => TransactionDetailsScreen(
-                        viewModel: viewModel,
-                        transaction: entry,
-                      ),
-                    ),
-                  ),
-                },
-              ),
+              name: day(charge),
+              meta: '',
+              amount: amountWords(charge.minor, charge.currency, home),
+              amountColor: SpendWiseColors.spend,
+              onTap: switch (entries[charge.id]) {
+                null => null,
+                final entry => () => openEntry(context, viewModel, entry),
+              },
             ),
         const SizedBox(height: 18),
         if (cancelled == null || again != null)

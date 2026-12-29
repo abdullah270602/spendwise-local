@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../app/currencies.dart';
-import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../widgets/entry_mark.dart';
+import '../../widgets/entry_seat.dart';
 import '../../widgets/shape_kit.dart';
 import '../dashboard/dashboard_screen.dart' show dayName;
 import '../shell/spendwise_view_model.dart';
-import '../transactions/transaction_details_screen.dart';
+import '../transactions/entry_flight.dart';
 import 'category_ranking.dart' show SpentFigure;
 import 'spending_analytics.dart';
 
@@ -75,9 +75,10 @@ class CategoryEntriesScreen extends StatelessWidget {
             }
             final item = entries[index - 1];
             final at = item.occurredAt.toLocal();
-            return Builder(
+            return EntrySeat(
               key: ValueKey(item.id),
-              builder: (row) => RegisterRow(
+              id: item.id,
+              child: RegisterRow(
                 name: item.title,
                 meta: [
                   resolution.cadence == 'day'
@@ -89,16 +90,7 @@ class CategoryEntriesScreen extends StatelessWidget {
                 amountColor: SpendWiseColors.spend,
                 mark: marks.of(item, tone),
                 pending: !item.isReviewed,
-                onTap: () => Navigator.push(
-                  context,
-                  growRoute(
-                    row,
-                    (_) => TransactionDetailsScreen(
-                      viewModel: viewModel,
-                      transaction: item,
-                    ),
-                  ),
-                ),
+                onTap: () => openEntry(context, viewModel, item),
               ),
             );
           },
