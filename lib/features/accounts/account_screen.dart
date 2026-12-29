@@ -19,6 +19,7 @@ import '../transactions/entry_row.dart';
 import '../transactions/ledger_screen.dart' show openWaiting;
 import 'account_mark.dart';
 import 'account_sheets.dart';
+import 'bank_line.dart';
 import 'wallet/account_face.dart';
 import 'wallet/card_flight.dart';
 import 'wallet/wallet_kit.dart';
@@ -158,6 +159,10 @@ class _AccountScreenState extends State<AccountScreen> {
       sides.removeWhere((it) => it.$2 == 0);
     }
     final waiting = viewModel.waitingEntries(accountId: account.id);
+    final check = switch (viewModel) {
+      final BankCheckSource source => source.bankCheck(account.id),
+      _ => null,
+    };
     final shown = _all ? entries : entries.take(_few).toList();
     final tones = viewModel.tonesFor(entries.map((item) => item.category));
     final marks = EntryMarks(viewModel);
@@ -182,6 +187,19 @@ class _AccountScreenState extends State<AccountScreen> {
                           waiting,
                           accountId: account.id,
                         ),
+                      ),
+                    ),
+            ),
+            // One thing to put right at a time, and a cost comes first.
+            Reveal(
+              child: check == null || waiting.isNotEmpty
+                  ? null
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: BankLine(
+                        viewModel: viewModel,
+                        account: account,
+                        check: check,
                       ),
                     ),
             ),

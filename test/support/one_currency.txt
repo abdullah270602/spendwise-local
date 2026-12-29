@@ -271,16 +271,17 @@ still out | 89,410 | 14.5 400 ff8a9a9c
 Open the loan | 42,543 | 15.0 600 ff8cd3e0
 Where this came from | 24,611 | 15.5 500 ffedf3f2
 You, by hand | 24,633 | 13.0 400 ff8a9a9c
-Sample Friend PKR | 24,396 | 26.0 600 ffedf3f2
-Owes you, since 1 # | y 432 | 14.5 400 ff8a9a9c
-350 | 24,471 | 38.0 600 ff8cd3e0
-still out | 24,515 | 14.5 400 ff8a9a9c
-250 of 600 back | 24,574 | 13.0 400 ff8a9a9c
-Kind | 24,621 | 13.5 500 ff8a9a9c
-Lent out | 256,620 | 15.5 500 ffedf3f2
-Record cash coming back | 86,686 | 15.0 600 ff0b1113
-Write it off | 94,746 | 15.0 600 ffedf3f2
-Not a loan | 192,746 | 15.0 600 ffff8a62
+Sample Friend PKR | 24,348 | 26.0 600 ffedf3f2
+Owes you, since 1 # | y 384 | 14.5 400 ff8a9a9c
+350 | 24,423 | 38.0 600 ff8cd3e0
+still out | 24,467 | 14.5 400 ff8a9a9c
+250 of 600 back | 24,526 | 13.0 400 ff8a9a9c
+Kind | 24,573 | 13.5 500 ff8a9a9c
+Lent out | 256,572 | 15.5 500 ffedf3f2
+Record cash coming back | 86,638 | 15.0 600 ff0b1113
+Write it off | 70,698 | 15.0 600 ffedf3f2
+Join with another | 167,698 | 15.0 600 ffedf3f2
+Not a loan | 143,746 | 15.0 600 ffff8a62
 === move 1.0
 P | 32,73 | 12.0 600 ffffffff
 P | 45,86 | 12.0 600 ffffffff
@@ -717,16 +718,17 @@ still out | 130,382 | 14.5 400 ff8a9a9c
 Open the loan | 42,561 | 15.0 600 ff8cd3e0
 Where this came from | 24,640 | 15.5 500 ffedf3f2
 You, by hand | 24,722 | 13.0 400 ff8a9a9c
-Sample Friend PKR | 24,88 | 26.0 600 ffedf3f2
-Owes you, since 1 # | y 214 | 14.5 400 ff8a9a9c
-350 | 24,316 | 38.0 600 ff8cd3e0
-still out | 24,400 | 14.5 400 ff8a9a9c
-250 of 600 back | 24,480 | 13.0 400 ff8a9a9c
-Kind | 24,536 | 13.5 500 ff8a9a9c
-Lent out | 196,534 | 15.5 500 ffedf3f2
-Record cash coming back | 36,592 | 15.0 600 ff0b1113
-Write it off | 106,687 | 15.0 600 ffedf3f2
-Not a loan | 106,735 | 15.0 600 ffff8a62
+Sample Friend PKR | 24,48 | 26.0 600 ffedf3f2
+Owes you, since 1 # | y 174 | 14.5 400 ff8a9a9c
+350 | 24,276 | 38.0 600 ff8cd3e0
+still out | 24,360 | 14.5 400 ff8a9a9c
+250 of 600 back | 24,440 | 13.0 400 ff8a9a9c
+Kind | 24,496 | 13.5 500 ff8a9a9c
+Lent out | 196,494 | 15.5 500 ffedf3f2
+Record cash coming back | 36,552 | 15.0 600 ff0b1113
+Write it off | 106,647 | 15.0 600 ffedf3f2
+Join with another | 57,695 | 15.0 600 ffedf3f2
+Not a loan | 106,743 | 15.0 600 ffff8a62
 === move 2.0
 P | 32,73 | 12.0 600 ffffffff
 P | 45,86 | 12.0 600 ffffffff

@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
 import '../core/currency.dart';
 import '../core/money.dart';
@@ -18,6 +19,7 @@ import '../features/dashboard/home_savings.dart';
 import '../features/dashboard/home_widget_snapshot.dart';
 import '../features/shell/spendwise_view_model.dart';
 import '../features/subscriptions/reminders.dart';
+import '../platform/document_bridge.dart';
 import '../platform/notification_bridge.dart';
 import '../platform/reminder_bridge.dart';
 import '../platform/widget_bridge.dart';
@@ -33,7 +35,10 @@ final class SpendWiseController extends ChangeNotifier
         EntryGuessSource,
         QuietLedger,
         CaptureHealthSource,
-        CurrencySource {
+        CurrencySource,
+        BackupKeeper,
+        BankCheckSource,
+        DebtTotalSource {
   SpendWiseController._(this._ledger, this._bridge, this._snapshot);
 
   @visibleForTesting
@@ -79,6 +84,8 @@ final class SpendWiseController extends ChangeNotifier
   List<AlertViewData>? _unroutedAlertsCache;
   List<CategoryViewData>? _categoriesCache;
   List<DebtViewData>? _debtsCache;
+  Map<String, Map<String, int>>? _runningCache;
+  final _bankChecks = <String, BankCheckViewData?>{};
   HomePeriod? _homePeriodCache;
 
   static Future<SpendWiseController> create() async {
@@ -308,6 +315,8 @@ final class SpendWiseController extends ChangeNotifier
     _unroutedAlertsCache = null;
     _categoriesCache = null;
     _debtsCache = null;
+    _runningCache = null;
+    _bankChecks.clear();
     notifyListeners();
   }
 
@@ -402,6 +411,34 @@ final class SpendWiseController extends ChangeNotifier
           .firstOrNull ??
       'Unassigned';
 
+  Map<String, Map<String, int>> get _running =>
+      _runningCache ??= _snapshot.accountRunningBalances();
+
+  @override
+  BankCheckViewData? bankCheck(String accountId) =>
+      _bankChecks.putIfAbsent(accountId, () {
+        final check = _ledger.checkAgainstBank(
+          accountId,
+          ledger: _snapshot,
+          running: _running,
+        );
+        if (check == null) return null;
+        final currency = _snapshot.currencies[accountId]!;
+        final entries = {for (final item in transactions) item.id: item};
+        final gap = check.gap;
+        return (
+          at: check.last.at.toLocal(),
+          said: MoneyViewData(check.last.saidMinor, currency: currency),
+          gap: gap == null
+              ? null
+              : (
+                  missing: MoneyViewData(gap.missingMinor, currency: currency),
+                  before: entries[gap.before.entryId]!,
+                  after: entries[gap.after.entryId]!,
+                ),
+        );
+      });
+
   @override
   List<TransactionViewData> get transactions {
     final cached = _transactionsCache;
@@ -410,7 +447,7 @@ final class SpendWiseController extends ChangeNotifier
     // Walked once for the whole ledger rather than per row: the walk is over
     // every entry there is, and doing it inside the map would make drawing a
     // list quadratic in the size of somebody's history.
-    final running = _snapshot.accountRunningBalances();
+    final running = _running;
     return _transactionsCache = _snapshot.transactions
         .map((item) {
           final kind = switch (item.kind) {
@@ -1000,12 +1037,12 @@ final class SpendWiseController extends ChangeNotifier
   }
 
   @override
-  Object get book => _ledger;
+  Object get book => _ledger.book;
 
   @override
   void keepQuietly(String key, String value, {required Object book}) {
     // Somebody who has just erased everything is not to find any of it kept.
-    if (!identical(book, _ledger) || !onboardingComplete) return;
+    if (!identical(book, _ledger.book) || !onboardingComplete) return;
     if (_ledger.viewPreference(key) != value) {
       _ledger.setViewPreference(key, value);
     }
@@ -1135,10 +1172,10 @@ final class SpendWiseController extends ChangeNotifier
     final isJson = request.format == ExportFormat.json;
     final result = await FilePicker.platform.saveFile(
       dialogTitle: 'Export plaintext SpendWise data',
-      fileName: isJson ? 'spendwise-backup.json' : 'spendwise-ledger.csv',
+      fileName: isJson ? 'spendwise-export.json' : 'spendwise-ledger.csv',
       type: FileType.custom,
       allowedExtensions: [isJson ? 'json' : 'csv'],
-      bytes: isJson ? exporter.jsonBackup(filter) : exporter.csv(filter),
+      bytes: isJson ? exporter.json(filter) : exporter.csv(filter),
     );
     if (result == null) throw const ExportCancelledException();
   });
@@ -1360,6 +1397,8 @@ final class SpendWiseController extends ChangeNotifier
             accountId: accountOf[item.openingTransactionId],
             note: item.note,
             closedAt: item.closedAt?.toLocal(),
+            isTotal: item.isTotal,
+            handNet: MoneyViewData(item.handNetMinor, currency: item.currency),
           ),
         )
         .toList(growable: false);
@@ -1379,6 +1418,20 @@ final class SpendWiseController extends ChangeNotifier
       note: note,
     );
   });
+
+  @override
+  Future<void> joinDebt({required String debtId, required String entryId}) =>
+      _runBusy(
+        () async => _ledger.joinDebt(debtId: debtId, transactionId: entryId),
+      );
+
+  @override
+  Future<void> leaveDebt(String entryId) =>
+      _runBusy(() async => _ledger.leaveDebt(entryId));
+
+  @override
+  Future<void> mergeDebts({required String from, required String into}) =>
+      _runBusy(() async => _ledger.mergeDebts(from: from, into: into));
 
   @override
   Future<void> changeDebtKind({
@@ -1646,6 +1699,48 @@ final class SpendWiseController extends ChangeNotifier
       allowedExtensions: const ['csv'],
       bytes: Uint8List.fromList(utf8.encode(buffer.toString())),
     );
+  }
+
+  @override
+  Future<BackupContents?> saveBackup(String password) async {
+    final day = DateFormat('d-MMM-yyyy').format(DateTime.now()).toLowerCase();
+    final made = await _ledger.backUp(
+      password,
+      (file) => const DocumentBridge().save(file, as: 'spendwise-$day.backup'),
+    );
+    notifyListeners();
+    return made;
+  }
+
+  @override
+  bool get canRestore => _ledger.isEmpty;
+
+  @override
+  Future<String?> pickBackup() async {
+    final picked = await FilePicker.platform.pickFiles();
+    final path = picked?.files.single.path;
+    if (path != null) await LocalLedger.checkBackupFile(path);
+    return path;
+  }
+
+  @override
+  Future<BackupContents> lookInto(String file, String password) =>
+      _ledger.lookInto(file, password);
+
+  @override
+  Future<void> restoreBackup(String file, String password) async {
+    try {
+      await _ledger.restore(file, password);
+    } finally {
+      _homePeriodCache = null;
+      _reload();
+    }
+    try {
+      // The picker made a copy of its own, locked like the original.
+      await FilePicker.platform.clearTemporaryFiles();
+    } catch (_) {
+      // It is in the cache, and Android empties that.
+    }
   }
 
   @override

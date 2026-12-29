@@ -5,8 +5,8 @@ import 'package:spendwise/features/settings/erase_screen.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
 
 /// Erasing was a dialog with two buttons: two taps from the settings list to
-/// permanent, unrecoverable loss. There is no backup and no copy anywhere
-/// else, so a mis-tap here is the worst thing this app can do to somebody.
+/// permanent, unrecoverable loss. Unless a backup was saved there is no copy
+/// anywhere else, so a mis-tap here is the worst thing this app can do to somebody.
 /// Every gate below exists to make that mis-tap impossible, and every one of
 /// them is only real if a test says it blocks.
 void main() {
@@ -229,7 +229,7 @@ void main() {
   ) async {
     await pump(tester);
     expect(find.textContaining('every transaction'), findsOneWidget);
-    expect(find.textContaining('no backup'), findsOneWidget);
+    expect(find.textContaining('Unless you saved a backup'), findsOneWidget);
   });
 }
 

@@ -18,6 +18,7 @@ import '../shell/spendwise_view_model.dart';
 import '../transactions/entry_sheets.dart';
 import 'app_lock_screen.dart';
 import 'appearance_screen.dart';
+import 'backup_screen.dart';
 import 'erase_screen.dart';
 import 'export_screen.dart';
 import 'parser_health_screen.dart';
@@ -104,6 +105,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           SettingsGroup(
             title: 'Your data',
             children: [
+              if (viewModel is BackupKeeper)
+                SettingsRow(
+                  icon: Icons.inventory_2_outlined,
+                  title: 'Backup',
+                  detail: backupState(viewModel),
+                  onTap: () => _open(BackupScreen(viewModel: viewModel)),
+                ),
               SettingsRow(
                 icon: Icons.picture_as_pdf_outlined,
                 title: 'Spending report',

@@ -3,10 +3,18 @@ import 'package:flutter/foundation.dart';
 import '../../app/home_period.dart';
 import '../../core/currency.dart';
 import '../../core/debt_kind.dart';
+import '../../data/ledger_backup.dart' show BackupContents;
 import '../../data/local_ledger.dart' show CategoryLesson;
 import '../../data/parser_health.dart';
 export '../../app/home_period.dart';
 export '../../core/debt_kind.dart';
+export '../../data/ledger_backup.dart'
+    show
+        BackupContents,
+        BackupException,
+        BackupProblem,
+        backupPasswordLength,
+        backupSavedAt;
 export '../../data/local_ledger.dart' show CategoryLesson;
 
 enum TransactionKind { expense, income, transfer }
@@ -377,9 +385,21 @@ class DebtViewData {
     this.accountId,
     this.note,
     this.closedAt,
+    this.isTotal = false,
+    this.handNet = const MoneyViewData(0),
   });
 
   final String id;
+
+  /// Whether this is one running total for a person, which money goes into
+  /// both ways and which can cross nothing, and not a single loan.
+  final bool isTotal;
+
+  /// On a total, what was recorded by hand: positive went to them.
+  final MoneyViewData handNet;
+
+  /// Positive while they owe the owner, negative while the owner owes them.
+  int get net => lent ? outstanding.minorUnits : -outstanding.minorUnits;
 
   /// Whose money it was and which way it moved.
   final DebtKind kind;
@@ -785,6 +805,55 @@ class CostPreviewData {
   /// looks like: missing when [low], and one too many when not.
   final ({MoneyViewData now, MoneyViewData last, String unit, bool low})?
   unlike;
+}
+
+/// A view model whose whole ledger can be saved to a file and brought back.
+abstract class BackupKeeper {
+  /// Asks where to put it, writes it there and checks it. Null when nobody
+  /// chose a place.
+  Future<BackupContents?> saveBackup(String password);
+
+  /// Only while there is nothing here a backup could replace.
+  bool get canRestore;
+
+  /// The file the owner chose, or null. Throws a [BackupException] for one
+  /// that no password would open.
+  Future<String?> pickBackup();
+
+  Future<BackupContents> lookInto(String file, String password);
+  Future<void> restoreBackup(String file, String password);
+}
+
+/// A view model that can keep one running total for a person.
+abstract class DebtTotalSource {
+  /// Adds an entry to the total [debtId] stands for, making it one if it was
+  /// a single loan until now.
+  Future<void> joinDebt({required String debtId, required String entryId});
+
+  /// Takes one entry back out of the total it is in.
+  Future<void> leaveDebt(String entryId);
+
+  /// Makes one total of two loans, under the name of [into].
+  Future<void> mergeDebts({required String from, required String into});
+}
+
+/// What the newest alert with a balance said, and where the account parted
+/// from the bank if it has. A negative [missing] left; a positive one came.
+typedef BankCheckViewData = ({
+  DateTime at,
+  MoneyViewData said,
+  BankGapView? gap,
+});
+typedef BankGapView = ({
+  MoneyViewData missing,
+  TransactionViewData before,
+  TransactionViewData after,
+});
+
+/// A view model whose accounts can be held against their own alerts.
+abstract class BankCheckSource {
+  /// Null when there is nothing worth saying.
+  BankCheckViewData? bankCheck(String accountId);
 }
 
 /// A view model that keeps accounts in more than one currency.

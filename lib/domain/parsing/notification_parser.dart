@@ -52,6 +52,52 @@ final class NotificationParser {
     caseSensitive: false,
   );
 
+  /// The balance an alert states, when it states exactly one and says so
+  /// plainly.
+  ///
+  /// Much narrower than [_balanceLabelBefore], which only has to keep a figure
+  /// from being taken for the payment. This one is held against the owner's own
+  /// figure, so a credit limit, a bare "available" that already counts holds,
+  /// and a balance from before the payment are all left unread.
+  Money? statedBalance(String text) {
+    final said = <Money>{};
+    for (final match in _money.findAll(text)) {
+      final label = _statedLabel.firstMatch(text.substring(0, match.start));
+      if (label == null || _owedAfter.hasMatch(text.substring(match.end))) {
+        continue;
+      }
+      final before = text.substring(0, label.start).split(_clause).last;
+      if (!_otherBalance.hasMatch(before)) said.add(match.money);
+    }
+    return said.length == 1 ? said.first : null;
+  }
+
+  static final RegExp _statedLabel = RegExp(
+    r'\bbal(?:ance)?\b\.?(?:\s+(?:is|now)){0,2}[\s:=]*$',
+    caseSensitive: false,
+  );
+  static final RegExp _otherBalance = RegExp(
+    r'\b(?:opening|previous|prev|old|before|minimum|min|average|avg|'
+    r'outstanding|due|loan|financing|reward|bonus|cashback|points?|credit|'
+    r'lmt|limit|card|hold|held|blocked|savings?\s+pot)\b',
+    caseSensitive: false,
+  );
+
+  /// Where one statement ends and the next begins. A full stop inside a
+  /// figure, or one that only shortens a word, is not it.
+  static final RegExp _clause = RegExp(r'[;,|\r\n]|\.\s+(?=[A-Z])');
+  static final RegExp _owedAfter = RegExp(
+    r'^\s*(?:-|\(?(?:dr|od|overdrawn|debit)\b)',
+    caseSensitive: false,
+  );
+
+  /// What the alert says was charged on top of the payment.
+  List<Money> statedCharges(String text) => [
+    for (final match in _money.findAll(text))
+      if (_chargeLabelBefore.hasMatch(text.substring(0, match.start)))
+        match.money,
+  ];
+
   /// A charge quoted beside the amount is not the amount. Pakistani transfer
   /// alerts routinely end "... Fee: Rs.15.00", which used to make the alert
   /// ambiguous and drop a real payment on the floor.

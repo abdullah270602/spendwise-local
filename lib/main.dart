@@ -12,6 +12,7 @@ import 'app/theme.dart';
 import 'data/local_ledger.dart';
 import 'features/security/lock_screen.dart';
 import 'features/shell/spendwise_shell.dart';
+import 'features/shell/spendwise_view_model.dart';
 import 'security/app_lock.dart';
 import 'security/ledger_lock_preferences.dart';
 
@@ -51,15 +52,7 @@ Future<void> main() async {
     // now means the ground as well as the palette. A launch that drew one
     // graphite frame before switching to paper would be the most visible
     // flash in the app, on every single launch.
-    brightnessChoice.value = BrightnessChoice.fromId(
-      controller.viewPreference(BrightnessChoice.preferenceKey),
-    );
-    SpendWiseColors.apply(
-      SpendWisePalette.byId(controller.viewPreference('palette')),
-      on: brightnessChoice.value.groundFor(
-        PlatformDispatcher.instance.platformBrightness,
-      ),
-    );
+    applyStoredLook(controller);
     final lock = AppLockController(
       preferences: LedgerLockPreferences(controller),
     );
@@ -70,6 +63,20 @@ Future<void> main() async {
     debugPrintStack(stackTrace: stack);
     runApp(LedgerUnavailableApp(error: error));
   }
+}
+
+/// Puts on the colours and the ground the ledger remembers. At the start, and
+/// after a backup has brought another set of them.
+void applyStoredLook(SpendWiseViewModel model) {
+  brightnessChoice.value = BrightnessChoice.fromId(
+    model.uiViewPreference(BrightnessChoice.preferenceKey),
+  );
+  SpendWiseColors.apply(
+    SpendWisePalette.byId(model.uiViewPreference('palette')),
+    on: brightnessChoice.value.groundFor(
+      PlatformDispatcher.instance.platformBrightness,
+    ),
+  );
 }
 
 /// The screen shown when the ledger could not be opened at all.

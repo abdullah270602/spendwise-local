@@ -501,7 +501,14 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'When a '
         'balance drifts from what the bank says, correcting it writes a '
         'Balance adjustment entry for the difference rather than quietly '
-        'moving the number, so the ledger still explains itself.',
+        'moving the number, so the ledger still explains itself. '
+        'Many alerts state the balance the bank has. While yours agrees, the '
+        'account\'s page says "Same as the bank" and when. If two alerts in a '
+        'row say it does not, the page names the two entries it went wrong '
+        'between and how much is missing, and offers to add it: the sheet '
+        'opens filled in and saves nothing until you do. It stays silent '
+        'about cards, about alerts with no balance, and when anything else '
+        'could be the reason.',
     body: () => [
       HelpExample(
         caption:
@@ -530,6 +537,12 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       const HelpProse(
         'An account keeps rupees, dollars or riyals, and each has its own '
         'total. Tap a total to see only its cards.',
+      ),
+      const HelpHeading('Checked against the bank'),
+      const HelpProse(
+        'When alerts state a balance, the account\'s page says if yours is '
+        'the same. If a payment is missing, it says how much and between '
+        'which two entries.',
       ),
       const HelpHeading('Icons'),
       const HelpProse(
@@ -578,7 +591,20 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'counts as spending, because counting them would say you spent money '
         'that was never yours to spend. Anything filed under the wrong one '
         'can be re-filed later from the same sheet, keeping its amount, date '
-        'and counterparty.',
+        'and counterparty. '
+        'Somebody you deal with often can have one running total instead of '
+        'many loans. When you mark money as lent or borrowed, the names '
+        'already open in that currency are offered; pick one and the amount '
+        'joins that person\'s total. Money out adds to what they owe you, '
+        'money in takes it down, and past nothing it becomes what you owe '
+        'them. A committee is just one more name: pay in every month, '
+        'receive it all once, pay the rest, and it ends even, without ever '
+        'counting as spending or income. On Home, money that came in on a '
+        'loan is still part of "came in", because it did arrive. An entry can '
+        'be taken out of a total from its own page, and deleting or '
+        'correcting the entry moves the total with it. Loans you already '
+        'have stay separate until you open one and choose "Join with '
+        'another", which cannot be undone. Held money never joins a total.',
     body: () => [
       HelpExample(
         caption: 'Marked as a loan, it stops counting against your month.',
@@ -609,6 +635,12 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         index: 3,
         title: 'Record it moving on',
         detail: 'In part or in full, whenever it happens.',
+      ),
+      const HelpHeading('One total for each person'),
+      const HelpProse(
+        'Pick a name that is already open and the amount joins their total. '
+        'It can cross nothing and become what you owe, so a committee is just '
+        'one more name.',
       ),
       const HelpHeading('Borrowed is not the same as held'),
       const HelpContrast(
@@ -839,7 +871,15 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'with a random key held in Keystore-backed secure storage, and alerts '
         'captured while the app is stopped wait in a queue encrypted under a '
         'separate key the phone will not export. Android backup is switched '
-        'off, so nothing syncs; data leaves only when you export it yourself. '
+        'off, so nothing syncs; data leaves only when you save a backup or '
+        'export it yourself. A backup, under Settings, is everything in one '
+        'file locked with a password you choose: entries, accounts, loans, '
+        'the alerts behind them and what you taught the app, but not your '
+        'PIN. SpendWise never keeps that password, so a forgotten one means '
+        'the file cannot be opened by anybody. It comes back only into an '
+        'empty SpendWise, from the first screen or Settings, after showing '
+        'what is inside; then notification access and your bank apps have to '
+        'be switched on again. '
         'A message you send to SpendWise from another app is read as plain '
         'text, behind the app lock, and is not kept. '
         'SpendWise sends no notifications, but for a reminder you switch on '
@@ -869,11 +909,19 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       ),
       const HelpStep(
         index: 2,
-        title: 'No backup, no sync',
-        detail: 'Data leaves only when you export it yourself.',
+        title: 'Nothing syncs',
+        detail: 'Data leaves only in a file you save yourself.',
       ),
       const HelpStep(
         index: 3,
+        title: 'A backup only you can open',
+        detail:
+            'Everything in one file, locked with your password. Bring it back '
+            'on a new phone before anything else is in it. If you forget the '
+            'password, nobody can open it.',
+      ),
+      const HelpStep(
+        index: 4,
         title: 'No notifications of its own',
         detail:
             'But for a reminder you switch on yourself, for a payment you '
@@ -881,12 +929,13 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
             'phone are for that alone.',
       ),
       const HelpStep(
-        index: 4,
+        index: 5,
         title: 'A PIN, if you want one',
         detail:
             'For somebody holding your unlocked phone. It cannot be '
             'recovered if forgotten.',
       ),
+      const HelpWhere('Settings · Backup'),
       const HelpWhere('Settings · App lock'),
     ],
   ),

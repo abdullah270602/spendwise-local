@@ -84,7 +84,30 @@ class _MarkLoanSheetState extends State<_MarkLoanSheet> {
   bool saving = false;
   String? wrong;
 
+  /// Somebody already being tracked, whose total this joins. Null is somebody
+  /// new.
+  DebtViewData? joins;
+
   DebtKind get kind => widget.kind;
+
+  List<DebtViewData> get _people =>
+      kind.isTheirs && widget.viewModel is DebtTotalSource
+      ? peopleOpenTo(
+          transaction: widget.transaction,
+          debts: widget.viewModel.uiDebts,
+        )
+      : const [];
+
+  /// What it would come to with this in it.
+  MoneyViewData _after(DebtViewData debt) {
+    final figure = settlementOf(widget.transaction, debt)!;
+    final minor = figure.minorUnits.abs();
+    return MoneyViewData(
+      debt.net +
+          (widget.transaction.kind == TransactionKind.expense ? minor : -minor),
+      currency: figure.currency,
+    );
+  }
 
   @override
   void initState() {
@@ -104,64 +127,126 @@ class _MarkLoanSheetState extends State<_MarkLoanSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => EntrySheet(
-    title: kind.sheetTitle,
-    detail: switch (kind) {
-      DebtKind.lent =>
-        'It stops counting as spending, because it is coming back.',
-      DebtKind.borrowed =>
-        'It stops counting as income, because it goes back later.',
-      DebtKind.holding =>
-        'It is not yours, so it stays out of what you can spend.',
-    },
-    children: [
-      _Answer(
-        viewModel: widget.viewModel,
-        amount: widget.transaction.amount,
-        tone: toneForDebtKind(kind),
-      ),
-      const SizedBox(height: 20),
-      Eyebrow(kind.partyLabel),
-      const SizedBox(height: 8),
-      TextField(
-        controller: who,
-        autofocus: who.text.isEmpty,
-        textCapitalization: TextCapitalization.words,
-        style: SpendWiseType.row,
-        onChanged: (_) {
-          if (wrong != null) setState(() => wrong = null);
-        },
-        decoration: InputDecoration(
-          hintText: 'A name you will recognise later',
-          errorText: wrong,
+  Widget build(BuildContext context) {
+    final people = _people;
+    final joins = this.joins;
+    return EntrySheet(
+      title: kind.sheetTitle,
+      detail: switch (kind) {
+        DebtKind.lent =>
+          'It stops counting as spending, because it is coming back.',
+        DebtKind.borrowed =>
+          'It stops counting as income, because it goes back later.',
+        DebtKind.holding =>
+          'It is not yours, so it stays out of what you can spend.',
+      },
+      children: [
+        _Answer(
+          viewModel: widget.viewModel,
+          amount: widget.transaction.amount,
+          tone: toneForDebtKind(kind),
         ),
-      ),
-      const SizedBox(height: 10),
-      TextField(
-        controller: note,
-        textCapitalization: TextCapitalization.sentences,
-        style: SpendWiseType.row,
-        decoration: const InputDecoration(hintText: 'Note, if it helps'),
-      ),
-      const SizedBox(height: 20),
-      PrimaryAction(label: kind.openLabel, busy: saving, onPressed: _save),
-    ],
-  );
+        const SizedBox(height: 20),
+        Eyebrow(kind.partyLabel),
+        const SizedBox(height: 8),
+        if (people.isNotEmpty) ...[
+          for (final debt in people)
+            ChoiceRow(
+              title: debt.counterparty,
+              detail: debt.lent ? 'Owes you' : 'You owe them',
+              trailing: widget.viewModel.wordsFor(debt.outstanding),
+              tone: toneForDebtKind(debt.kind),
+              selected: debt.id == joins?.id,
+              onTap: () => setState(() => this.joins = debt),
+            ),
+          ChoiceRow(
+            title: 'Someone else',
+            tone: toneForDebtKind(kind),
+            selected: joins == null,
+            onTap: () => setState(() => this.joins = null),
+          ),
+          const SizedBox(height: 8),
+        ],
+        Reveal(
+          child: joins == null
+              ? null
+              : Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Text(
+                      totalWords(
+                        widget.viewModel,
+                        joins.counterparty,
+                        _after(joins),
+                      ),
+                      style: SpendWiseType.lead,
+                    ),
+                  ),
+                ),
+        ),
+        Reveal(
+          child: joins != null
+              ? null
+              : Column(
+                  children: [
+                    TextField(
+                      controller: who,
+                      autofocus: who.text.isEmpty && people.isEmpty,
+                      textCapitalization: TextCapitalization.words,
+                      style: SpendWiseType.row,
+                      onChanged: (_) {
+                        if (wrong != null) setState(() => wrong = null);
+                      },
+                      decoration: InputDecoration(
+                        hintText: 'A name you will recognise later',
+                        errorText: wrong,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: note,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: SpendWiseType.row,
+                      decoration: const InputDecoration(
+                        hintText: 'Note, if it helps',
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+        const SizedBox(height: 20),
+        PrimaryAction(
+          label: joins == null ? kind.openLabel : 'Add it to the total',
+          busy: saving,
+          onPressed: _save,
+        ),
+      ],
+    );
+  }
 
   Future<void> _save() async {
     final name = who.text.trim();
-    if (name.isEmpty) {
+    final joins = this.joins;
+    if (joins == null && name.isEmpty) {
       setState(() => wrong = 'It needs a name to be worth much later.');
       return;
     }
     setState(() => saving = true);
     try {
-      await widget.viewModel.uiOpenDebt(
-        transactionId: widget.transaction.id,
-        kind: kind,
-        counterparty: name,
-        note: note.text,
-      );
+      if (joins != null) {
+        await (widget.viewModel as DebtTotalSource).joinDebt(
+          debtId: joins.id,
+          entryId: widget.transaction.id,
+        );
+      } else {
+        await widget.viewModel.uiOpenDebt(
+          transactionId: widget.transaction.id,
+          kind: kind,
+          counterparty: name,
+          note: note.text,
+        );
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
       if (!mounted) return;
@@ -170,6 +255,35 @@ class _MarkLoanSheetState extends State<_MarkLoanSheet> {
         SnackBar(content: Text(failureText('Could not record that', error))),
       );
     }
+  }
+}
+
+/// Takes one entry back out of somebody's total, and says so.
+Future<void> takeOut(
+  BuildContext context, {
+  required SpendWiseViewModel viewModel,
+  required TransactionViewData entry,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final source = viewModel as DebtTotalSource;
+  final debtId = entry.debtId!;
+  try {
+    await source.leaveDebt(entry.id);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          'Counted as ${entry.kind == TransactionKind.income ? 'income' : 'spending'} again',
+        ),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () => source.joinDebt(debtId: debtId, entryId: entry.id),
+        ),
+      ),
+    );
+  } catch (error) {
+    messenger.showSnackBar(
+      SnackBar(content: Text(failureText('Could not take it out', error))),
+    );
   }
 }
 
@@ -286,27 +400,29 @@ class _DebtSheetState extends State<_DebtSheet> {
         ],
         _MatchingEntries(viewModel: widget.viewModel, debt: current),
         const SizedBox(height: 14),
-        Row(
-          children: [
-            Text('Kind', style: SpendWiseType.eyebrow),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: Changeable(
-                  label: 'Change whose money it was',
-                  onTap: working ? null : _refile,
+        // A total goes both ways, so it is no one kind.
+        if (!current.isTotal)
+          Row(
+            children: [
+              Text('Kind', style: SpendWiseType.eyebrow),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Align(
                   alignment: Alignment.centerRight,
-                  child: TurningText(
-                    current.kind.categoryName,
-                    style: SpendWiseType.row,
+                  child: Changeable(
+                    label: 'Change whose money it was',
+                    onTap: working ? null : _refile,
                     alignment: Alignment.centerRight,
+                    child: TurningText(
+                      current.kind.categoryName,
+                      style: SpendWiseType.row,
+                      alignment: Alignment.centerRight,
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
         const SizedBox(height: 14),
         if (!current.isSettled) ...[
           PrimaryAction(
@@ -336,6 +452,14 @@ class _DebtSheetState extends State<_DebtSheet> {
                   ),
                   child: const Text('Write it off'),
                 ),
+              if (_others(current).isNotEmpty)
+                TextButton(
+                  onPressed: working ? null : _join,
+                  style: TextButton.styleFrom(
+                    foregroundColor: SpendWiseColors.fg,
+                  ),
+                  child: const Text('Join with another'),
+                ),
               TextButton(
                 onPressed: working ? null : _forget,
                 style: TextButton.styleFrom(
@@ -347,6 +471,40 @@ class _DebtSheetState extends State<_DebtSheet> {
           ),
         ),
       ],
+    );
+  }
+
+  /// The loans this one could become a single total with.
+  List<DebtViewData> _others(DebtViewData current) =>
+      current.isSettled ||
+          current.isHeld ||
+          widget.viewModel is! DebtTotalSource
+      ? const []
+      : [
+          for (final item in widget.viewModel.uiDebts)
+            if (item.id != current.id &&
+                !item.isSettled &&
+                !item.isHeld &&
+                item.outstanding.currency == current.outstanding.currency)
+              item,
+        ];
+
+  Future<void> _join() async {
+    final current = debt;
+    final from = await showEntrySheet<String>(
+      context,
+      (_) => _JoinSheet(
+        viewModel: widget.viewModel,
+        into: current,
+        others: _others(current),
+      ),
+    );
+    if (from == null) return;
+    await _run(
+      () => (widget.viewModel as DebtTotalSource).mergeDebts(
+        from: from,
+        into: current.id,
+      ),
     );
   }
 
@@ -477,6 +635,78 @@ class _DebtSheetState extends State<_DebtSheet> {
   }
 }
 
+/// Which other loan is the same person's, and what the two come to.
+class _JoinSheet extends StatefulWidget {
+  const _JoinSheet({
+    required this.viewModel,
+    required this.into,
+    required this.others,
+  });
+
+  final SpendWiseViewModel viewModel;
+  final DebtViewData into;
+  final List<DebtViewData> others;
+
+  @override
+  State<_JoinSheet> createState() => _JoinSheetState();
+}
+
+class _JoinSheetState extends State<_JoinSheet> {
+  DebtViewData? chosen;
+
+  @override
+  Widget build(BuildContext context) {
+    final chosen = this.chosen;
+    return EntrySheet(
+      title: 'One total for ${widget.into.counterparty}',
+      detail:
+          'Everything in both goes into it, and stays out of your spending '
+          'and income. They cannot be parted again.',
+      children: [
+        for (final item in widget.others)
+          ChoiceRow(
+            title: item.counterparty,
+            detail:
+                '${item.lent ? 'Owes you' : 'You owe them'}, since '
+                '${DateFormat('d MMM').format(item.openedAt)}',
+            trailing: widget.viewModel.wordsFor(item.outstanding),
+            tone: toneForDebtKind(item.kind),
+            selected: item.id == chosen?.id,
+            onTap: () => setState(() => this.chosen = item),
+          ),
+        Reveal(
+          child: chosen == null
+              ? null
+              : Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Text(
+                      totalWords(
+                        widget.viewModel,
+                        widget.into.counterparty,
+                        MoneyViewData(
+                          widget.into.net + chosen.net,
+                          currency: chosen.outstanding.currency,
+                        ),
+                      ),
+                      style: SpendWiseType.lead,
+                    ),
+                  ),
+                ),
+        ),
+        const SizedBox(height: 18),
+        PrimaryAction(
+          label: 'Join them',
+          onPressed: chosen == null
+              ? null
+              : () => Navigator.pop(context, chosen.id),
+        ),
+      ],
+    );
+  }
+}
+
 /// Attaching an entry the bank already reported to a loan that is still open.
 ///
 /// Recording an amount on the loan alone is right for cash, but when the
@@ -595,12 +825,23 @@ class _SettleFromEntrySheetState extends State<_SettleFromEntrySheet> {
                         ? 'This replaces the '
                               '${widget.viewModel.wordsFor(selected.settledByHand)} you '
                               'recorded on this loan by hand.'
+                        : selected!.isTotal
+                        ? totalWords(
+                            widget.viewModel,
+                            selected.counterparty,
+                            MoneyViewData(
+                              selected.lent ? -over : over,
+                              currency: amount!.currency,
+                            ),
+                          )
                         : 'That is ${widget.viewModel.wordsFor(MoneyViewData(over, currency: amount!.currency))} more than is still '
                               'out. All of it stops counting as '
                               '${incoming ? 'income' : 'spending'}, and the '
                               'loan closes.',
                     style: SpendWiseType.body.copyWith(
-                      color: byHand ? null : SpendWiseColors.warning,
+                      color: byHand || selected.isTotal
+                          ? null
+                          : SpendWiseColors.warning,
                     ),
                   ),
                 )

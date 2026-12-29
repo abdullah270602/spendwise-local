@@ -28,6 +28,19 @@ String backWord(DebtKind kind) => switch (kind) {
   DebtKind.holding => 'passed on',
 };
 
+/// What a running total would come to once something joins it.
+String totalWords(
+  SpendWiseViewModel viewModel,
+  String name,
+  MoneyViewData net,
+) {
+  final figure = viewModel.wordsFor(net.absolute);
+  if (net.minorUnits == 0) return 'You and $name will be even.';
+  return net.minorUnits > 0
+      ? '$name will owe you $figure.'
+      : 'You will owe $name $figure.';
+}
+
 /// How much of a loan is home, and the figures it is drawn from.
 class LoanShare extends StatelessWidget {
   const LoanShare({super.key, required this.viewModel, required this.debt});

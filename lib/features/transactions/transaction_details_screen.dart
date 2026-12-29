@@ -237,7 +237,9 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
                     viewModel: _model,
                     entry: entry,
                     kind: debt != null
-                        ? debt.kind.categoryName
+                        ? debt.isTotal
+                              ? 'Running total'
+                              : debt.kind.categoryName
                         : cash
                         ? 'Cash withdrawal'
                         : titleCase(entry.kind.name),

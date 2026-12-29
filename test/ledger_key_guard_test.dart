@@ -9,7 +9,7 @@ import 'package:spendwise/data/local_ledger.dart';
 /// for reasons that have nothing to do with the owner: a keystore reset by a
 /// system update, a restore onto a new device, storage the platform decides
 /// it can no longer read. In that moment the old key is destroyed, the
-/// ledger becomes undecryptable for good, and there is no backup by design.
+/// ledger becomes undecryptable for good, and a backup exists only if one was made.
 ///
 /// The key exchange itself needs a real Android keystore, so what is held
 /// here is the contract the recovery rests on: a ledger whose key has gone

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
@@ -15,6 +16,8 @@ import '../core/notification_noise.dart';
 import '../core/perf.dart';
 import '../domain/domain.dart';
 import '../domain/parsing/parser_definition_codec.dart';
+import 'bank_check.dart';
+import 'ledger_backup.dart';
 import 'parser_health.dart';
 
 final class StoredSource {
@@ -135,9 +138,25 @@ final class StoredDebt {
     this.note,
     this.closedAt,
     this.openingTransactionId,
+    this.isTotal = false,
+    this.handNetMinor = 0,
   });
 
   final String id;
+
+  /// Whether this is one running total for a person, that amounts have been
+  /// joined to, and not a single loan with repayments.
+  ///
+  /// Money goes both ways in one. [principalMinor] is then whichever side is
+  /// larger and [settledMinor] the other, so what is left between them is what
+  /// is owed, and [kind] says by whom: it turns over when the total crosses
+  /// zero.
+  final bool isTotal;
+
+  /// What was recorded on a total by hand: positive went to them, negative
+  /// came from them. Nought on an ordinary loan, which has
+  /// [settledByHandMinor].
+  final int handNetMinor;
 
   /// Whose money it was and which way it moved. Replaced a bool that could
   /// only say "lent or borrowed", which had no room for money the user is
@@ -426,16 +445,33 @@ final class LocalLedger {
   );
   static const _ids = Uuid();
 
-  final Database _db;
+  /// Replaced once in a ledger's life at most, by [restore].
+  Database _db;
   final String _path;
+
+  /// Which ledger is open. Another one once a backup has taken its place.
+  Object get book => _db;
 
   static Future<LocalLedger> open() async {
     final directory = await getApplicationSupportDirectory();
     await directory.create(recursive: true);
-    final path = p.join(directory.path, 'spendwise.db');
+    return _openFile(p.join(directory.path, 'spendwise.db'));
+  }
+
+  /// As [open], for a ledger a test keeps in a folder of its own.
+  @visibleForTesting
+  static Future<LocalLedger> openFileForTests(String path) => _openFile(path);
+
+  static Future<LocalLedger> _openFile(String path) async {
+    // Whatever a backup or a restore was in the middle of when the app died.
+    _clearWorkshop(path);
     final key = await _loadOrCreateKey(
       hasExistingLedger: File(path).existsSync(),
     );
+    return _openWith(path, key);
+  }
+
+  static LocalLedger _openWith(String path, String key) {
     final db = sqlite3.open(path);
     try {
       // SQLCipher requires keying before any read, including schema inspection.
@@ -479,6 +515,19 @@ final class LocalLedger {
 
   @visibleForTesting
   void rerunMigrationsForTests() => _migrate();
+
+  /// Every row there is, by table, so a test can say that none was lost
+  /// without keeping a list of tables of its own.
+  @visibleForTesting
+  Map<String, List<Map<String, Object?>>> everyRowForTests() => {
+    for (final table in _db.select(
+      "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
+    ))
+      table['name'] as String: [
+        for (final row in _db.select('SELECT * FROM "${table['name']}"'))
+          Map.of(row),
+      ],
+  };
 
   /// When a transaction row was last written, so a test can tell a row that
   /// was left alone from one that was rebuilt to say the same thing.
@@ -532,7 +581,7 @@ final class LocalLedger {
   /// restore onto a new device, storage the platform decides it can no longer
   /// read. Minting a fresh key in that moment and writing it over the old one
   /// destroys the only key to a database that is still sitting on disk, and
-  /// there is no backup by design -- so the money is gone, permanently, and
+  /// the only copy may be a backup nobody made -- so the money is gone, and
   /// nothing about the app looks broken while it happens.
   ///
   /// A key is therefore only ever made when there is no database to lose.
@@ -908,6 +957,14 @@ final class LocalLedger {
     // truer shape: direction is which way the money went, this is whose it
     // was, and the two vary independently.
     _addColumn('debts', 'held', 'INTEGER NOT NULL DEFAULT 0');
+    // What the alert says was left in the account. Empty for every alert read
+    // before there was anywhere to put it.
+    _addColumn('event_candidates', 'stated_balance_minor', 'INTEGER');
+    _addColumn('event_candidates', 'stated_balance_currency', 'TEXT');
+    // Which way an amount on somebody's running total went: 1 to them, 0 from
+    // them. Empty on every repayment of an ordinary loan, whose direction says
+    // it, so a loan is a running total once any of its rows has this.
+    _addColumn('debt_settlements', 'went_out', 'INTEGER');
 
     _db.execute('''
       INSERT OR IGNORE INTO categories(id,name,icon_key,color_value,kind,is_system) VALUES
@@ -960,7 +1017,7 @@ final class LocalLedger {
     _repairMachineryInPayeeNames();
     _rekeyUserCategoryRules();
     _promoteTaughtCategories();
-    _db.execute('PRAGMA user_version = 3');
+    _db.execute('PRAGMA user_version = $ledgerSchemaVersion');
   }
 
   /// One-time refresh of stored evidence with the current parser.
@@ -2231,17 +2288,29 @@ final class LocalLedger {
     if (currency != null && currency != existing.currency) {
       throw FormatException('This loan is in ${existing.currency}.');
     }
+    if (existing.isTotal && transactionId != null) {
+      joinDebt(
+        debtId: debtId,
+        transactionId: transactionId,
+        amountMinor: amountMinor,
+      );
+      return;
+    }
     _db.execute(
       'INSERT INTO debt_settlements(id,debt_id,transaction_id,amount_minor,'
-      'settled_at) VALUES (?,?,?,?,?)',
+      'settled_at,went_out) VALUES (?,?,?,?,?,?)',
       [
         _ids.v4(),
         debtId,
         transactionId,
         amountMinor,
         (at ?? DateTime.now()).toUtc().millisecondsSinceEpoch,
+        // Cash by hand always brings a total nearer to nothing.
+        existing.isTotal ? (existing.lent ? 0 : 1) : null,
       ],
     );
+    // Whether a total is even is read off its rows, every time.
+    if (existing.isTotal) return;
     if (transactionId != null) {
       // A repayment is not income either: it is the loan coming home.
       _db.execute(
@@ -2307,6 +2376,217 @@ final class LocalLedger {
     }
   }
 
+  /// Adds an entry to what is already between the owner and one person.
+  ///
+  /// The loan becomes a running total: money out adds to what they owe, money
+  /// in takes it down, and past nothing it is what the owner owes them.
+  /// [amountMinor] is needed only for an entry with no figure in the loan's
+  /// currency.
+  StoredDebt joinDebt({
+    required String debtId,
+    required String transactionId,
+    int? amountMinor,
+  }) {
+    final existing = debt(debtId);
+    if (existing == null) {
+      throw ArgumentError.value(debtId, 'debtId', 'No such debt');
+    }
+    if (existing.isHeld) {
+      throw const FormatException(
+        'Money you are holding for somebody is kept apart from loans.',
+      );
+    }
+    final rows = _db.select(
+      'SELECT * FROM transactions WHERE id = ? AND deleted_at IS NULL '
+      "AND kind != 'transfer'",
+      [transactionId],
+    );
+    if (rows.isEmpty) {
+      throw ArgumentError.value(
+        transactionId,
+        'transactionId',
+        'No such entry',
+      );
+    }
+    final item = _transactionFromRow(rows.first);
+    if (item.debtId != null) {
+      throw const FormatException('This entry already belongs to a loan.');
+    }
+    final whole = item.amountIn(existing.currency)?.minorUnits.abs();
+    final figure = amountMinor ?? whole;
+    final way = item.kind == TransactionKind.expense ? 1 : 0;
+    _atOnce(() {
+      if (!existing.isTotal) _dropDeadLinks(debtId);
+      // The entry a loan began with, or one that was taken out again, already
+      // has its place in it.
+      final began =
+          existing.isTotal && existing.openingTransactionId == item.id;
+      final known =
+          began ||
+          _db.select(
+            'SELECT 1 FROM debt_settlements '
+            'WHERE debt_id = ? AND transaction_id = ?',
+            [debtId, item.id],
+          ).isNotEmpty;
+      if (known) {
+        // It may have been made income, or spending, while it was out.
+        _nameEveryWay(debtId);
+        if (began) {
+          _db.execute('UPDATE debts SET direction = ? WHERE id = ?', [
+            way == 1 ? 'lent' : 'borrowed',
+            debtId,
+          ]);
+        } else {
+          _db.execute(
+            'UPDATE debt_settlements SET went_out = went_out - went_out % 2 '
+            '+ ? WHERE debt_id = ? AND transaction_id = ?',
+            [way, debtId, item.id],
+          );
+        }
+      } else {
+        if (figure == null || figure <= 0) {
+          throw FormatException('This loan is in ${existing.currency}.');
+        }
+        _db.execute(
+          'INSERT INTO debt_settlements(id,debt_id,transaction_id,amount_minor,'
+          'settled_at,went_out) VALUES (?,?,?,?,?,?)',
+          [
+            _ids.v4(),
+            debtId,
+            item.id,
+            figure,
+            item.occurredAt.toUtc().millisecondsSinceEpoch,
+            figure == whole ? way : way + 2,
+          ],
+        );
+      }
+      final story = way == 1 ? DebtKind.lent : DebtKind.borrowed;
+      _db.execute(
+        'UPDATE transactions SET debt_id = ?, category_id = ?, category = ?, '
+        'needs_review = 0, locked = 1 WHERE id = ?',
+        [debtId, story.categoryId, story.categoryName, item.id],
+      );
+      reopenDebt(debtId);
+    });
+    return debt(debtId)!;
+  }
+
+  /// Takes one entry back out of a running total. It is ordinary spending or
+  /// income again, and can be joined again.
+  void leaveDebt(String transactionId) {
+    final rows = _db.select(
+      'SELECT * FROM transactions WHERE id = ? AND debt_id IS NOT NULL',
+      [transactionId],
+    );
+    if (rows.isEmpty) return;
+    final item = _transactionFromRow(rows.first);
+    if (debt(item.debtId!)?.isTotal != true) {
+      throw const FormatException('This is a loan of its own.');
+    }
+    final category = classifyDescription(
+      text: item.description ?? '',
+      kind: item.kind,
+    ).categoryId;
+    _db.execute(
+      'UPDATE transactions SET debt_id = NULL, category_id = ?, '
+      'category = ? WHERE id = ?',
+      [category, category, transactionId],
+    );
+  }
+
+  /// Makes one running total of two loans. [into] keeps its name, and every
+  /// entry and amount of [from] goes with it.
+  StoredDebt mergeDebts({required String from, required String into}) {
+    final leaves = debt(from), stays = debt(into);
+    if (leaves == null || stays == null || from == into) {
+      throw ArgumentError.value(from, 'from', 'No such pair of debts');
+    }
+    if (leaves.isHeld || stays.isHeld) {
+      throw const FormatException(
+        'Money you are holding for somebody is kept apart from loans.',
+      );
+    }
+    if (leaves.currency != stays.currency) {
+      throw FormatException('This loan is in ${stays.currency}.');
+    }
+    _atOnce(() {
+      for (final loan in [leaves, stays]) {
+        if (!loan.isTotal) _dropDeadLinks(loan.id);
+        _nameEveryWay(loan.id);
+      }
+      final row = _db.select('SELECT * FROM debts WHERE id = ?', [from]).first;
+      _db.execute(
+        'INSERT INTO debt_settlements(id,debt_id,transaction_id,amount_minor,'
+        'settled_at,went_out) VALUES (?,?,?,?,?,?)',
+        [
+          _ids.v4(),
+          into,
+          row['opening_transaction_id'],
+          row['principal_minor'],
+          row['opened_at'],
+          row['direction'] == 'lent' ? 3 : 2,
+        ],
+      );
+      _db.execute('UPDATE debt_settlements SET debt_id = ? WHERE debt_id = ?', [
+        into,
+        from,
+      ]);
+      _db.execute('UPDATE transactions SET debt_id = ? WHERE debt_id = ?', [
+        into,
+        from,
+      ]);
+      final notes = [?stays.note, ?leaves.note].join('\n');
+      _db.execute(
+        'UPDATE debts SET note = ?, opened_at = MIN(opened_at, ?) '
+        'WHERE id = ?',
+        [notes.isEmpty ? null : notes, row['opened_at'], into],
+      );
+      _db.execute('DELETE FROM debts WHERE id = ?', [from]);
+      reopenDebt(into);
+    });
+    return debt(into)!;
+  }
+
+  /// An ordinary loan goes on counting an entry that was deleted since. A
+  /// total follows its entries, so before it becomes one those amounts are
+  /// kept as amounts, and the figure on screen does not move.
+  void _dropDeadLinks(String debtId) {
+    const dead =
+        'NOT EXISTS (SELECT 1 FROM transactions t WHERE t.id = %s '
+        'AND t.deleted_at IS NULL AND t.debt_id = ?)';
+    _db.execute(
+      'UPDATE debts SET opening_transaction_id = NULL WHERE id = ? '
+      'AND ${dead.replaceFirst('%s', 'opening_transaction_id')}',
+      [debtId, debtId],
+    );
+    _db.execute(
+      'UPDATE debt_settlements SET transaction_id = NULL WHERE debt_id = ? '
+      'AND ${dead.replaceFirst('%s', 'transaction_id')}',
+      [debtId, debtId],
+    );
+  }
+
+  /// Writes the direction onto repayments that took it from their loan, which
+  /// is about to stop being the one that says it. Their amounts stand.
+  void _nameEveryWay(String debtId) => _db.execute(
+    'UPDATE debt_settlements SET went_out = (SELECT CASE d.direction '
+    "WHEN 'lent' THEN 2 ELSE 3 END FROM debts d WHERE d.id = debt_id) "
+    'WHERE debt_id = ? AND went_out IS NULL',
+    [debtId],
+  );
+
+  void _atOnce(void Function() work) {
+    _db.execute('SAVEPOINT at_once');
+    try {
+      work();
+    } catch (_) {
+      _db.execute('ROLLBACK TO at_once');
+      _db.execute('RELEASE at_once');
+      rethrow;
+    }
+    _db.execute('RELEASE at_once');
+  }
+
   void closeDebt(String id) => _db.execute(
     'UPDATE debts SET closed_at = ? WHERE id = ? AND closed_at IS NULL',
     [_now, id],
@@ -2336,6 +2616,11 @@ final class LocalLedger {
     final existing = debt(id);
     if (existing == null) {
       throw ArgumentError.value(id, 'id', 'No such debt');
+    }
+    if (existing.isTotal) {
+      throw const FormatException(
+        'A running total goes both ways, so it has no one kind.',
+      );
     }
     _db.execute('UPDATE debts SET direction = ?, held = ? WHERE id = ?', [
       kind.storedDirection,
@@ -2367,8 +2652,71 @@ final class LocalLedger {
     return rows.isEmpty ? null : rows.first;
   }
 
-  List<StoredDebt> debts({bool includeSettled = true}) =>
-      _debtQuery(includeSettled ? '' : 'WHERE d.closed_at IS NULL', const []);
+  List<StoredDebt> debts({bool includeSettled = true}) {
+    if (includeSettled) return _debtQuery('', const []);
+    return [
+      for (final item in _debtQuery('WHERE d.closed_at IS NULL', const []))
+        // A total at nothing is even without ever having been closed.
+        if (!item.isTotal || !item.isSettled) item,
+    ];
+  }
+
+  /// Both sides of every running total, by debt: what went to them and what
+  /// came from them, and the part of it that was typed in by hand.
+  ///
+  /// An amount with an entry behind it follows that entry: edited, it is the
+  /// new figure; deleted or taken out, it is nothing until it is back.
+  Map<String, ({int out, int back, int hand, DateTime last})> _totals() {
+    final result = <String, ({int out, int back, int hand, DateTime last})>{};
+    for (final row in _db.select('''
+      SELECT part.*, t.kind, t.amount_minor AS entry_minor,
+        t.currency AS entry_currency, t.other_amount_minor, t.other_currency,
+        t.id IS NOT NULL AND t.deleted_at IS NULL
+          AND t.debt_id = part.debt_id AS live
+      FROM (
+        SELECT d.id AS debt_id, d.currency, d.principal_minor AS amount_minor,
+          d.opened_at AS at, d.opening_transaction_id AS transaction_id,
+          d.direction = 'lent' AS went, 1 AS fixed
+        FROM debts d
+        UNION ALL
+        SELECT s.debt_id, d.currency, s.amount_minor, s.settled_at,
+          s.transaction_id, COALESCE(s.went_out % 2, d.direction != 'lent'),
+          COALESCE(s.went_out > 1, 1)
+        FROM debt_settlements s JOIN debts d ON d.id = s.debt_id
+      ) part
+      LEFT JOIN transactions t ON t.id = part.transaction_id
+      WHERE part.debt_id IN (
+        SELECT debt_id FROM debt_settlements WHERE went_out IS NOT NULL
+      )
+      ''')) {
+      final byHand = row['transaction_id'] == null;
+      if (!byHand && row['live'] != 1) continue;
+      final currency = row['currency'];
+      var minor = row['amount_minor'] as int;
+      // What an ordinary loan recorded stays as it recorded it.
+      if (!byHand && row['fixed'] != 1) {
+        if (row['entry_currency'] == currency) {
+          minor = (row['entry_minor'] as int).abs();
+        } else if (row['other_currency'] == currency) {
+          minor = (row['other_amount_minor'] as int).abs();
+        }
+      }
+      final went = row['went'] == 1;
+      final id = row['debt_id'] as String;
+      final at = DateTime.fromMillisecondsSinceEpoch(
+        row['at'] as int,
+        isUtc: true,
+      );
+      final so = result[id] ?? (out: 0, back: 0, hand: 0, last: at);
+      result[id] = (
+        out: so.out + (went ? minor : 0),
+        back: so.back + (went ? 0 : minor),
+        hand: so.hand + (byHand ? (went ? minor : -minor) : 0),
+        last: at.isAfter(so.last) ? at : so.last,
+      );
+    }
+    return result;
+  }
 
   List<StoredDebt> _debtQuery(String where, List<Object?> parameters) {
     final rows = _db.select('''
@@ -2378,37 +2726,86 @@ final class LocalLedger {
       ), 0) AS settled, COALESCE((
         SELECT SUM(s.amount_minor) FROM debt_settlements s
         WHERE s.debt_id = d.id AND s.transaction_id IS NULL
-      ), 0) AS settled_by_hand
+      ), 0) AS settled_by_hand, EXISTS(
+        SELECT 1 FROM debt_settlements s
+        WHERE s.debt_id = d.id AND s.went_out IS NOT NULL
+      ) AS is_total
       FROM debts d
       $where
       ORDER BY d.closed_at IS NOT NULL, d.opened_at DESC
       ''', parameters);
+    final totals = _totals();
+    StoredDebt total(
+      Row row,
+      ({int out, int back, int hand, DateTime last}) sides,
+    ) {
+      final closed = row['closed_at'] as int?;
+      final lent = sides.out == sides.back
+          ? row['direction'] == 'lent'
+          : sides.out > sides.back;
+      return StoredDebt(
+        id: row['id'] as String,
+        kind: lent ? DebtKind.lent : DebtKind.borrowed,
+        counterparty: row['counterparty'] as String,
+        principalMinor: max(sides.out, sides.back),
+        settledMinor: min(sides.out, sides.back),
+        currency: row['currency'] as String,
+        openedAt: DateTime.fromMillisecondsSinceEpoch(
+          row['opened_at'] as int,
+          isUtc: true,
+        ),
+        note: row['note'] as String?,
+        closedAt: sides.out == sides.back
+            ? sides.last
+            : closed == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(closed, isUtc: true),
+        openingTransactionId: row['opening_transaction_id'] as String?,
+        isTotal: true,
+        handNetMinor: sides.hand,
+      );
+    }
+
     return [
       for (final row in rows)
-        StoredDebt(
-          id: row['id'] as String,
-          kind: DebtKind.fromStorage(
-            direction: row['direction'] as String,
-            held: (row['held'] as int? ?? 0) == 1,
+        if (totals[row['id']] case final sides?)
+          total(row, sides)
+        else if (row['is_total'] == 1)
+          // Every entry of it is deleted or taken out for now.
+          total(row, (
+            out: 0,
+            back: 0,
+            hand: 0,
+            last: DateTime.fromMillisecondsSinceEpoch(
+              row['opened_at'] as int,
+              isUtc: true,
+            ),
+          ))
+        else
+          StoredDebt(
+            id: row['id'] as String,
+            kind: DebtKind.fromStorage(
+              direction: row['direction'] as String,
+              held: (row['held'] as int? ?? 0) == 1,
+            ),
+            counterparty: row['counterparty'] as String,
+            principalMinor: row['principal_minor'] as int,
+            settledMinor: (row['settled'] as num).toInt(),
+            settledByHandMinor: (row['settled_by_hand'] as num).toInt(),
+            currency: row['currency'] as String,
+            openedAt: DateTime.fromMillisecondsSinceEpoch(
+              row['opened_at'] as int,
+              isUtc: true,
+            ),
+            note: row['note'] as String?,
+            closedAt: row['closed_at'] == null
+                ? null
+                : DateTime.fromMillisecondsSinceEpoch(
+                    row['closed_at'] as int,
+                    isUtc: true,
+                  ),
+            openingTransactionId: row['opening_transaction_id'] as String?,
           ),
-          counterparty: row['counterparty'] as String,
-          principalMinor: row['principal_minor'] as int,
-          settledMinor: (row['settled'] as num).toInt(),
-          settledByHandMinor: (row['settled_by_hand'] as num).toInt(),
-          currency: row['currency'] as String,
-          openedAt: DateTime.fromMillisecondsSinceEpoch(
-            row['opened_at'] as int,
-            isUtc: true,
-          ),
-          note: row['note'] as String?,
-          closedAt: row['closed_at'] == null
-              ? null
-              : DateTime.fromMillisecondsSinceEpoch(
-                  row['closed_at'] as int,
-                  isUtc: true,
-                ),
-          openingTransactionId: row['opening_transaction_id'] as String?,
-        ),
     ];
   }
 
@@ -3523,8 +3920,11 @@ final class LocalLedger {
   }
 
   void _insertCandidate(EventCandidate item) {
+    final stated = item.observation.kind == ObservationKind.notification
+        ? _parser.statedBalance(_textOf(item.observation))
+        : null;
     _db.execute(
-      'INSERT OR REPLACE INTO event_candidates(id,observation_id,account_id,direction,amount_minor,currency,occurred_at,counterparty,reference,description,confidence,candidate_type,parser_id,parser_version,reasons_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      'INSERT OR REPLACE INTO event_candidates(id,observation_id,account_id,direction,amount_minor,currency,occurred_at,counterparty,reference,description,confidence,candidate_type,parser_id,parser_version,reasons_json,stated_balance_minor,stated_balance_currency) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
       [
         item.id,
         item.observation.id,
@@ -3541,6 +3941,8 @@ final class LocalLedger {
         item.parserId,
         item.parserVersion,
         jsonEncode(item.reasons),
+        stated?.minorUnits,
+        stated?.currency,
       ],
     );
     _db.execute(
@@ -3571,6 +3973,150 @@ final class LocalLedger {
         _now,
       ],
     );
+  }
+
+  static String _textOf(RawObservation raw) =>
+      raw.snapshot?.combinedText ?? '${raw.title ?? ''} ${raw.body}';
+
+  /// Holds an account against the balances its own alerts state, or null when
+  /// there is nothing worth saying.
+  ///
+  /// [ledger] is what the screens are showing, with [running] its
+  /// [LedgerSnapshot.accountRunningBalances].
+  BankCheck? checkAgainstBank(
+    String accountId, {
+    required LedgerSnapshot ledger,
+    required Map<String, Map<String, int>> running,
+  }) {
+    final account = ledger.accounts
+        .where((it) => it.id == accountId)
+        .firstOrNull;
+    // A card's figure is credit left or money owed, and which is not said.
+    if (account == null || account.type == AccountType.card) return null;
+    final said = <String, List<(int, int)>>{};
+    for (final row in _db.select(
+      'SELECT evidence.transaction_id, candidate.stated_balance_minor, '
+      'raw.observed_at FROM event_candidates candidate '
+      'JOIN transaction_evidence evidence '
+      'ON evidence.observation_id = candidate.observation_id '
+      'JOIN raw_observations raw ON raw.id = candidate.observation_id '
+      'WHERE candidate.account_id = ? AND candidate.stated_balance_currency = ?',
+      [accountId, account.currency],
+    )) {
+      (said[row['transaction_id'] as String] ??= []).add((
+        row['stated_balance_minor'] as int,
+        row['observed_at'] as int,
+      ));
+    }
+    if (said.isEmpty) return null;
+    final entries = [
+      for (final item in ledger.transactions.reversed)
+        if (running[item.id]?[accountId] != null) item,
+    ];
+    final stated = <Stated>[
+      for (final item in entries)
+        // Two alerts for one payment confirm it once, and two that disagree
+        // about it say nothing.
+        if (said[item.id] case final alerts?
+            when alerts.every((it) => it.$1 == alerts.first.$1))
+          (
+            entryId: item.id,
+            at: DateTime.fromMillisecondsSinceEpoch(
+              alerts.map((it) => it.$2).reduce(min),
+              isUtc: true,
+            ),
+            saidMinor: alerts.first.$1,
+            hereMinor: running[item.id]![accountId]!,
+          ),
+    ];
+    return compareWithBank(
+      stated,
+      explained: (gap, last) =>
+          _explains(gap, last, accountId, ledger, entries),
+    );
+  }
+
+  /// Whether something the ledger already knows of could be the difference.
+  bool _explains(
+    BankGap gap,
+    Stated last,
+    String accountId,
+    LedgerSnapshot ledger,
+    List<CanonicalTransaction> entries,
+  ) {
+    int place(Stated it) => entries.indexWhere((e) => e.id == it.entryId);
+    final from = place(gap.before), to = place(gap.after);
+    final starts = entries[from].occurredAt.millisecondsSinceEpoch;
+    final ends = entries[to].occurredAt.millisecondsSinceEpoch;
+    // Where it could have gone, and what no alert has been held against yet.
+    final loose = [
+      ...entries.getRange(from + 1, to),
+      ...entries.skip(place(last) + 1),
+    ];
+    final byHand = {
+      for (final row in _db.select(
+        "SELECT id FROM transactions WHERE category_id = 'balance-adjustment'",
+      ))
+        row['id'] as String,
+    };
+    bool like(int minor) => (minor.abs() - gap.missingMinor.abs()).abs() < 100;
+
+    // The same money here already: later than it happened, or twice, or still
+    // being asked about. Or the owner has set the balance by hand since.
+    if (loose.any(
+      (it) =>
+          it.needsReview ||
+          byHand.contains(it.id) ||
+          like(ledger.effectOn(it, accountId) ?? 0),
+    )) {
+      return true;
+    }
+    // A charge whose cost nobody has said, or an entry taken out by hand.
+    if (_db.select(
+      'SELECT 1 FROM transactions WHERE occurred_at BETWEEN ? AND ? '
+      'AND ? IN (account_id,from_account_id,to_account_id) '
+      'AND deleted_at IS NOT NULL LIMIT 1',
+      [starts, ends, accountId],
+    ).isNotEmpty) {
+      return true;
+    }
+    final uncounted = ledger.uncountedIds;
+    if (ledger.transactions.any(
+      (it) =>
+          uncounted.contains(it.id) &&
+          !it.occurredAt.isBefore(entries[from].occurredAt) &&
+          (it.accountId == accountId ||
+              it.fromAccountId == accountId ||
+              it.toAccountId == accountId),
+    )) {
+      return true;
+    }
+    // An alert that did come, and could not be read.
+    if (_db.select(
+      'SELECT 1 FROM raw_observations '
+      "WHERE parse_status NOT IN ('parsed','ignored','duplicate') "
+      'AND observed_at BETWEEN ? AND ? '
+      'AND (account_id = ? OR account_id IS NULL) LIMIT 1',
+      [
+        min(starts, gap.before.at.millisecondsSinceEpoch),
+        max(ends, gap.after.at.millisecondsSinceEpoch),
+        accountId,
+      ],
+    ).isNotEmpty) {
+      return true;
+    }
+    // A fee the alert itself names is known, and needs no entry invented.
+    final charges = [
+      for (final row in _db.select(
+        'SELECT raw.* FROM raw_observations raw JOIN transaction_evidence it '
+        'ON it.observation_id = raw.id WHERE it.transaction_id = ?',
+        [gap.after.entryId],
+      ))
+        ..._parser.statedCharges(_textOf(_rawFromRow(row))),
+    ];
+    return gap.missingMinor < 0 &&
+        (charges.any((it) => like(it.minorUnits)) ||
+            like(charges.fold(0, (sum, it) => sum + it.minorUnits)));
   }
 
   void _reparseSource(String packageName, String accountId) {
@@ -5666,6 +6212,144 @@ final class LocalLedger {
   }
 
   void close() => _db.close();
+
+  static void _clearWorkshop(String path) {
+    final folder = backupWorkshop(path);
+    if (folder.existsSync()) folder.deleteSync(recursive: true);
+  }
+
+  Future<String> _storedKey() => _loadOrCreateKey(hasExistingLedger: true);
+
+  /// Runs [work] with a folder of its own, and leaves nothing in it whatever
+  /// happened.
+  Future<T> _inWorkshop<T>(Future<T> Function(String folder) work) async {
+    _clearWorkshop(_path);
+    final folder = backupWorkshop(_path)..createSync(recursive: true);
+    try {
+      return await work(folder.path);
+    } finally {
+      _clearWorkshop(_path);
+    }
+  }
+
+  /// Makes a locked copy of everything, checks it by opening it, and hands it
+  /// to [deliver], which says whether it was kept. The copy is gone afterwards.
+  ///
+  /// Null when it was not kept.
+  Future<BackupContents?> backUp(
+    String password,
+    Future<bool> Function(String file) deliver,
+  ) => _inWorkshop((folder) async {
+    final ledger = _path, key = await _storedKey();
+    final out = p.join(folder, 'spendwise.backup');
+    final now = DateTime.now();
+    final made = await _aside(
+      (ledger, key, password, out, now),
+      (it) => writeBackup(
+        ledger: it.$1,
+        ledgerKey: it.$2,
+        password: it.$3,
+        out: it.$4,
+        now: it.$5,
+      ),
+    );
+    if (!await deliver(out)) return null;
+    setViewPreference(backupSavedAt, now.toUtc().toIso8601String());
+    return made;
+  });
+
+  /// What is in the backup at [file], leaving this ledger alone.
+  Future<BackupContents> lookInto(String file, String password) =>
+      _inWorkshop((folder) async {
+        final copy = await _bring(file, folder);
+        return _aside((
+          copy,
+          password,
+        ), (it) => readBackup(file: it.$1, password: it.$2));
+      });
+
+  /// Throws unless [file] is a whole backup this version can read.
+  static Future<void> checkBackupFile(String file) => _aside(file, checkBackup);
+
+  /// [work] on another isolate, handed [given] and nothing else: a closure
+  /// made in the middle of a method would try to take the open ledger along.
+  static Future<T> _aside<G, T>(G given, T Function(G given) work) =>
+      Isolate.run(() => work(given));
+
+  static Future<String> _bring(String file, String folder) async =>
+      (await File(file).copy(p.join(folder, 'brought.backup'))).path;
+
+  /// No entries and no loans. An entry deleted a moment ago counts as one,
+  /// because its undo may still be on screen.
+  bool get isEmpty => _db
+      .select(
+        'SELECT 1 FROM transactions UNION ALL SELECT 1 FROM debts LIMIT 1',
+      )
+      .isEmpty;
+
+  /// Puts the backup at [file] in the place of this empty ledger.
+  ///
+  /// The new ledger is finished, migrated and checked beside the old one, and
+  /// takes its place by a single rename. Dying at any point leaves one or the
+  /// other, whole.
+  Future<void> restore(String file, String password) =>
+      _inWorkshop((folder) async {
+        if (!isEmpty) throw const BackupException(BackupProblem.notEmpty);
+        final key = await _storedKey();
+        final copy = await _bring(file, folder);
+        final staged = p.join(folder, 'staged.db');
+        await _aside((copy, password, staged, key, lockSettings(_db)), _stage);
+        // Nothing may have come in while that ran.
+        if (!isEmpty) throw const BackupException(BackupProblem.notEmpty);
+        // Alerts already read on this phone are not in the backup.
+        final waiting = [
+          for (final row in _db.select(
+            'SELECT payload_json FROM raw_notification_snapshots '
+            'ORDER BY posted_at',
+          ))
+            jsonDecode(row['payload_json'] as String) as Map<String, Object?>,
+        ];
+        _closeInOneFile();
+        try {
+          File(staged).renameSync(_path);
+        } finally {
+          // The new one, or if it could not be moved the old one again.
+          _db = _openWith(_path, key)._db;
+          _categoryRulesChanged();
+          _parserRegistry = null;
+          _refusedParserRules.clear();
+        }
+        ingestNotifications(waiting);
+      });
+
+  static void _stage(
+    (String, String, String, String, Map<String, String>) given,
+  ) {
+    final (file, password, staged, key, lock) = given;
+    stageBackup(
+      file: file,
+      password: password,
+      staged: staged,
+      ledgerKey: key,
+      lock: lock,
+    );
+    try {
+      _openWith(staged, key)
+        ..snapshot()
+        ..debts()
+        .._closeInOneFile();
+    } catch (_) {
+      throw const BackupException(BackupProblem.damaged);
+    }
+  }
+
+  /// Closes with nothing left in a journal. One lying beside a file that has
+  /// been replaced would be played into the wrong ledger.
+  void _closeInOneFile() {
+    final mode = _db.select('PRAGMA journal_mode = DELETE').first.values.first;
+    if (mode != 'delete') throw StateError('The ledger is still in use.');
+    _db.close();
+  }
 
   static int get _now => DateTime.now().toUtc().millisecondsSinceEpoch;
 }

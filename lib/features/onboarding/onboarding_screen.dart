@@ -10,6 +10,7 @@ import '../../app/money_words.dart';
 import '../../core/money.dart';
 import '../../widgets/currency_kit.dart';
 import '../../widgets/shape_kit.dart';
+import '../settings/backup_screen.dart' show RestoreLink;
 import '../settings/source_selection_screen.dart';
 import '../shell/spendwise_view_model.dart';
 import '../transactions/entry_parts.dart' show Reveal;
@@ -211,6 +212,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               _Foot(
                 page: page,
                 count: _cards,
+                below: page == 0 && _canRestore
+                    ? RestoreLink(viewModel: viewModel)
+                    : null,
                 // The last card finishes from inside itself, because its
                 // button has a form to save first.
                 action: page == _cards - 1
@@ -226,6 +230,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
       ),
     );
+  }
+
+  /// Somebody replaying this from the guide has a ledger already.
+  bool get _canRestore {
+    final model = viewModel;
+    return widget.onDone == null && model is BackupKeeper
+        ? (model as BackupKeeper).canRestore
+        : false;
   }
 
   /// The discs give way to the work: a card with a form in it needs the room
@@ -273,11 +285,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
 /// How far through, and the way on.
 class _Foot extends StatelessWidget {
-  const _Foot({required this.page, required this.count, required this.action});
+  const _Foot({
+    required this.page,
+    required this.count,
+    required this.action,
+    this.below,
+  });
 
   final int page;
   final int count;
-  final Widget? action;
+  final Widget? action, below;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -316,6 +333,7 @@ class _Foot extends StatelessWidget {
               ? null
               : Padding(padding: const EdgeInsets.only(top: 14), child: action),
         ),
+        Reveal(child: below),
       ],
     ),
   );

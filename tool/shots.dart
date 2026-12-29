@@ -40,6 +40,7 @@ import 'package:spendwise/features/security/lock_screen.dart';
 import 'package:spendwise/features/security/pin_setup_screen.dart';
 import 'package:spendwise/features/settings/app_lock_screen.dart';
 import 'package:spendwise/features/settings/appearance_screen.dart';
+import 'package:spendwise/features/settings/backup_screen.dart';
 import 'package:spendwise/features/settings/brightness_screen.dart';
 import 'package:spendwise/features/settings/erase_screen.dart';
 import 'package:spendwise/features/settings/export_screen.dart';
@@ -63,6 +64,7 @@ import 'package:spendwise/platform/incoming_bridge.dart';
 import 'package:spendwise/platform/reminder_bridge.dart';
 
 import '../test/light_mode_fixture.dart';
+import '../test/support/backup.dart';
 
 typedef Steps = Future<void> Function(WidgetTester tester, Shot shot);
 
@@ -212,6 +214,35 @@ Future<void> _decoded(WidgetTester tester) async {
       () => Future<void>.delayed(const Duration(milliseconds: 40)),
     );
     await tester.pumpAndSettle();
+  }
+}
+
+/// An account whose alerts state its balance, with one payment [missed].
+void _alerts(LocalLedger ledger, {required bool missed}) {
+  ledger.addAccount(
+    name: 'Northbank Current',
+    type: AccountType.bank,
+    accountSuffix: '4821',
+    openingBalanceMinor: 18780000,
+  );
+  final now = DateTime.now();
+  for (final (i, (days, spent, left, at)) in [
+    (4, 2800, 185000, 'HILL GROCERS'),
+    (2, 12000, 171550, 'BOOK CORNER'),
+    (0, 350, 171200, 'VALLEY MART'),
+  ].indexed) {
+    ledger.ingestNotification({
+      'packageName': 'com.example.bank',
+      'notificationKey': 'n$i',
+      'snapshotHash': 'n$i',
+      'title': 'Northbank',
+      'text':
+          'PKR $spent.00 debited from A/C ****4821 at $at. '
+          'Avl Bal PKR ${missed || i == 0 ? left : left + 1450}.00',
+      'postedAt': now
+          .subtract(Duration(days: days, minutes: 7))
+          .millisecondsSinceEpoch,
+    });
   }
 }
 
@@ -1792,6 +1823,109 @@ void supportingShots() {
     still('savings', (model) => HomeSavingsScreen(viewModel: model));
     still('categories', (model) => HomeCategoriesScreen(viewModel: model));
     still('export', (model) => ExportScreen(viewModel: model));
+    // A committee: four months paid in, then all of it received.
+    (SpendWiseController, TransactionViewData) committee({
+      required bool joined,
+    }) {
+      final ledger = LocalLedger.openInMemoryForTests()..completeOnboarding();
+      addTearDown(ledger.close);
+      final bank = ledger.addAccount(
+        name: 'Northbank',
+        type: AccountType.bank,
+        openingBalanceMinor: 30000000,
+      );
+      String add(domain.TransactionKind kind, int minor, int month) =>
+          ledger.addManualTransaction(
+            kind: kind,
+            amountMinor: minor,
+            occurredAt: DateTime(2026, month, 5, 10),
+            accountId: bank,
+            description: 'Office committee',
+          );
+      const out = domain.TransactionKind.expense;
+      final debt = ledger.openDebt(
+        transactionId: add(out, 1000000, 5),
+        kind: DebtKind.lent,
+        counterparty: 'Office committee',
+      );
+      for (var month = 6; month <= 8; month++) {
+        ledger.joinDebt(
+          debtId: debt.id,
+          transactionId: add(out, 1000000, month),
+        );
+      }
+      ledger.openDebt(
+        transactionId: add(out, 450000, 7),
+        kind: DebtKind.lent,
+        counterparty: 'Sana',
+      );
+      final prize = add(domain.TransactionKind.income, 10000000, 8);
+      if (joined) ledger.joinDebt(debtId: debt.id, transactionId: prize);
+      final model = SpendWiseController.forTests(ledger);
+      return (model, model.transactions.firstWhere((it) => it.id == prize));
+    }
+
+    still(
+      'total',
+      (_) {
+        final (model, entry) = committee(joined: false);
+        return TransactionDetailsScreen(viewModel: model, transaction: entry);
+      },
+      (tester, shot) async {
+        await _tapText(tester, 'Whose money was this?');
+        await _tapText(tester, 'I borrowed it');
+        await shot.save('-1');
+        // The page behind and the name field say the same words.
+        await tester.tap(find.text('Office committee').at(1));
+        await tester.pumpAndSettle();
+        await shot.save('-2');
+        await _tapText(tester, 'Add it to the total');
+        await shot.save('-3');
+        await _tapText(tester, 'Open the total');
+        await shot.save('-4');
+        await _tapText(tester, 'Join with another');
+        await _tapText(tester, 'Sana');
+        await shot.save('-5');
+      },
+    );
+    for (final missed in [true, false]) {
+      still(
+        missed ? 'bank-gap' : 'bank-same',
+        (_) {
+          final ledger = LocalLedger.openInMemoryForTests()
+            ..completeOnboarding();
+          addTearDown(ledger.close);
+          _alerts(ledger, missed: missed);
+          final model = SpendWiseController.forTests(ledger);
+          return AccountScreen(
+            viewModel: model,
+            account: model.accounts.firstWhere((it) => !it.isCash),
+          );
+        },
+        (tester, shot) async {
+          await shot.save('-1');
+          if (!missed) return;
+          await _tapText(tester, 'Add the missing 1,450');
+          await shot.save('-2');
+        },
+      );
+    }
+    still('backup', (model) => BackupScreen(viewModel: model));
+    still('restore', (_) => RestoreScreen(viewModel: FakeKeeper()), (
+      tester,
+      shot,
+    ) async {
+      await shot.save('-1');
+      await _tapText(tester, 'Choose the file');
+      await tester.enterText(find.byType(TextField), 'the password');
+      await tester.pumpAndSettle();
+      await shot.save('-2');
+      await _tapText(tester, 'See what is inside');
+      await shot.save('-3');
+      await _tapText(tester, 'Bring it back');
+      await shot.save('-4');
+    });
+    still('begin', (_) => OnboardingScreen(viewModel: FakeKeeper()));
     still('sources', (_) => SourceSelectionScreen(viewModel: _Asking()));
     still('accuracy', (model) => ParserHealthScreen(viewModel: model));
     still('report', (model) => ReportScreen(viewModel: model));
