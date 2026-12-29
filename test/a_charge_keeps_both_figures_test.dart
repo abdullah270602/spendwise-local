@@ -525,7 +525,7 @@ void main() {
     ledger.priceTransaction(chargeOn(ledger), cost);
     final exporter = LedgerExporter(ledger);
     const all = LedgerExportFilter();
-    final json = jsonDecode(utf8.decode(exporter.jsonBackup(all))) as Map;
+    final json = jsonDecode(utf8.decode(exporter.json(all))) as Map;
     final row = (json['transactions'] as List).single as Map;
     expect(
       [row['amountMinor'], row['otherAmountMinor'], row['otherCurrency']],

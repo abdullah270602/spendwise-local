@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
 import '../core/currency.dart';
 import '../core/money.dart';
@@ -17,6 +18,7 @@ import '../domain/domain.dart' as domain;
 import '../features/dashboard/home_savings.dart';
 import '../features/dashboard/home_widget_snapshot.dart';
 import '../features/shell/spendwise_view_model.dart';
+import '../platform/document_bridge.dart';
 import '../platform/notification_bridge.dart';
 import '../platform/widget_bridge.dart';
 import 'money_words.dart';
@@ -28,7 +30,8 @@ final class SpendWiseController extends ChangeNotifier
     implements
         SpendWiseAdvancedViewModel,
         CategoryLessonSource,
-        CurrencySource {
+        CurrencySource,
+        BackupKeeper {
   SpendWiseController._(this._ledger, this._bridge, this._snapshot);
 
   @visibleForTesting
@@ -1017,10 +1020,10 @@ final class SpendWiseController extends ChangeNotifier
     final isJson = request.format == ExportFormat.json;
     final result = await FilePicker.platform.saveFile(
       dialogTitle: 'Export plaintext SpendWise data',
-      fileName: isJson ? 'spendwise-backup.json' : 'spendwise-ledger.csv',
+      fileName: isJson ? 'spendwise-export.json' : 'spendwise-ledger.csv',
       type: FileType.custom,
       allowedExtensions: [isJson ? 'json' : 'csv'],
-      bytes: isJson ? exporter.jsonBackup(filter) : exporter.csv(filter),
+      bytes: isJson ? exporter.json(filter) : exporter.csv(filter),
     );
     if (result == null) throw const ExportCancelledException();
   });
@@ -1528,6 +1531,48 @@ final class SpendWiseController extends ChangeNotifier
       allowedExtensions: const ['csv'],
       bytes: Uint8List.fromList(utf8.encode(buffer.toString())),
     );
+  }
+
+  @override
+  Future<BackupContents?> saveBackup(String password) async {
+    final day = DateFormat('d-MMM-yyyy').format(DateTime.now()).toLowerCase();
+    final made = await _ledger.backUp(
+      password,
+      (file) => const DocumentBridge().save(file, as: 'spendwise-$day.backup'),
+    );
+    notifyListeners();
+    return made;
+  }
+
+  @override
+  bool get canRestore => _ledger.isEmpty;
+
+  @override
+  Future<String?> pickBackup() async {
+    final picked = await FilePicker.platform.pickFiles();
+    final path = picked?.files.single.path;
+    if (path != null) await LocalLedger.checkBackupFile(path);
+    return path;
+  }
+
+  @override
+  Future<BackupContents> lookInto(String file, String password) =>
+      _ledger.lookInto(file, password);
+
+  @override
+  Future<void> restoreBackup(String file, String password) async {
+    try {
+      await _ledger.restore(file, password);
+    } finally {
+      _homePeriodCache = null;
+      _reload();
+    }
+    try {
+      // The picker made a copy of its own, locked like the original.
+      await FilePicker.platform.clearTemporaryFiles();
+    } catch (_) {
+      // It is in the cache, and Android empties that.
+    }
   }
 
   @override

@@ -8,10 +8,18 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
+import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.Settings
 import android.view.WindowManager
 import android.service.notification.NotificationListenerService
+import androidx.activity.result.contract.ActivityResultContracts
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.security.MessageDigest
+import kotlin.concurrent.thread
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.BinaryMessenger
@@ -24,6 +32,11 @@ import io.flutter.plugin.common.StandardMethodCodec
 // not have. Everything else about the embedding is unchanged.
 class MainActivity : FlutterFragmentActivity() {
     private var notificationTaskQueue: BinaryMessenger.TaskQueue? = null
+
+    private var pendingSave: Pair<File, MethodChannel.Result>? = null
+    private val chooseDocument = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { uri -> finishSave(uri) }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -46,6 +59,7 @@ class MainActivity : FlutterFragmentActivity() {
         // PackageManager work above that justified moving off the main
         // thread.
         MethodChannel(messenger, WIDGET_CHANNEL).setMethodCallHandler(::handleWidgetMethod)
+        MethodChannel(messenger, DOCUMENT_CHANNEL).setMethodCallHandler(::handleDocumentMethod)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
@@ -56,7 +70,66 @@ class MainActivity : FlutterFragmentActivity() {
         notificationTaskQueue = null
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, WIDGET_CHANNEL)
             .setMethodCallHandler(null)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DOCUMENT_CHANNEL)
+            .setMethodCallHandler(null)
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    /// Puts one file where the owner says, which is Android's own picker and
+    /// needs no storage permission.
+    private fun handleDocumentMethod(call: MethodCall, result: MethodChannel.Result) {
+        val path = call.argument<String>("path")
+        when {
+            call.method != "save" -> result.notImplemented()
+            path == null || pendingSave != null ->
+                result.error("document_error", "A file is already being saved.", null)
+            else -> {
+                pendingSave = File(path) to result
+                try {
+                    chooseDocument.launch(call.argument<String>("name") ?: "spendwise.backup")
+                } catch (error: Exception) {
+                    pendingSave = null
+                    result.error("document_error", "This phone has no file picker.", null)
+                }
+            }
+        }
+    }
+
+    /// Writes the file, then reads it back from where it was put. A backup
+    /// that was cut short is found out here and not on the next phone.
+    private fun finishSave(uri: Uri?) {
+        val (file, result) = pendingSave ?: return
+        pendingSave = null
+        if (uri == null) return result.success(false)
+        thread {
+            val saved = runCatching {
+                val output = contentResolver.openOutputStream(uri, "wt")
+                    ?: throw IOException("Nothing to write to")
+                output.use { file.inputStream().use { input -> input.copyTo(it) } }
+                val written = contentResolver.openInputStream(uri)
+                    ?: throw IOException("Nothing to read back")
+                fingerprint(written).contentEquals(fingerprint(file.inputStream()))
+            }.getOrDefault(false)
+            if (!saved) runCatching { DocumentsContract.deleteDocument(contentResolver, uri) }
+            runOnUiThread {
+                if (saved) {
+                    result.success(true)
+                } else {
+                    result.error("document_error", "The file could not be written there.", null)
+                }
+            }
+        }
+    }
+
+    private fun fingerprint(stream: InputStream): ByteArray = stream.use { input ->
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            digest.update(buffer, 0, read)
+        }
+        digest.digest()
     }
 
     /// The only thing this channel is for: handing the Home-screen widget
@@ -317,6 +390,7 @@ class MainActivity : FlutterFragmentActivity() {
     companion object {
         const val NOTIFICATION_CHANNEL = "com.spendwise.app/notifications"
         const val WIDGET_CHANNEL = "com.spendwise.app/home_widget"
+        const val DOCUMENT_CHANNEL = "com.spendwise.app/documents"
         private const val ICON_SIZE_PX = 128
     }
 }

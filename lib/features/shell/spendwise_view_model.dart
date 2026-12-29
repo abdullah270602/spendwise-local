@@ -3,10 +3,18 @@ import 'package:flutter/foundation.dart';
 import '../../app/home_period.dart';
 import '../../core/currency.dart';
 import '../../core/debt_kind.dart';
+import '../../data/ledger_backup.dart' show BackupContents;
 import '../../data/local_ledger.dart' show CategoryLesson;
 import '../../data/parser_health.dart';
 export '../../app/home_period.dart';
 export '../../core/debt_kind.dart';
+export '../../data/ledger_backup.dart'
+    show
+        BackupContents,
+        BackupException,
+        BackupProblem,
+        backupPasswordLength,
+        backupSavedAt;
 export '../../data/local_ledger.dart' show CategoryLesson;
 
 enum TransactionKind { expense, income, transfer }
@@ -708,6 +716,23 @@ class CostPreviewData {
   /// looks like: missing when [low], and one too many when not.
   final ({MoneyViewData now, MoneyViewData last, String unit, bool low})?
   unlike;
+}
+
+/// A view model whose whole ledger can be saved to a file and brought back.
+abstract class BackupKeeper {
+  /// Asks where to put it, writes it there and checks it. Null when nobody
+  /// chose a place.
+  Future<BackupContents?> saveBackup(String password);
+
+  /// Only while there is nothing here a backup could replace.
+  bool get canRestore;
+
+  /// The file the owner chose, or null. Throws a [BackupException] for one
+  /// that no password would open.
+  Future<String?> pickBackup();
+
+  Future<BackupContents> lookInto(String file, String password);
+  Future<void> restoreBackup(String file, String password);
 }
 
 /// A view model that keeps accounts in more than one currency.

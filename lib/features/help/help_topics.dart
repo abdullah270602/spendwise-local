@@ -785,7 +785,15 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'with a random key held in Keystore-backed secure storage, and alerts '
         'captured while the app is stopped wait in a queue encrypted under a '
         'separate key the phone will not export. Android backup is switched '
-        'off, so nothing syncs; data leaves only when you export it yourself. '
+        'off, so nothing syncs; data leaves only when you save a backup or '
+        'export it yourself. A backup, under Settings, is everything in one '
+        'file locked with a password you choose: entries, accounts, loans, '
+        'the alerts behind them and what you taught the app, but not your '
+        'PIN. SpendWise never keeps that password, so a forgotten one means '
+        'the file cannot be opened by anybody. It comes back only into an '
+        'empty SpendWise, from the first screen or Settings, after showing '
+        'what is inside; then notification access and your bank apps have to '
+        'be switched on again. '
         'The app lock is separate from all of that: because the ledger is '
         'already encrypted, a PIN is about somebody holding your unlocked '
         'phone rather than someone taking the device apart. A forgotten PIN '
@@ -810,16 +818,25 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       ),
       const HelpStep(
         index: 2,
-        title: 'No backup, no sync',
-        detail: 'Data leaves only when you export it yourself.',
+        title: 'Nothing syncs',
+        detail: 'Data leaves only in a file you save yourself.',
       ),
       const HelpStep(
         index: 3,
+        title: 'A backup only you can open',
+        detail:
+            'Everything in one file, locked with your password. Bring it back '
+            'on a new phone before anything else is in it. If you forget the '
+            'password, nobody can open it.',
+      ),
+      const HelpStep(
+        index: 4,
         title: 'A PIN, if you want one',
         detail:
             'For somebody holding your unlocked phone. It cannot be '
             'recovered if forgotten.',
       ),
+      const HelpWhere('Settings · Backup'),
       const HelpWhere('Settings · App lock'),
     ],
   ),

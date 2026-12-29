@@ -27,11 +27,11 @@ void main() {
     expect(evidenceCsv, contains('Evidence (JSON)'));
 
     final safeJson = jsonDecode(
-      utf8.decode(exporter.jsonBackup(const LedgerExportFilter())),
+      utf8.decode(exporter.json(const LedgerExportFilter())),
     ) as Map<String, Object?>;
     final evidenceJson = jsonDecode(
       utf8.decode(
-        exporter.jsonBackup(const LedgerExportFilter(includeEvidence: true)),
+        exporter.json(const LedgerExportFilter(includeEvidence: true)),
       ),
     ) as Map<String, Object?>;
     final safeTransaction = (safeJson['transactions'] as List).single as Map;
@@ -56,7 +56,7 @@ void main() {
     final json = jsonDecode(
       utf8.decode(
         LedgerExporter(ledger)
-            .jsonBackup(LedgerExportFilter(to: DateTime.utc(2026, 8, 23))),
+            .json(LedgerExportFilter(to: DateTime.utc(2026, 8, 23))),
       ),
     ) as Map<String, Object?>;
     expect(json['transactions'], hasLength(1));

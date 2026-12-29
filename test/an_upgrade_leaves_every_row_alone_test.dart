@@ -1,18 +1,20 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:spendwise/data/ledger_backup.dart';
 import 'package:spendwise/data/local_ledger.dart';
 import 'package:spendwise/domain/domain.dart' show AccountType;
 import 'package:sqlite3/sqlite3.dart';
 
-/// What opening a 0.10.3 ledger does to what is already in it: nothing.
+/// What opening an older ledger does to what is already in it: nothing.
 ///
-/// There is no restore. A backup can be written and nothing reads one back, so
-/// a migration that rewrites a row has no way of being undone. The fixture is
-/// the schema 0.10.3 wrote, statement for statement, holding one of every kind
-/// of row it could hold.
+/// Most people will never have saved a backup, so a migration that rewrites a
+/// row has no way of being undone. The fixtures are the schemas 0.10.3 and
+/// 0.11.1 wrote, statement for statement, holding one of every kind of row
+/// they could hold.
 void main() {
   final schema = File('test/fixtures/schema_0_10_3.sql').readAsStringSync();
+  final recent = File('test/fixtures/schema_0_11_1.sql').readAsStringSync();
 
   // One-time passes a 0.10.3 ledger had long since run.
   const ran = [
@@ -24,8 +26,8 @@ void main() {
     'rekey_user_category_rules_v1',
   ];
 
-  Database old({bool onboarded = true, bool cash = true}) {
-    final db = sqlite3.openInMemory()..execute(schema);
+  Database old({bool onboarded = true, bool cash = true, String? as}) {
+    final db = sqlite3.openInMemory()..execute(as ?? schema);
     for (final key in ran) {
       db.execute("INSERT INTO app_settings VALUES (?, 'true')", [key]);
     }
@@ -221,6 +223,118 @@ void main() {
     expect(now.accountBalanceMinor('second'), 6600);
     expect(now.accountBalanceMinor('savings'), 907700);
     expect(now.uncountedIds, {'waiting'});
+  });
+
+  group('from 0.11.1', () {
+    /// The rows above, and those only this version wrote.
+    Database later() {
+      final db = old(as: recent)
+        ..execute(
+          "INSERT INTO app_settings VALUES ('view_home_currency','PKR')",
+        )
+        ..execute(
+          'UPDATE transactions SET other_amount_minor = 2000, '
+          "other_currency = 'USD' WHERE id = 'priced'",
+        )
+        ..execute(
+          'INSERT INTO debts VALUES '
+          "('mine','borrowed','Sample Cousin',90000,'PKR',2000,NULL,'a note',"
+          "NULL,0),"
+          "('kept','borrowed','Sample Aunt',70000,'PKR',2000,NULL,NULL,NULL,1),"
+          "('done','lent','Sample Friend',5000,'PKR',2000,NULL,NULL,9000,0)",
+        )
+        ..execute(
+          'INSERT INTO debt_settlements VALUES '
+          "('part','loan','automatic',2200,5000),"
+          "('hand','mine',NULL,40000,6000),"
+          "('all','done',NULL,5000,9000)",
+        )
+        ..userVersion = 3;
+      for (final (id, status) in const [
+        ('seen', 'parsed'),
+        ('odd', 'failed'),
+      ]) {
+        db
+          ..execute(
+            'INSERT INTO raw_observations(id,kind,external_id,source_package,'
+            'account_id,observed_at,title,body,parse_status,payload_json) '
+            "VALUES (?,'notification',?,'com.example.bank',?,7000,'Northbank',"
+            "'PKR 22.00 credited. Avl Bal PKR 900.00',?,'{}')",
+            [id, id, status == 'parsed' ? 'everyday' : null, status],
+          )
+          ..execute(
+            'INSERT INTO raw_notification_snapshots VALUES '
+            "(?,?,?,1,'h',7000,7000,'{}')",
+            ['s$id', id, id],
+          );
+      }
+      db
+        ..execute(
+          'INSERT INTO event_candidates(id,observation_id,account_id,direction,'
+          'amount_minor,currency,occurred_at,confidence) '
+          "VALUES ('c','seen','everyday','credit',2200,'PKR',7000,.9)",
+        )
+        ..execute(
+          "INSERT INTO transaction_evidence VALUES ('automatic','seen')",
+        );
+      return db;
+    }
+
+    Map<String, List<String>> every(Database db) => {
+      for (final table in db.select(
+        "SELECT name FROM sqlite_master WHERE type = 'table'",
+      ))
+        table['name'] as String: [
+          for (final row in db.select('PRAGMA table_info("${table['name']}")'))
+            row['name'] as String,
+        ],
+    };
+    Map<String, List<String>> rows(
+      Database db,
+      Map<String, List<String>> columns,
+    ) => {
+      for (final MapEntry(:key, :value) in columns.entries)
+        key: [
+          for (final row in db.select(
+            'SELECT ${value.join(',')} FROM "$key" ORDER BY 1, 2',
+          ))
+            '$row',
+        ],
+    };
+    // What a start has always filled in by itself: the app's own tables.
+    const built = {'app_settings', 'categories', 'parser_definitions'};
+
+    test('every column of every row in every table is as it was', () {
+      final db = later();
+      final columns = every(db);
+      final before = rows(db, columns);
+      final ledger = LocalLedger.openForTests(db);
+      addTearDown(ledger.close);
+      for (var pass = 0; pass < 2; pass++) {
+        final after = rows(db, columns);
+        for (final table in columns.keys) {
+          expect(
+            after[table],
+            built.contains(table) ? containsAll(before[table]!) : before[table],
+            reason: '$table, pass $pass',
+          );
+        }
+        ledger.rerunMigrationsForTests();
+      }
+      expect(db.userVersion, ledgerSchemaVersion);
+    });
+
+    test('what was owed is still owed', () {
+      final ledger = LocalLedger.openForTests(later());
+      addTearDown(ledger.close);
+      expect(
+        {
+          for (final debt in ledger.debts())
+            debt.id: debt.principalMinor - debt.settledMinor,
+        },
+        {'loan': 247800, 'mine': 50000, 'kept': 70000, 'done': 0},
+      );
+    });
   });
 
   group('which currency leads', () {

@@ -68,9 +68,9 @@ final class LedgerExporter {
     return Uint8List.fromList(utf8.encode(Csv(addBom: true).encode(rows)));
   }
 
-  Uint8List jsonBackup(LedgerExportFilter filter) {
+  Uint8List json(LedgerExportFilter filter) {
     final payload = {
-      'format': 'spendwise-portable-backup',
+      'format': 'spendwise-export',
       'version': 1,
       'exportedAt': DateTime.now().toUtc().toIso8601String(),
       'warning':

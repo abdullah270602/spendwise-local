@@ -35,6 +35,7 @@ import 'package:spendwise/features/security/lock_screen.dart';
 import 'package:spendwise/features/security/pin_setup_screen.dart';
 import 'package:spendwise/features/settings/app_lock_screen.dart';
 import 'package:spendwise/features/settings/appearance_screen.dart';
+import 'package:spendwise/features/settings/backup_screen.dart';
 import 'package:spendwise/features/settings/brightness_screen.dart';
 import 'package:spendwise/features/settings/erase_screen.dart';
 import 'package:spendwise/features/settings/export_screen.dart';
@@ -56,6 +57,7 @@ import 'package:spendwise/security/app_lock.dart';
 import 'package:spendwise/security/pin_codec.dart';
 
 import '../test/light_mode_fixture.dart';
+import '../test/support/backup.dart';
 
 typedef Steps = Future<void> Function(WidgetTester tester, Shot shot);
 
@@ -1521,6 +1523,22 @@ void supportingShots() {
     still('savings', (model) => HomeSavingsScreen(viewModel: model));
     still('categories', (model) => HomeCategoriesScreen(viewModel: model));
     still('export', (model) => ExportScreen(viewModel: model));
+    still('backup', (model) => BackupScreen(viewModel: model));
+    still('restore', (_) => RestoreScreen(viewModel: FakeKeeper()), (
+      tester,
+      shot,
+    ) async {
+      await shot.save('-1');
+      await _tapText(tester, 'Choose the file');
+      await tester.enterText(find.byType(TextField), 'the password');
+      await tester.pumpAndSettle();
+      await shot.save('-2');
+      await _tapText(tester, 'See what is inside');
+      await shot.save('-3');
+      await _tapText(tester, 'Bring it back');
+      await shot.save('-4');
+    });
+    still('begin', (_) => OnboardingScreen(viewModel: FakeKeeper()));
     still('sources', (_) => SourceSelectionScreen(viewModel: _Asking()));
     still('accuracy', (model) => ParserHealthScreen(viewModel: model));
     still('report', (model) => ReportScreen(viewModel: model));

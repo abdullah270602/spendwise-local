@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
@@ -15,6 +16,7 @@ import '../core/notification_noise.dart';
 import '../core/perf.dart';
 import '../domain/domain.dart';
 import '../domain/parsing/parser_definition_codec.dart';
+import 'ledger_backup.dart';
 import 'parser_health.dart';
 
 final class StoredSource {
@@ -426,16 +428,30 @@ final class LocalLedger {
   );
   static const _ids = Uuid();
 
-  final Database _db;
+  /// Replaced once in a ledger's life at most, by [restore].
+  Database _db;
   final String _path;
 
   static Future<LocalLedger> open() async {
     final directory = await getApplicationSupportDirectory();
     await directory.create(recursive: true);
-    final path = p.join(directory.path, 'spendwise.db');
+    return _openFile(p.join(directory.path, 'spendwise.db'));
+  }
+
+  /// As [open], for a ledger a test keeps in a folder of its own.
+  @visibleForTesting
+  static Future<LocalLedger> openFileForTests(String path) => _openFile(path);
+
+  static Future<LocalLedger> _openFile(String path) async {
+    // Whatever a backup or a restore was in the middle of when the app died.
+    _clearWorkshop(path);
     final key = await _loadOrCreateKey(
       hasExistingLedger: File(path).existsSync(),
     );
+    return _openWith(path, key);
+  }
+
+  static LocalLedger _openWith(String path, String key) {
     final db = sqlite3.open(path);
     try {
       // SQLCipher requires keying before any read, including schema inspection.
@@ -479,6 +495,19 @@ final class LocalLedger {
 
   @visibleForTesting
   void rerunMigrationsForTests() => _migrate();
+
+  /// Every row there is, by table, so a test can say that none was lost
+  /// without keeping a list of tables of its own.
+  @visibleForTesting
+  Map<String, List<Map<String, Object?>>> everyRowForTests() => {
+    for (final table in _db.select(
+      "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
+    ))
+      table['name'] as String: [
+        for (final row in _db.select('SELECT * FROM "${table['name']}"'))
+          Map.of(row),
+      ],
+  };
 
   /// When a transaction row was last written, so a test can tell a row that
   /// was left alone from one that was rebuilt to say the same thing.
@@ -532,7 +561,7 @@ final class LocalLedger {
   /// restore onto a new device, storage the platform decides it can no longer
   /// read. Minting a fresh key in that moment and writing it over the old one
   /// destroys the only key to a database that is still sitting on disk, and
-  /// there is no backup by design -- so the money is gone, permanently, and
+  /// the only copy may be a backup nobody made -- so the money is gone, and
   /// nothing about the app looks broken while it happens.
   ///
   /// A key is therefore only ever made when there is no database to lose.
@@ -960,7 +989,7 @@ final class LocalLedger {
     _repairMachineryInPayeeNames();
     _rekeyUserCategoryRules();
     _promoteTaughtCategories();
-    _db.execute('PRAGMA user_version = 3');
+    _db.execute('PRAGMA user_version = $ledgerSchemaVersion');
   }
 
   /// One-time refresh of stored evidence with the current parser.
@@ -5633,6 +5662,144 @@ final class LocalLedger {
   }
 
   void close() => _db.close();
+
+  static void _clearWorkshop(String path) {
+    final folder = backupWorkshop(path);
+    if (folder.existsSync()) folder.deleteSync(recursive: true);
+  }
+
+  Future<String> _storedKey() => _loadOrCreateKey(hasExistingLedger: true);
+
+  /// Runs [work] with a folder of its own, and leaves nothing in it whatever
+  /// happened.
+  Future<T> _inWorkshop<T>(Future<T> Function(String folder) work) async {
+    _clearWorkshop(_path);
+    final folder = backupWorkshop(_path)..createSync(recursive: true);
+    try {
+      return await work(folder.path);
+    } finally {
+      _clearWorkshop(_path);
+    }
+  }
+
+  /// Makes a locked copy of everything, checks it by opening it, and hands it
+  /// to [deliver], which says whether it was kept. The copy is gone afterwards.
+  ///
+  /// Null when it was not kept.
+  Future<BackupContents?> backUp(
+    String password,
+    Future<bool> Function(String file) deliver,
+  ) => _inWorkshop((folder) async {
+    final ledger = _path, key = await _storedKey();
+    final out = p.join(folder, 'spendwise.backup');
+    final now = DateTime.now();
+    final made = await _aside(
+      (ledger, key, password, out, now),
+      (it) => writeBackup(
+        ledger: it.$1,
+        ledgerKey: it.$2,
+        password: it.$3,
+        out: it.$4,
+        now: it.$5,
+      ),
+    );
+    if (!await deliver(out)) return null;
+    setViewPreference(backupSavedAt, now.toUtc().toIso8601String());
+    return made;
+  });
+
+  /// What is in the backup at [file], leaving this ledger alone.
+  Future<BackupContents> lookInto(String file, String password) =>
+      _inWorkshop((folder) async {
+        final copy = await _bring(file, folder);
+        return _aside((
+          copy,
+          password,
+        ), (it) => readBackup(file: it.$1, password: it.$2));
+      });
+
+  /// Throws unless [file] is a whole backup this version can read.
+  static Future<void> checkBackupFile(String file) => _aside(file, checkBackup);
+
+  /// [work] on another isolate, handed [given] and nothing else: a closure
+  /// made in the middle of a method would try to take the open ledger along.
+  static Future<T> _aside<G, T>(G given, T Function(G given) work) =>
+      Isolate.run(() => work(given));
+
+  static Future<String> _bring(String file, String folder) async =>
+      (await File(file).copy(p.join(folder, 'brought.backup'))).path;
+
+  /// No entries and no loans. An entry deleted a moment ago counts as one,
+  /// because its undo may still be on screen.
+  bool get isEmpty => _db
+      .select(
+        'SELECT 1 FROM transactions UNION ALL SELECT 1 FROM debts LIMIT 1',
+      )
+      .isEmpty;
+
+  /// Puts the backup at [file] in the place of this empty ledger.
+  ///
+  /// The new ledger is finished, migrated and checked beside the old one, and
+  /// takes its place by a single rename. Dying at any point leaves one or the
+  /// other, whole.
+  Future<void> restore(String file, String password) =>
+      _inWorkshop((folder) async {
+        if (!isEmpty) throw const BackupException(BackupProblem.notEmpty);
+        final key = await _storedKey();
+        final copy = await _bring(file, folder);
+        final staged = p.join(folder, 'staged.db');
+        await _aside((copy, password, staged, key, lockSettings(_db)), _stage);
+        // Nothing may have come in while that ran.
+        if (!isEmpty) throw const BackupException(BackupProblem.notEmpty);
+        // Alerts already read on this phone are not in the backup.
+        final waiting = [
+          for (final row in _db.select(
+            'SELECT payload_json FROM raw_notification_snapshots '
+            'ORDER BY posted_at',
+          ))
+            jsonDecode(row['payload_json'] as String) as Map<String, Object?>,
+        ];
+        _closeInOneFile();
+        try {
+          File(staged).renameSync(_path);
+        } finally {
+          // The new one, or if it could not be moved the old one again.
+          _db = _openWith(_path, key)._db;
+          _categoryRulesChanged();
+          _parserRegistry = null;
+          _refusedParserRules.clear();
+        }
+        ingestNotifications(waiting);
+      });
+
+  static void _stage(
+    (String, String, String, String, Map<String, String>) given,
+  ) {
+    final (file, password, staged, key, lock) = given;
+    stageBackup(
+      file: file,
+      password: password,
+      staged: staged,
+      ledgerKey: key,
+      lock: lock,
+    );
+    try {
+      _openWith(staged, key)
+        ..snapshot()
+        ..debts()
+        .._closeInOneFile();
+    } catch (_) {
+      throw const BackupException(BackupProblem.damaged);
+    }
+  }
+
+  /// Closes with nothing left in a journal. One lying beside a file that has
+  /// been replaced would be played into the wrong ledger.
+  void _closeInOneFile() {
+    final mode = _db.select('PRAGMA journal_mode = DELETE').first.values.first;
+    if (mode != 'delete') throw StateError('The ledger is still in use.');
+    _db.close();
+  }
 
   static int get _now => DateTime.now().toUtc().millisecondsSinceEpoch;
 }

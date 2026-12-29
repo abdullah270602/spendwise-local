@@ -8,6 +8,7 @@ import 'package:spendwise/features/onboarding/onboarding_figures.dart';
 import 'package:spendwise/features/onboarding/onboarding_screen.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
 
+import 'support/backup.dart';
 import 'support/fonts.dart';
 import 'support/money.dart';
 
@@ -53,6 +54,29 @@ void main() {
     );
     expect(find.text('Valley Mart'), findsOneWidget);
     expect(find.textContaining('cannot go online'), findsNothing);
+  });
+
+  testWidgets('a backup can be brought back before anything is set up', (
+    tester,
+  ) async {
+    final model = FakeKeeper();
+    Future<void> show({VoidCallback? onDone}) => tester.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        theme: SpendWiseTheme.dark,
+        home: OnboardingScreen(viewModel: model, onDone: onDone),
+      ),
+    );
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await show();
+    await tapOn(tester, 'I have a backup');
+    expect(find.text('Bring everything back'), findsOneWidget);
+
+    await show(onDone: () {});
+    await tester.pumpAndSettle();
+    expect(find.text('I have a backup'), findsNothing, reason: 'a replay');
   });
 
   testWidgets('it is six cards, and each one changes something', (

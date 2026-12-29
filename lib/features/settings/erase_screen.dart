@@ -14,8 +14,8 @@ import '../shell/spendwise_view_model.dart';
 ///
 /// This was a dialog with a Cancel and an Erase button: two taps from the
 /// settings list to permanent, unrecoverable loss, with nothing in the way but
-/// a sentence you could skim. There is no backup, no cloud copy and no export
-/// unless the person happened to take one, so a mis-tap here is the worst
+/// a sentence you could skim. There is no cloud copy, and no backup
+/// unless the person happened to save one, so a mis-tap here is the worst
 /// thing the app can do to somebody.
 ///
 /// It is now four gates, and each one is there for a different reason:
@@ -205,9 +205,9 @@ class _EraseScreenState extends State<EraseScreen> {
     ),
     const SizedBox(height: 12),
     Text(
-      'There is no backup and no copy anywhere else. Nothing about this app '
-      'has ever left the phone, which is the point of it, and it is also why '
-      'nobody can get this back for you.',
+      'Unless you saved a backup, there is no copy anywhere else. Nothing '
+      'about this app leaves the phone by itself, which is the point of it, '
+      'and it is also why nobody can get this back for you.',
       style: SpendWiseType.body.copyWith(color: SpendWiseColors.fg),
     ),
     const SizedBox(height: 24),
