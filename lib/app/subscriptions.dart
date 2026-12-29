@@ -6,11 +6,13 @@ import '../features/shell/spendwise_view_model.dart';
 
 const _answersKey = 'subscription_answers';
 const _cancelledKey = 'subscription_cancelled';
+const _byHandKey = 'subscription_by_hand';
 
 typedef _Found = ({
   List<TransactionViewData> from,
   String? answers,
   String? cancelled,
+  String? byHand,
   DateTime day,
   List<Subscription> list,
 });
@@ -25,6 +27,7 @@ extension SubscriptionsFor on SpendWiseViewModel {
     final from = transactions;
     final answers = uiViewPreference(_answersKey);
     final cancelled = uiViewPreference(_cancelledKey);
+    final byHand = uiViewPreference(_byHandKey);
     final now = DateTime.now();
     final day = DateTime(now.year, now.month, now.day);
     final known = _found[this];
@@ -32,6 +35,7 @@ extension SubscriptionsFor on SpendWiseViewModel {
         identical(known.from, from) &&
         known.answers == answers &&
         known.cancelled == cancelled &&
+        known.byHand == byHand &&
         known.day == day) {
       return known.list;
     }
@@ -57,11 +61,17 @@ extension SubscriptionsFor on SpendWiseViewModel {
                   ),
             category: item.category,
             accountId: item.accountId,
+            sent: item.evidence.any((said) => sentByOwner(said.body)),
           ),
     ];
     final list = List<Subscription>.unmodifiable(
       _withCancelled(
-        findSubscriptions(charges, now: now, answers: _decode(answers)),
+        findSubscriptions(
+          charges,
+          now: now,
+          answers: _decode(answers),
+          byHand: _decode(byHand),
+        ),
         _decodeDays(cancelled),
         charges,
         day,
@@ -71,6 +81,7 @@ extension SubscriptionsFor on SpendWiseViewModel {
       from: from,
       answers: answers,
       cancelled: cancelled,
+      byHand: byHand,
       day: day,
       list: list,
     );
@@ -82,6 +93,17 @@ extension SubscriptionsFor on SpendWiseViewModel {
     final answers = {..._decode(uiViewPreference(_answersKey)), key: isOne};
     if (undo) answers.remove(key);
     uiSetViewPreference(_answersKey, jsonEncode(answers));
+  }
+
+  /// Remembers whether the owner pays [key] themselves.
+  void paySubscriptionByHand(String key, bool byHand) {
+    // As with a cancelled one, the finder only holds on to a key it has an
+    // answer for.
+    answerSubscription(key, true);
+    uiSetViewPreference(
+      _byHandKey,
+      jsonEncode({..._decode(uiViewPreference(_byHandKey)), key: byHand}),
+    );
   }
 
   /// Remembers that [key] was cancelled today. A payment after today brings
@@ -187,6 +209,7 @@ List<Subscription> _withCancelled(
       charges: List.unmodifiable([...item.charges, ...again]),
       nextAt: next,
       sure: true,
+      byHand: item.byHand,
     );
   }
 
@@ -231,6 +254,15 @@ Map<String, bool> _decode(String? stored) {
     return const {};
   }
 }
+
+/// Whether an alert is of money its owner sent. A company taking its own is a
+/// card payment or a debit, and never worded like this.
+bool sentByOwner(String alert) => _sent.hasMatch(alert);
+
+final _sent = RegExp(
+  r'\bsent to\b|\btransferred to\b|\braast\b',
+  caseSensitive: false,
+);
 
 /// "You spent Rs. 100 online at MERCHANT +1555... Us."
 final _merchant = RegExp(

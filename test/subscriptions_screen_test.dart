@@ -307,7 +307,11 @@ void main() {
     );
     await tester.tap(find.text('Netflix'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Not a subscription'));
+    await tester.scrollUntilVisible(
+      find.text('Not a subscription'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Not a subscription'));
     await tester.pumpAndSettle();

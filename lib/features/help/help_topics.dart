@@ -649,8 +649,8 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
     summary: 'What renews, on which day, and what it comes to',
     glyph: Icons.event_repeat_rounded,
     brief:
-        'Subscriptions lists what takes money again and again without being '
-        'asked. The way in is its row on Insights. Home also has a line when '
+        'Subscriptions lists what you pay for again and again, whether it '
+        'takes the money or you send it. The way in is its row on Insights. Home also has a line when '
         'something renews within the next seven days, and so does any entry '
         'that is a payment of one.\n\n'
         'Nothing is typed in. SpendWise finds them in the ledger, from '
@@ -682,6 +682,14 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'figure, and "Cancelled it?" beside it is there to say it is over. '
         'Once a whole renewal has been missed it reads "Looks cancelled", '
         'moves to the foot of the list and stops counting by itself.\n\n'
+        'Some are taken automatically and some you pay yourself, like a gym '
+        'paid by transfer. "Payment" on its page says which: Automatic or '
+        'Manual. One whose last payment was a transfer you sent starts as '
+        'Manual, and you can change it. A manual one reads "You pay" with the '
+        'day, a week, a month or a year after you last paid. The day after '
+        'that it reads "Was due" and "not paid yet", there and on Home, until '
+        'a payment arrives. SpendWise does not send a notification or pay '
+        'anything for you.\n\n'
         '"I cancelled this", on the page of any subscription, does the same '
         'at once: it leaves the monthly figure, the calendar and Home, and '
         'stays under Cancelled with everything it was ever paid. SpendWise '
@@ -712,6 +720,11 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       const HelpProse(
         'One charged in dollars is listed in dollars, with what it last took '
         'from your account under it.',
+      ),
+      const HelpHeading('Automatic or manual'),
+      const HelpProse(
+        'One you pay yourself, like a gym, can be set to Manual on its page. '
+        'Home then says when it is due, and if it is still not paid.',
       ),
       const HelpHeading('When one does not come'),
       const HelpContrast(

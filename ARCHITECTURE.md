@@ -127,6 +127,8 @@ Subscriptions are found, not stored. `findSubscriptions` in `lib/domain/subscrip
 
 It leans towards missing one, because a wrong entry costs more trust than an absent one. `sure: false` marks what the screen should ask about. Answers are kept as JSON in the view preference `subscription_answers`.
 
+One the owner pays themselves (`byHand`) is read differently. It is told by a last payment that was sent and not taken, or by the owner, kept in `subscription_by_hand`. Once they have said it is a subscription, all its payments count however late they came, and the next is due one cycle after the last.
+
 ## The interface
 
 [DESIGN.md](DESIGN.md) is the binding description of the look. These are the parts the code depends on.

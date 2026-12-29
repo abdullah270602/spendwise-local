@@ -1320,6 +1320,13 @@ void main() {
       await shot.save('-down');
       await _tapText(tester, 'OpenAI');
       await shot.save('-page');
+      await tester.scrollUntilVisible(
+        find.text('Manual'),
+        100,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await _tapText(tester, 'Manual');
+      await shot.save('-manual');
     }, home: (model) => SubscriptionsScreen(viewModel: model));
     money('add', (tester, shot) async {
       await tap(tester, find.byTooltip('Record something by hand'));

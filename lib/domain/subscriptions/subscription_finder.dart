@@ -2,7 +2,9 @@ import 'payee_reading.dart';
 import 'subscription.dart';
 
 /// Finds the subscriptions in [charges]. [answers] is what the owner has said
-/// about a subscription's key: true, it is one; false, it is not.
+/// about a subscription's key: true, it is one; false, it is not. [byHand] is
+/// whether they pay it themselves, where they have said; otherwise a last
+/// payment that was sent, not taken, says so.
 ///
 /// Payments are sorted into families by who took them, strung into chains
 /// that step by a week, a month or a year at a steady price, and each chain
@@ -12,6 +14,7 @@ List<Subscription> findSubscriptions(
   List<SubscriptionCharge> charges, {
   required DateTime now,
   Map<String, bool> answers = const {},
+  Map<String, bool> byHand = const {},
 }) {
   final today = _day(now);
   final all = [
@@ -74,7 +77,7 @@ List<Subscription> findSubscriptions(
   _addPlanChanges(families.values, taken, kept);
   _addSingles(families.values, taken, kept, today);
   final joined = _joinResumed(kept);
-  return _finish(joined, all, answers, today);
+  return _finish(joined, all, answers, byHand, today);
 }
 
 /// The key [findSubscriptions] files a payee under when only its name is
@@ -704,10 +707,63 @@ class _Resumed extends _Chain {
   DateTime due([int steps = 1]) => latest.due(steps);
 }
 
+/// Every payment for one thing the owner pays themselves. They pay early, late
+/// or not at all, so there is no pace to follow: the next is due a week, a
+/// month or a year after the last.
+class _HandPaid extends _Chain {
+  _HandPaid(super.items, super.cycle);
+
+  factory _HandPaid.of(List<_Item> own) {
+    // A bottle of water from the same gym is not its membership.
+    final last = own.last;
+    final dearest = own
+        .where(
+          (item) =>
+              item.charge.currency == last.charge.currency &&
+              _apart(item.day, last.day) < 100,
+        )
+        .fold(0, (most, i) => i.charge.minor > most ? i.charge.minor : most);
+    final paid = [
+      for (final item in own)
+        if (item.charge.currency == last.charge.currency &&
+            item.charge.minor * 2 >= dearest)
+          item,
+    ];
+    final gaps = [
+      for (var i = 1; i < paid.length; i++) paid[i].number - paid[i - 1].number,
+    ]..sort();
+    final usual = gaps.isEmpty ? 30 : gaps[gaps.length ~/ 2];
+    return _HandPaid(
+      paid,
+      paid.last.saysYearly || usual > 200
+          ? SubscriptionCycle.yearly
+          : usual < 11 && paid.length > 3
+          ? SubscriptionCycle.weekly
+          : SubscriptionCycle.monthly,
+    );
+  }
+
+  @override
+  DateTime due([int steps = 1]) => switch (cycle) {
+    SubscriptionCycle.weekly => _addDays(last.day, 7 * steps),
+    SubscriptionCycle.monthly => _monthDay(
+      last.day.year,
+      last.day.month + steps,
+      last.day.day,
+    ),
+    SubscriptionCycle.yearly => _monthDay(
+      last.day.year + steps,
+      last.day.month,
+      last.day.day,
+    ),
+  };
+}
+
 List<Subscription> _finish(
   List<_Chain> chains,
   List<_Item> all,
   Map<String, bool> answers,
+  Map<String, bool> byHand,
   DateTime today,
 ) {
   final result = <Subscription>[];
@@ -717,13 +773,14 @@ List<Subscription> _finish(
     used.add(key);
     final answer = answers[key];
     final next = chain.due();
+    final hand = byHand[key] ?? chain.last.charge.sent;
     // Another whole renewal gone by; for a yearly one, six weeks is enough.
     final over = chain.cycle == SubscriptionCycle.yearly
         ? _addDays(next, 45)
         : chain.due(2);
     final state = !today.isBefore(over)
         ? SubscriptionState.ended
-        : today.isAfter(_addDays(next, _grace(chain.cycle)))
+        : today.isAfter(hand ? next : _addDays(next, _grace(chain.cycle)))
         ? SubscriptionState.late
         : SubscriptionState.active;
     final sure = answer ?? chain.sure;
@@ -740,9 +797,22 @@ List<Subscription> _finish(
         ]),
         nextAt: DateTime(next.year, next.month, next.day),
         sure: sure,
+        byHand: hand,
       ),
     );
   }
+
+  // What the owner said is one, and pays themselves, is read from all its
+  // payments. A chain would keep only those that came on time.
+  final handPaid = <String, List<_Item>>{};
+  for (final MapEntry(:key, :value) in answers.entries) {
+    if (!value || key.isEmpty) continue;
+    final own = all.where((item) => item.reading.key == key).toList();
+    if (own.isNotEmpty && (byHand[key] ?? own.last.charge.sent)) {
+      handPaid[key] = own;
+    }
+  }
+  chains.removeWhere((chain) => handPaid.containsKey(chain.best.reading.key));
 
   // Whichever was recognised first keeps the plain key, so a second product
   // from the same company cannot take it over when it turns up.
@@ -770,6 +840,10 @@ List<Subscription> _finish(
   // What the owner says is one and the finder would not have said.
   for (final MapEntry(:key, :value) in answers.entries) {
     if (!value || key.isEmpty || used.contains(key)) continue;
+    if (handPaid[key] case final own?) {
+      add(_HandPaid.of(own), key);
+      continue;
+    }
     final own = all.where((item) => item.reading.key == key).toList();
     if (own.isEmpty) continue;
     _Chain? longest;

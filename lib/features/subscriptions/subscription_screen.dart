@@ -7,6 +7,7 @@ import '../../app/motion.dart';
 import '../../app/subscriptions.dart';
 import '../../app/theme.dart';
 import '../../domain/subscriptions/subscription.dart';
+import '../../widgets/currency_kit.dart' show typeStacks;
 import '../../widgets/money_figure.dart';
 import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
@@ -140,6 +141,7 @@ class SubscriptionScreen extends StatelessWidget {
         if (account != null) _Fact('Paid from', account.name),
         if (item.usualDays case (final first, final last)?)
           _Fact('Usual days', '$first to $last'),
+        if (!ended) _HowPaid(item, viewModel),
         const SizedBox(height: 26),
         Eyebrow(
           charges.length == 1 ? '1 payment' : '${charges.length} payments',
@@ -269,6 +271,51 @@ class SubscriptionScreen extends StatelessWidget {
           onUndo: () => answerFor(model, item.key, true),
         ),
       );
+  }
+}
+
+/// Whether it takes its money or waits to be paid, and the way to say which.
+class _HowPaid extends StatelessWidget {
+  const _HowPaid(this.item, this.viewModel);
+
+  final Subscription item;
+  final SpendWiseViewModel viewModel;
+
+  @override
+  Widget build(BuildContext context) {
+    final stacked = typeStacks(context);
+    final label = Text('Payment', style: SpendWiseType.body);
+    final toggle = ViewToggle(
+      options: const ['Automatic', 'Manual'],
+      spoken: const ['Paid automatically', 'Paid manually, by you'],
+      selected: item.byHand ? 1 : 0,
+      onSelected: (i) => viewModel.paySubscriptionByHand(item.key, i == 1),
+      wide: stacked,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (stacked) ...[
+            label,
+            toggle,
+          ] else
+            Row(
+              children: [
+                Expanded(child: label),
+                toggle,
+              ],
+            ),
+          Text(
+            item.byHand
+                ? 'You pay it. Home says when it is due or unpaid.'
+                : 'It takes the money itself.',
+            style: SpendWiseType.meta,
+          ),
+        ],
+      ),
+    );
   }
 }
 

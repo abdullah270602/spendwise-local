@@ -39,6 +39,8 @@ void main() {
       ('HBO Max', 'hbo_max'),
       ('HBOMAX.COM', 'hbo_max'),
       ('GOOGLE *HBO Max', 'hbo_max'),
+      ('B.GYM', 'burn_gym'),
+      ('Burn Gym Lahore', 'burn_gym'),
       ('ELO', 'elo'),
       ('Elo Karachi', 'elo'),
       ('Export Leftovers', 'elo'),

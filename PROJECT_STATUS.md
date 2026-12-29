@@ -233,7 +233,9 @@ in `AGENTS.md`. In particular:
   leaves a swipe to the pages. The Ledger's months turn by their arrows only. Review is a page rather than a tab, reached from
   Home or the Ledger while something is waiting and absent otherwise.
 - Subscriptions (`lib/features/subscriptions/`) are found from the ledger, not
-  typed in or stored; only the owner's answers are kept, in a view preference.
+  typed in or stored; only the owner's answers are kept, in view preferences.
+  One paid by hand (`byHand`) is due a cycle after its last payment, with no
+  days of grace, and Home says so while it is unpaid.
   A change of plan is followed through its change of price and day
   (`_addPlanChanges`); a company that also sells credit is asked about.
 - `assets/brands` holds icons of well-known companies, which are trademarks of

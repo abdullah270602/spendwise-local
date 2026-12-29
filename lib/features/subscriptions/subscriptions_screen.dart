@@ -179,6 +179,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
     charges: item.charges,
     nextAt: item.nextAt,
     sure: true,
+    byHand: item.byHand,
   );
 
   static String _footnote(List<Subscription> kept) {
@@ -232,7 +233,8 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
       child: SubscriptionRow(
         item: item,
         cancelled: widget.viewModel.subscriptionCancelledOn(item.key),
-        onCancelled: item.state == SubscriptionState.late
+        // Unpaid is not cancelled: its page is the place to say so.
+        onCancelled: item.state == SubscriptionState.late && !item.byHand
             ? () {
                 _left.add(item.key);
                 sayCancelled(context, widget.viewModel, item);
@@ -312,7 +314,7 @@ class _Answer extends StatelessWidget {
       _ when due.isEmpty => (namesOf(perhaps), ' may renew'),
       _ => (
         namesOf(due),
-        '${due.length == 1 ? ' renews' : ' renew'}'
+        ' ${comesWords(due)}'
             '${perhaps.isEmpty ? '' : ', ${namesOf(perhaps)} may'}',
       ),
     };

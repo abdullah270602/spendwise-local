@@ -21,6 +21,7 @@ const _brands = <String, List<String>>{
   'bookme': ['bookme'],
   'breakout': ['breakout clothing'],
   'burger_king': ['burger king'],
+  'burn_gym': ['burn gym', 'b gym'],
   'bykea': ['bykea'],
   'cakes_bakes': ['cakes bakes', 'cakes and bakes'],
   'canva': ['canva'],

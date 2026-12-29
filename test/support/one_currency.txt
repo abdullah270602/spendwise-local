@@ -457,21 +457,25 @@ Paid so far | 24,280 | 14.5 400 ff8a9a9c
 since # | y 300 | 13.0 400 ff8a9a9c
 A year, at this price | 24,334 | 14.5 400 ff8a9a9c
 13,200 | 287,334 | 15.5 600 ffedf3f2
-6 payments | 24,389 | 13.5 500 ff8a9a9c
-8 # | y 421 | 15.5 500 ffedf3f2
-−1,100 | 287,421 | 15.5 600 ffedf3f2
-8 # | y 461 | 15.5 500 ffedf3f2
-−800 | 299,461 | 15.5 600 ffedf3f2
-8 # | y 501 | 15.5 500 ffedf3f2
-−800 | 299,501 | 15.5 600 ffedf3f2
-8 # | y 541 | 15.5 500 ffedf3f2
-−800 | 299,541 | 15.5 600 ffedf3f2
-8 # | y 581 | 15.5 500 ffedf3f2
-−800 | 299,581 | 15.5 600 ffedf3f2
-8 # | y 621 | 15.5 500 ffedf3f2
-−800 | 299,621 | 15.5 600 ffedf3f2
-I cancelled this | 24,683 | 15.0 600 ff8a9a9c
-Not a subscription | 24,731 | 15.0 600 ff8a9a9c
+Payment | 24,381 | 14.5 400 ff8a9a9c
+Automatic | 149,382 | 13.5 600 ff0b1113
+Manual | 261,382 | 13.5 600 ff8a9a9c
+It takes the money itself. | 24,415 | 13.0 400 ff8a9a9c
+6 payments | 24,463 | 13.5 500 ff8a9a9c
+8 # | y 495 | 15.5 500 ffedf3f2
+−1,100 | 287,495 | 15.5 600 ffedf3f2
+8 # | y 535 | 15.5 500 ffedf3f2
+−800 | 299,535 | 15.5 600 ffedf3f2
+8 # | y 575 | 15.5 500 ffedf3f2
+−800 | 299,575 | 15.5 600 ffedf3f2
+8 # | y 615 | 15.5 500 ffedf3f2
+−800 | 299,615 | 15.5 600 ffedf3f2
+8 # | y 655 | 15.5 500 ffedf3f2
+−800 | 299,655 | 15.5 600 ffedf3f2
+8 # | y 695 | 15.5 500 ffedf3f2
+−800 | 299,695 | 15.5 600 ffedf3f2
+I cancelled this | 24,757 | 15.0 600 ff8a9a9c
+Not a subscription | 24,805 | 15.0 600 ff8a9a9c
 === ledger 2.0
 # | y 18 | 17.0 600 ffedf3f2
 In | 24,81 | 13.5 500 ff8a9a9c
@@ -883,16 +887,16 @@ Paid so far | 24,432 | 14.5 400 ff8a9a9c
 since # | y 472 | 13.0 400 ff8a9a9c
 A year, at this price | 24,560 | 14.5 400 ff8a9a9c
 13,200 | 237,560 | 15.5 600 ffedf3f2
-6 payments | 24,678 | 13.5 500 ff8a9a9c
-8 # | y 728 | 15.5 500 ffedf3f2
-−1,100 | 237,728 | 15.5 600 ffedf3f2
-8 # | y 788 | 15.5 500 ffedf3f2
-−800 | 262,788 | 15.5 600 ffedf3f2
-8 # | y 848 | 15.5 500 ffedf3f2
-−800 | 262,848 | 15.5 600 ffedf3f2
-8 # | y 908 | 15.5 500 ffedf3f2
-−800 | 262,908 | 15.5 600 ffedf3f2
-8 # | y 968 | 15.5 500 ffedf3f2
-−800 | 262,968 | 15.5 600 ffedf3f2
-8 # | y 1028 | 15.5 500 ffedf3f2
-−800 | 262,1028 | 15.5 600 ffedf3f2
+Payment | 24,656 | 14.5 400 ff8a9a9c
+Automatic | 35,712 | 13.5 600 ff0b1113
+Manual | 209,711 | 13.5 600 ff8a9a9c
+It takes the money itself. | 24,760 | 13.0 400 ff8a9a9c
+6 payments | 24,826 | 13.5 500 ff8a9a9c
+8 # | y 876 | 15.5 500 ffedf3f2
+−1,100 | 237,876 | 15.5 600 ffedf3f2
+8 # | y 936 | 15.5 500 ffedf3f2
+−800 | 262,936 | 15.5 600 ffedf3f2
+8 # | y 996 | 15.5 500 ffedf3f2
+−800 | 262,996 | 15.5 600 ffedf3f2
+8 # | y 1056 | 15.5 500 ffedf3f2
+−800 | 262,1056 | 15.5 600 ffedf3f2

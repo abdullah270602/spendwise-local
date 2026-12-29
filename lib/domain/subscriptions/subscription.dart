@@ -34,6 +34,7 @@ class SubscriptionCharge {
     this.accountId,
     this.hint = '',
     this.took,
+    this.sent = false,
   });
 
   final String id;
@@ -55,9 +56,13 @@ class SubscriptionCharge {
   /// What it took from the account, where that was in another currency and is
   /// known.
   final ({int minor, String currency})? took;
+
+  /// Sent from the account by its owner, as a transfer is, not taken by the
+  /// company.
+  final bool sent;
 }
 
-/// Something that takes money again and again without being asked.
+/// Something paid for again and again.
 class Subscription {
   const Subscription({
     required this.key,
@@ -67,6 +72,7 @@ class Subscription {
     required this.charges,
     required this.nextAt,
     required this.sure,
+    this.byHand = false,
   });
 
   /// Stays the same as more payments arrive, so an answer about it is kept.
@@ -84,6 +90,10 @@ class Subscription {
   /// Seen to repeat, or confirmed by the owner. Otherwise it is a guess, and
   /// the screen asks.
   final bool sure;
+
+  /// The owner pays it each time. Nothing is taken unless they do, so a day
+  /// gone by without a payment is one they have yet to make.
+  final bool byHand;
 
   /// The first and last day of the month it has come on, when it does not keep
   /// to one. A date given exactly would be a promise nobody made.

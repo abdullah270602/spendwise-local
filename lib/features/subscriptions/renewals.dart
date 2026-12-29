@@ -170,6 +170,11 @@ String standing(
   DateTime today, [
   DateTime? cancelled,
 ]) => switch (item.state) {
+  SubscriptionState.active when item.byHand =>
+    'You pay ${whenWords(item.nextAt, today)}',
+  SubscriptionState.late when item.byHand => toBeginningOfSentenceCase(
+    unpaidWords(item),
+  ),
   SubscriptionState.active =>
     daysUntil(item.nextAt, today) < 0
         ? 'Due ${whenWords(item.nextAt, today)}'
@@ -183,6 +188,20 @@ String standing(
         ? 'Looks cancelled'
         : 'Cancelled ${DateFormat(cancelled.year == today.year ? 'd MMM' : 'd MMM yyyy').format(cancelled)}',
 };
+
+/// "was due 3 Jan, not paid yet", of one the owner pays themselves.
+String unpaidWords(Subscription item) =>
+    'was due ${DateFormat('d MMM').format(item.nextAt)}, not paid yet';
+
+/// "renews", or that somebody has to do something about it.
+String comesWords(List<Subscription> items) {
+  final one = items.length == 1;
+  if (items.every((item) => item.byHand)) {
+    return one ? 'is yours to pay' : 'are yours to pay';
+  }
+  if (items.any((item) => item.byHand)) return 'are due';
+  return one ? 'renews' : 'renew';
+}
 
 /// The next day anything renews, and what does. One a few days behind is
 /// expected from today on, which is where the tray puts it.
@@ -204,5 +223,5 @@ String renewsWhen(List<Subscription> items, DateTime at, DateTime today) {
   final one = items.length == 1;
   return items.any((item) => item.nextAt.isBefore(today))
       ? '${one ? 'is' : 'are'} due now'
-      : '${one ? 'renews' : 'renew'} ${whenWords(at, today)}';
+      : '${comesWords(items)} ${whenWords(at, today)}';
 }

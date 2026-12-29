@@ -5,6 +5,7 @@ import '../../app/category_tones.dart';
 import '../../app/motion.dart';
 import '../../app/subscriptions.dart';
 import '../../app/theme.dart';
+import '../../domain/subscriptions/subscription.dart';
 import '../../widgets/entry_mark.dart';
 import '../../widgets/glaze_kit.dart';
 import '../shell/spendwise_view_model.dart';
@@ -12,8 +13,8 @@ import 'renewals.dart';
 import 'subscription_screen.dart';
 import 'subscriptions_screen.dart';
 
-/// Home's line, there only when something renews within the week, or has taken
-/// money after it was cancelled.
+/// Home's line, there only when something renews within the week, is waiting
+/// to be paid, or has taken money after it was cancelled.
 class RenewsSoon extends StatelessWidget {
   const RenewsSoon({super.key, required this.viewModel});
 
@@ -36,6 +37,14 @@ class RenewsSoon extends StatelessWidget {
           _Line(
             name: item.name,
             tail: chargedAgainWords(charge),
+            warns: true,
+            onTap: open,
+          ),
+      for (final item in all)
+        if (item.sure && item.byHand && item.state == SubscriptionState.late)
+          _Line(
+            name: item.name,
+            tail: unpaidWords(item),
             warns: true,
             onTap: open,
           ),
