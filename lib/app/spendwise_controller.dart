@@ -17,7 +17,9 @@ import '../domain/domain.dart' as domain;
 import '../features/dashboard/home_savings.dart';
 import '../features/dashboard/home_widget_snapshot.dart';
 import '../features/shell/spendwise_view_model.dart';
+import '../features/subscriptions/reminders.dart';
 import '../platform/notification_bridge.dart';
+import '../platform/reminder_bridge.dart';
 import '../platform/widget_bridge.dart';
 import 'money_words.dart';
 import 'palette.dart';
@@ -28,6 +30,7 @@ final class SpendWiseController extends ChangeNotifier
     implements
         SpendWiseAdvancedViewModel,
         CategoryLessonSource,
+        EntryGuessSource,
         CurrencySource,
         QuietPreferences {
   SpendWiseController._(this._ledger, this._bridge, this._snapshot);
@@ -98,6 +101,7 @@ final class SpendWiseController extends ChangeNotifier
     // until now that swallowed the widget publish that happened to sit at
     // the end of the same method along with everything else in it.
     controller._publishWidgetSnapshot();
+    controller._publishReminders();
     WidgetsBinding.instance.addObserver(controller);
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => unawaited(controller._refreshPlatform()),
@@ -124,6 +128,25 @@ final class SpendWiseController extends ChangeNotifier
   void notifyListeners() {
     super.notifyListeners();
     _publishWidgetSnapshot();
+    _publishReminders();
+  }
+
+  static const _reminders = ReminderBridge();
+  String? _lastReminders;
+
+  /// Hands Android the mornings to come, whenever they are not the ones it
+  /// was last handed. The same signal as the widget, for the same reason: a
+  /// payment, an answer and an erased ledger all come through here.
+  void _publishReminders() {
+    final list = jsonEncode(remindersFor(this));
+    if (list == _lastReminders) return;
+    _lastReminders = list;
+    unawaited(
+      _reminders.publish(list).then((taken) {
+        // Tried again with the next change rather than believed.
+        if (!taken && _lastReminders == list) _lastReminders = null;
+      }),
+    );
   }
 
   /// Sends the widget the one thing it draws: the kept fraction, the saved
@@ -202,6 +225,7 @@ final class SpendWiseController extends ChangeNotifier
     // bridge -- an unrelated system -- happening to answer cleanly on this
     // particular resume.
     _publishWidgetSnapshot();
+    _publishReminders();
     _refreshPlatform();
   }
 
@@ -608,7 +632,7 @@ final class SpendWiseController extends ChangeNotifier
       title:
           '${source.count} unread alert${source.count == 1 ? '' : 's'} from $app',
       description: source.needsAccount
-          ? 'These are not linked to an account yet, so nothing from $app reaches your ledger. Attach it to an account to capture them.'
+          ? 'These are not linked to an account yet, so nothing from $app reaches your ledger.'
           : '${source.reason ?? 'SpendWise could not read these as transactions.'} If $app does not send payment alerts, dismiss them.',
       transactions: const [],
     );
@@ -861,12 +885,57 @@ final class SpendWiseController extends ChangeNotifier
   });
 
   @override
+  String? guessCategory(String name, TransactionKind kind) {
+    final found = _ledger.categoryName(
+      _ledger
+          .classifyDescription(text: name, kind: _domainKind(kind))
+          .categoryId,
+    );
+    final fits = categories.any((it) => it.name == found && it.suits(kind));
+    return found == 'Other' || !fits ? null : found;
+  }
+
+  @override
+  MessageReading readMessage(String text) {
+    final read = _ledger.readMessage(text);
+    final found = read.candidate;
+    final at = domain.readWrittenDate(text, DateTime.now());
+    if (found == null) return MessageReading(at: at);
+    final currency = found.amount.currency;
+    final keeping = accounts.where((it) => it.currency == currency);
+    final pocket = keeping.where((it) => it.isCash).firstOrNull?.id;
+    final from =
+        read.accountId ??
+        (keeping.any((it) => it.id == accounts.first.id)
+            // Nothing to say about it: the usual one will do.
+            ? null
+            : keeping.firstOrNull?.id);
+    final drawn =
+        found.type == domain.CandidateType.cashWithdrawal &&
+        pocket != null &&
+        from != null &&
+        from != pocket;
+    return MessageReading(
+      kind: drawn
+          ? TransactionKind.transfer
+          : found.direction == domain.EntryDirection.debit
+          ? TransactionKind.expense
+          : TransactionKind.income,
+      saysWhichWay: read.saysWhichWay,
+      amount: MoneyViewData(found.amount.minorUnits.abs(), currency: currency),
+      name: domain.NotificationParser.readableName(found.counterparty),
+      accountId: from,
+      toAccountId: drawn ? pocket : null,
+      at: at,
+    );
+  }
+
+  static domain.TransactionKind _domainKind(TransactionKind kind) =>
+      domain.TransactionKind.values.byName(kind.name);
+
+  @override
   Future<void> saveManualTransaction(ManualTransactionDraft draft) async {
-    final kind = switch (draft.kind) {
-      TransactionKind.expense => domain.TransactionKind.expense,
-      TransactionKind.income => domain.TransactionKind.income,
-      TransactionKind.transfer => domain.TransactionKind.transfer,
-    };
+    final kind = _domainKind(draft.kind);
     _ledger.addManualTransaction(
       kind: kind,
       amountMinor: draft.amount.minorUnits.abs(),

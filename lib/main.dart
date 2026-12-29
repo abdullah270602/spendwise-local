@@ -200,10 +200,11 @@ class SpendWiseApp extends StatelessWidget {
             // MaterialApp both would hand that decision back to a widget that
             // only knows about two.
             theme: ground.isLight ? SpendWiseTheme.light : SpendWiseTheme.dark,
-            home: AppLockGate(
-              lock: lock,
-              child: SpendWiseShell(viewModel: controller),
-            ),
+            // Around the Navigator, not inside its first page: a page or a
+            // sheet that is open when the app locks has to be behind the lock
+            // with everything else.
+            builder: (context, child) => AppLockGate(lock: lock, child: child!),
+            home: SpendWiseShell(viewModel: controller),
           ),
         ),
       ),
@@ -229,10 +230,14 @@ class AppLockGate extends StatelessWidget {
     builder: (context, _) {
       final locked = lock.locked;
       return Stack(
+        fit: StackFit.expand,
         children: [
           TickerMode(
             enabled: !locked,
-            child: ExcludeSemantics(excluding: locked, child: child),
+            child: ExcludeFocus(
+              excluding: locked,
+              child: ExcludeSemantics(excluding: locked, child: child),
+            ),
           ),
           if (locked) LockScreen(lock: lock),
         ],

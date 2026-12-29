@@ -238,7 +238,7 @@ void main() {
     final rule = result.single;
     expect(rule.count, 4, reason: 'the app total, counted once');
     expect(rule.unit, 'alerts from Messages');
-    expect(rule.claim, contains('never reached your ledger'));
+    expect(rule.claim, 'They are not in your ledger yet.');
     expect(
       rule.evidence,
       contains('EXAMPLE CLINIC'),
@@ -246,17 +246,21 @@ void main() {
     );
 
     expect(rule.actions, hasLength(3));
-    final [attach, file, drop] = rule.actions;
+    final [out, into, ignore] = rule.actions;
 
-    expect(attach.decision.kind, ReviewDecisionKind.routeAlerts);
-    expect(attach.needsAccount, isTrue);
-    expect(attach.label, contains('account'));
+    expect(out.label, 'Yes, money out');
+    expect(out.decision.kind, ReviewDecisionKind.fileAlerts);
+    expect(out.decision.expense, isTrue);
+    expect(into.label, 'Yes, money in');
+    expect(into.decision.kind, ReviewDecisionKind.fileAlerts);
+    expect(into.decision.expense, isFalse);
+    expect(rule.twoWays, isTrue, reason: 'neither is the likelier');
+    expect(out.needsAccount, isTrue, reason: 'one of them has none');
+    expect(into.needsAccount, isTrue);
 
-    expect(file.decision.kind, ReviewDecisionKind.fileAlerts);
-    expect(file.needsDirection, isTrue, reason: 'it asks before it files');
-
-    expect(drop.decision.kind, ReviewDecisionKind.dismissSource);
-    expect(drop.destructive, isTrue, reason: 'drawn last and quietest');
+    expect(ignore.label, 'No, ignore all 4');
+    expect(ignore.decision.kind, ReviewDecisionKind.dismissSource);
+    expect(ignore.needsAccount, isFalse);
 
     // Every answer settles the same alerts, so the count above the buttons is
     // true whichever one is tapped.
@@ -269,7 +273,7 @@ void main() {
     }
   });
 
-  test('promotional SMS can be dropped, not only filed', () {
+  test('promotional SMS can be ignored, not only filed', () {
     // The reported dead end: a marketing message that parsed as nothing had
     // exactly one button, and that button filed it into an account.
     final result = buildReviewRules(
@@ -305,10 +309,9 @@ void main() {
       isTrue,
       reason: 'there has to be a way to say this was never money',
     );
-    expect(rule.actions.last.label, 'Drop it');
-    // Both follow-ups share a row, so neither may be long enough to force the
-    // other into an ellipsis on a 360dp phone.
-    for (final action in rule.actions.skip(1)) {
+    expect(rule.actions.last.label, 'No, ignore it');
+    // The two ways of saying yes share a row on a 360dp phone.
+    for (final action in rule.actions.take(2)) {
       expect(action.label.length, lessThan(18), reason: action.label);
     }
   });
@@ -353,21 +356,18 @@ void main() {
     final rule = result.single;
     expect(
       rule.primary.decision.kind,
-      ReviewDecisionKind.routeAlerts,
-      reason: 'attaching an account leads: it also fixes the next alert',
+      ReviewDecisionKind.fileAlerts,
+      reason: 'keeping them leads',
     );
     expect(
-      rule.actions.map((a) => a.decision.kind),
-      containsAll([
-        ReviewDecisionKind.routeAlerts,
-        ReviewDecisionKind.fileAlerts,
-        ReviewDecisionKind.dismissSource,
-      ]),
+      rule.actions.any((a) => a.needsAccount),
+      isFalse,
+      reason: 'every one of them has an account already',
     );
 
-    // Dropping them is still offered -- it is just never the only answer.
+    // Ignoring them is still offered -- it is just never the only answer.
     expect(rule.actions.last.decision.kind, ReviewDecisionKind.dismissSource);
-    expect(rule.actions.last.label, 'Drop all 2');
+    expect(rule.actions.last.label, 'No, ignore both');
 
     // And the evidence is still one tap away, so neither answer is blind.
     expect(rule.alternative, contains('Read'));

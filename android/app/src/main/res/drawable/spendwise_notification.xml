@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mark in the status bar, where Android keeps only the shape. The same
+     four coins as the icon, told apart by how solid they are. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="60"
+    android:viewportHeight="60">
+    <group
+        android:translateX="-24"
+        android:translateY="-24">
+        <path
+            android:fillAlpha=".45"
+            android:fillColor="#FFFFFF"
+            android:pathData="M28.71,54.00 a9.86,29.00 0 1,1 19.72,0 a9.86,29.00 0 1,1 -19.72,0 Z" />
+        <path
+            android:fillAlpha=".6"
+            android:fillColor="#FFFFFF"
+            android:pathData="M42.28,54.00 a7.89,23.20 0 1,1 15.78,0 a7.89,23.20 0 1,1 -15.78,0 Z" />
+        <path
+            android:fillAlpha=".8"
+            android:fillColor="#FFFFFF"
+            android:pathData="M55.26,54.00 a6.51,19.14 0 1,1 13.02,0 a6.51,19.14 0 1,1 -13.02,0 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M67.46,54.00 a5.92,17.40 0 1,1 11.83,0 a5.92,17.40 0 1,1 -11.83,0 Z" />
+    </group>
+</vector>

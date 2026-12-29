@@ -58,7 +58,7 @@ int daysUntil(DateTime day, DateTime today) => DateTime.utc(
 ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
 
 /// The renewal after [at].
-DateTime _after(Subscription item, DateTime at) {
+DateTime renewalAfter(Subscription item, DateTime at) {
   if (item.cycle == SubscriptionCycle.weekly) {
     return DateTime(at.year, at.month, at.day + 7);
   }
@@ -88,7 +88,7 @@ Map<int, List<Subscription>> renewalsAhead(
       final day = daysUntil(at, today);
       // Still inside its few days' grace: it is expected from today on.
       (found[day < 0 ? 0 : day] ??= []).add(item);
-      at = _after(item, at);
+      at = renewalAfter(item, at);
     }
   }
   return found;

@@ -6,7 +6,7 @@ import 'package:spendwise/data/local_ledger.dart';
 import 'package:spendwise/domain/domain.dart';
 import 'package:spendwise/features/review/review_inbox_screen.dart';
 
-/// "File it" through the whole chain it actually runs on: the real screen,
+/// "Yes, money out" through the whole chain it actually runs on: the real screen,
 /// the real controller, a real ledger.
 ///
 /// The fault it exists to prevent: the answer collected the direction and
@@ -77,15 +77,13 @@ void main() {
     alert(ledger, 'Mystery Merchant XYZ. Amount Rs. 410. Thank you.', key: 'b');
     await openInbox(tester, ledger);
 
-    await tester.tap(find.text('File all 2'));
+    await tester.tap(find.text('Yes, money out'));
     await tester.pumpAndSettle();
 
     // The account is the other thing the parser could not supply, and an
     // entry without one cannot exist, so the answer has to ask for it.
     expect(find.text('Which account?'), findsOneWidget);
     await tester.tap(find.text('Everyday'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Money out'));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
@@ -113,20 +111,30 @@ void main() {
     );
     await openInbox(tester, ledger);
 
-    await tester.tap(find.text('File all 2'));
+    await tester.tap(find.text('Yes, money out'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Everyday'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Money out'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(ledger.snapshot().transactions, hasLength(1));
-    expect(find.text('1 of 2 alerts settled.'), findsOneWidget);
-    expect(find.text('2 alerts settled.'), findsNothing);
+    expect(
+      find.text(
+        '1 added to Everyday. 1 could not be read, so it is still here.',
+      ),
+      findsOneWidget,
+    );
+    // Not set aside unasked: the question about it stands, now about one.
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+    expect(find.text('Is this a payment?'), findsOneWidget);
+    expect(find.textContaining('statement for Mystery Bank'), findsOneWidget);
+    await tester.tap(find.text('No, ignore it'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 ignored.'), findsOneWidget);
+    expect(ledger.unresolvedAlertStatuses(), isEmpty);
   });
 
-  testWidgets('an answer that settled nothing says nothing was settled', (
+  testWidgets('an answer that added nothing says so, and the question stays', (
     tester,
   ) async {
     final ledger = openLedger();
@@ -138,31 +146,62 @@ void main() {
     alert(ledger, 'Mystery Bank never asks for your PIN by phone.', key: 'b');
     await openInbox(tester, ledger);
 
-    await tester.tap(find.text('File all 2'));
+    await tester.tap(find.text('Yes, money out'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Everyday'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Money out'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(ledger.snapshot().transactions, isEmpty);
-    expect(find.text('Nothing settled.'), findsOneWidget);
-    expect(find.textContaining('alerts settled.'), findsNothing);
+    expect(
+      find.text('Nothing added. 2 could not be read, so they are still here.'),
+      findsOneWidget,
+    );
+    expect(ledger.unresolvedAlertStatuses(), hasLength(2));
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+    expect(find.text('Are these payments?'), findsOneWidget);
   });
 
-  testWidgets('with nowhere to file them, nothing is claimed', (tester) async {
-    // No accounts at all. The answer cannot run, so it says so and reports
-    // nothing rather than printing a receipt for work that never started.
+  testWidgets('one alert is spoken of as one', (tester) async {
+    final ledger = openLedger();
+    alert(ledger, 'Mystery Merchant XYZ. Amount Rs. 250. Thank you.', key: 'a');
+    await openInbox(tester, ledger);
+    await tester.tap(find.text('Yes, money out'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Everyday'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('1 added to Everyday.'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 3));
+  });
+
+  testWidgets('with no account it offers to add one, and files there', (
+    tester,
+  ) async {
     final ledger = openLedger(withAccount: false);
     alert(ledger, 'Mystery Merchant XYZ. Amount Rs. 250. Thank you.', key: 'a');
     await openInbox(tester, ledger);
 
-    await tester.tap(find.text('File it'));
+    // Thinking better of it changes nothing and claims nothing.
+    await tester.tap(find.text('Yes, money out'));
     await tester.pumpAndSettle();
-
-    expect(find.textContaining('Add an account first'), findsOneWidget);
-    expect(find.textContaining('settled'), findsNothing);
+    expect(find.text('Add an account'), findsOneWidget);
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    expect(find.text('Is this a payment?'), findsOneWidget);
+    expect(find.textContaining('added'), findsNothing);
     expect(ledger.snapshot().transactions, isEmpty);
+
+    await tester.tap(find.text('Yes, money out'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add an account'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Pocket Wallet');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Add account'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+
+    expect(find.text('1 added to Pocket Wallet.'), findsOneWidget);
+    expect(ledger.snapshot().transactions, hasLength(1));
   });
 }

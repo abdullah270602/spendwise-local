@@ -10,5 +10,6 @@ export 'models/source.dart';
 export 'parsers/pakistan/default_parsers.dart';
 export 'parsing/notification_parser.dart';
 export 'parsing/parser_definition.dart';
+export 'parsing/written_date.dart';
 export 'reconciliation/reconciler.dart';
 export 'routing/account_router.dart';

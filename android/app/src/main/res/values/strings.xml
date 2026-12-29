@@ -2,6 +2,14 @@
 <resources>
     <string name="app_name">SpendWise</string>
 
+    <!-- In the share and text menus of other apps. -->
+    <string name="add_to_spendwise">Add to SpendWise</string>
+
+    <!-- The one notification the app sends, and only where it was asked for.
+         The second is all a locked phone says. -->
+    <string name="reminder_channel">Payments you make yourself</string>
+    <string name="reminder_locked">A payment is due today</string>
+
     <!-- Shown in the launcher's widget picker, under the preview. Read for a
          person choosing whether to add the widget, not for the widget's own
          canvas — the widget itself never draws a word. -->

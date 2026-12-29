@@ -240,26 +240,27 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'Looking closer at a group shows the individual entries, where '
         'swiping right confirms, swiping left deletes, and tapping opens '
         'the entry with the alert it came from, word for word.\n\n'
-        'Everything one app failed to deliver is a single question, '
-        'whichever way it failed, and it always offers the same three '
-        'answers. Attach them to an account, for alerts that read as money '
-        'but named a bank SpendWise does not know. File them as '
-        'transactions, saying which way the money went and which account it '
-        'landed in, for alerts it could not read at all: usually real '
-        'payments it read the amount of but not the direction. Or drop '
-        'them, for the ones that were never transactions: a promotion, a '
-        'balance notice, a delivery text.\n\n'
+        'Everything one app failed to deliver is a single question: "Are '
+        'these payments?" It always has the same three answers. "Yes, money '
+        'out" and "Yes, money in" write them down that way; where an alert '
+        'says itself which way it went, the alert wins. It asks which '
+        'account only when an alert never said, and if you have none it '
+        'offers to add one. "No, ignore both" is for the ones that were '
+        'never payments: a promotion, a balance notice, a delivery text. '
+        'Where some went out and others came in, "Read them first" shows '
+        'every alert with its own Money out and Money in.\n\n'
         'A payment in another currency is a question too: "What did this USD '
         '20 cost?", because the alert does not say what it took from your '
         'account. "Add cost" asks for the amount. "I don\'t know yet" takes '
         'it out of Review for good, and it goes on waiting in Ledger and on '
         'its account.\n\n'
-        'Dropping offers Undo for a few seconds. Nothing is erased either '
-        'way: a dropped alert is set aside, not deleted.\n\n'
-        'What the answer reports is counted, not assumed. If some of the '
-        'alerts could not be read even after you said which way the money '
-        'went, it says so, as in "3 of 5 settled", rather than claiming all '
-        'five.',
+        'Ignoring offers Undo for a few seconds. Nothing is erased either '
+        'way: an ignored alert is set aside, not deleted. A single transfer '
+        'you say went to someone else becomes an expense, with Undo too.\n\n'
+        'What the answer reports is counted, not assumed, as in "2 added to '
+        'Everyday". An alert that could not be read even after you said '
+        'which way the money went is not lost: it says so, and the question '
+        'about it stays.',
     body: () => [
       const HelpProse(
         'One question at a time. Ten alerts uncertain for the same reason are '
@@ -281,21 +282,21 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         caption: 'Right confirms, left deletes. A tap opens the entry.',
         child: SwipeDemo(),
       ),
-      const HelpHeading('Alerts that never arrived'),
+      const HelpHeading('Alerts it could not read'),
       const HelpStep(
         index: 1,
-        title: 'Attach',
-        detail: 'It read the money but not the account. Say which one.',
+        title: 'Yes, money out',
+        detail: 'Written down as spending. It asks the account if it must.',
       ),
       const HelpStep(
         index: 2,
-        title: 'File',
-        detail: 'A real payment in new wording. Say which way it went.',
+        title: 'Yes, money in',
+        detail: 'Written down as income.',
       ),
       const HelpStep(
         index: 3,
-        title: 'Drop',
-        detail: 'It was never a transaction. Undo waits a few seconds.',
+        title: 'No, ignore it',
+        detail: 'It was never a payment. Undo waits a few seconds.',
       ),
     ],
   ),
@@ -354,7 +355,19 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'Further down, the entry shows the alert it came from, word for '
         'word, and how it was read. Cash spending leaves no alert at all, '
         'so add it by hand with the round + button, which sits beside the '
-        'names along the bottom of every screen.',
+        'names along the bottom of every screen. Type the amount and then '
+        'the name. After two letters it shows up to two names you used '
+        'before, each with the category and account it usually had, and a '
+        'tap fills in all three. A name it has not seen gets the category an '
+        'alert from there would get. What you chose yourself is never '
+        'changed. A transfer needs no name: it is called by its two '
+        'accounts.\n\n'
+        'A payment message in another app can be sent here instead. Select '
+        'it or share it, and choose "Add to SpendWise". The same sheet opens '
+        'with the amount, name, account and day that could be read, and says '
+        'what the message left out, such as the day. If an entry of the same '
+        'amount is there already it says that too. Nothing is saved until '
+        'you tap Add.',
     body: () => [
       const HelpProse(
         'Tap an entry, then tap whatever is wrong. There is no form to open '
@@ -398,7 +411,15 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       ),
       const HelpHeading('Cash'),
       const HelpProse(
-        'Cash leaves no alert. Record it with the round + button.',
+        'Cash leaves no alert. Record it with the round + button: the amount, '
+        'then the name. A name you used before brings its category and '
+        'account with it.',
+      ),
+      const HelpHeading('A message somewhere else'),
+      const HelpProse(
+        'Select or share a payment message in any app and choose "Add to '
+        'SpendWise". The sheet opens filled in, and nothing is saved until '
+        'you tap Add.',
       ),
     ],
   ),
@@ -689,8 +710,16 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'Manual, and you can change it. A manual one reads "You pay" with the '
         'day, a week, a month or a year after you last paid. The day after '
         'that it reads "Was due" and "not paid yet", there and on Home, until '
-        'a payment arrives. SpendWise does not send a notification or pay '
-        'anything for you.\n\n'
+        'a payment arrives. SpendWise does not pay anything for you.\n\n'
+        '"Tell me on the day", under Manual, is a reminder for that one '
+        'payment: a single notification at about 9 in the morning on the day '
+        'it is due, and none if SpendWise knows it is paid. It is off until '
+        'you switch it on, and it is the only notification SpendWise ever '
+        'sends. On a lock screen that hides private content it says only "A '
+        'payment is due today". A tap opens the subscription. Android asks '
+        'your permission the first time. Changing to Automatic, cancelling '
+        'or erasing the ledger ends it. SpendWise learns of a payment when '
+        'it is opened, so one paid that morning may still be named.\n\n'
         '"I cancelled this", on the page of any subscription, does the same '
         'at once: it leaves the monthly figure, the calendar and Home, and '
         'stays under Cancelled with everything it was ever paid. SpendWise '
@@ -726,6 +755,10 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       const HelpProse(
         'One you pay yourself, like a gym, can be set to Manual on its page. '
         'Home then says when it is due, and if it is still not paid.',
+      ),
+      const HelpProse(
+        '"Tell me on the day" adds one notification that morning. It is off '
+        'until you switch it on, and SpendWise sends no other.',
       ),
       const HelpHeading('When one does not come'),
       const HelpContrast(
@@ -787,6 +820,11 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'captured while the app is stopped wait in a queue encrypted under a '
         'separate key the phone will not export. Android backup is switched '
         'off, so nothing syncs; data leaves only when you export it yourself. '
+        'A message you send to SpendWise from another app is read as plain '
+        'text, behind the app lock, and is not kept. '
+        'SpendWise sends no notifications, but for a reminder you switch on '
+        'yourself for a payment you make by hand; the permissions to notify '
+        'and to start with the phone are for that alone. '
         'The app lock is separate from all of that: because the ledger is '
         'already encrypted, a PIN is about somebody holding your unlocked '
         'phone rather than someone taking the device apart. A forgotten PIN '
@@ -816,6 +854,14 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       ),
       const HelpStep(
         index: 3,
+        title: 'No notifications of its own',
+        detail:
+            'But for a reminder you switch on yourself, for a payment you '
+            'make by hand. The permissions to notify and to start with the '
+            'phone are for that alone.',
+      ),
+      const HelpStep(
+        index: 4,
         title: 'A PIN, if you want one',
         detail:
             'For somebody holding your unlocked phone. It cannot be '

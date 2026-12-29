@@ -331,6 +331,11 @@ class AppLockController extends ChangeNotifier with WidgetsBindingObserver {
 
   // ---- Lifecycle --------------------------------------------------------
 
+  /// Going back does nothing while the app is locked. It would otherwise
+  /// close, unseen, whatever page is open behind the lock.
+  @override
+  Future<bool> didPopRoute() async => locked;
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (!enabled || _authInProgress) return;

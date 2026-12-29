@@ -679,6 +679,49 @@ abstract class QuietPreferences {
   void keepViewPreference(String key, String value);
 }
 
+/// A view model that can say what a new entry probably is.
+///
+/// Its own interface for the reason [CategoryLessonSource] is.
+abstract class EntryGuessSource {
+  /// The category a bank alert with this name would be filed under: the
+  /// owner's own rules first, then the app's. Null where neither knows it.
+  String? guessCategory(String name, TransactionKind kind);
+
+  /// Reads a message somebody sent here, the way a bank alert is read. It
+  /// saves nothing.
+  MessageReading readMessage(String text);
+}
+
+/// What a message says about one payment, as far as it says anything.
+@immutable
+class MessageReading {
+  const MessageReading({
+    this.kind = TransactionKind.expense,
+    this.saysWhichWay = true,
+    this.amount,
+    this.name,
+    this.accountId,
+    this.toAccountId,
+    this.at,
+  });
+
+  final TransactionKind kind;
+
+  /// False where the message has an amount and never says which way it went.
+  final bool saysWhichWay;
+
+  /// Null when no payment was found in it.
+  final MoneyViewData? amount;
+  final String? name;
+
+  /// The account it names, or one that keeps the currency it is in.
+  final String? accountId;
+  final String? toAccountId;
+
+  /// The day written in it.
+  final DateTime? at;
+}
+
 /// Undoes the change that handed it back.
 typedef Undo = Future<void> Function();
 
@@ -945,6 +988,16 @@ extension SpendWiseAdvancedAccess on SpendWiseViewModel {
     if (model is! CategoryLessonSource) return null;
     return (model as CategoryLessonSource).takeCategoryLesson();
   }
+
+  MessageReading uiReadMessage(String text) => switch (this) {
+    final EntryGuessSource source => source.readMessage(text),
+    _ => const MessageReading(),
+  };
+
+  String? uiGuessCategory(String name, TransactionKind kind) => switch (this) {
+    final EntryGuessSource source => source.guessCategory(name, kind),
+    _ => null,
+  };
 
   bool uiFilesItself(String merchant) {
     final model = _advanced;

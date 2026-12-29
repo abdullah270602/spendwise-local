@@ -59,6 +59,8 @@ import 'package:spendwise/features/transactions/ledger_screen.dart';
 import 'package:spendwise/features/transactions/transaction_details_screen.dart';
 import 'package:spendwise/security/app_lock.dart';
 import 'package:spendwise/security/pin_codec.dart';
+import 'package:spendwise/platform/incoming_bridge.dart';
+import 'package:spendwise/platform/reminder_bridge.dart';
 
 import '../test/light_mode_fixture.dart';
 
@@ -1173,16 +1175,76 @@ void main() {
     },
   );
 
-  shot('add', (tester, shot) async {
-    await tap(tester, find.byTooltip('Record something by hand'));
-    await shot.save();
-    await tester.enterText(find.byType(TextField).first, '125000');
-    await tap(tester, find.text('Transfer'));
-    await tap(tester, find.text('Add transfer'));
-    await shot.save('-refused');
-    await tap(tester, find.text('Category'));
-    await shot.save('-category');
-  });
+  for (final (suffix, scale, width) in const [
+    ('', 1.0, 393.0),
+    ('-large', 2.0, 360.0),
+  ]) {
+    shot('add$suffix', textScale: scale, width: width, (tester, shot) async {
+      await tap(tester, find.byTooltip('Record something by hand'));
+      await shot.save();
+      await tester.enterText(find.byType(TextField).first, '2350');
+      await tester.enterText(find.byType(TextField).last, 'im');
+      for (var ms = 0; ms < 300; ms += 60) {
+        await tester.pump(const Duration(milliseconds: 60));
+        if (suffix.isEmpty) await shot.save('-opens-$ms');
+      }
+      await tester.pumpAndSettle();
+      await shot.save('-names');
+      await _tapText(tester, 'Imtiaz Super Market');
+      await shot.save('-filled');
+      await tap(tester, find.text('Transfer'));
+      await tap(tester, find.text('Add transfer'));
+      await shot.save('-refused');
+      await tap(tester, find.text('Expense'));
+      await _tapText(tester, 'Category');
+      await shot.save('-category');
+    });
+  }
+
+  for (final (suffix, scale, width) in const [
+    ('', 1.0, 393.0),
+    ('-large', 2.0, 360.0),
+  ]) {
+    shot('message$suffix', textScale: scale, width: width, (
+      tester,
+      shot,
+    ) async {
+      final messenger = tester.binding.defaultBinaryMessenger;
+      const channel = IncomingBridge.channel;
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      Future<void> send(String text) async {
+        messenger.setMockMethodCallHandler(
+          channel,
+          (_) async => {'text': text},
+        );
+        await messenger.handlePlatformMessage(
+          channel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('arrived'),
+          ),
+          (_) {},
+        );
+        await tester.pumpAndSettle();
+      }
+
+      final now = DateTime.now();
+      final on = '${now.year}-${'${now.month}'.padLeft(2, '0')}';
+      await send('PKR 4,500.00 paid at SAMPLE CLINIC on $on-01 14:20.');
+      await shot.save();
+      await tester.tapAt(const Offset(180, 40));
+      await tester.pumpAndSettle();
+      await send('PKR 5,400.00 paid at IMTIAZ SUPER MARKET on $on-05.');
+      await shot.save('-twice');
+      await tester.tapAt(const Offset(180, 40));
+      await tester.pumpAndSettle();
+      await send('PKR 900.00 paid at SAMPLE CLINIC. Thank you.');
+      await shot.save('-undated');
+      await tester.tapAt(const Offset(180, 40));
+      await tester.pumpAndSettle();
+      await send('See you at the park');
+      await shot.save('-nothing');
+    });
+  }
 
   shot(
     'settings',
@@ -1375,6 +1437,18 @@ void main() {
       );
       await _tapText(tester, 'Manual');
       await shot.save('-manual');
+      // Android says no, so the second is what a refusal looks like.
+      final messenger = tester.binding.defaultBinaryMessenger;
+      const channel = ReminderBridge.channel;
+      messenger.setMockMethodCallHandler(channel, (_) async => false);
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await tester.ensureVisible(find.byType(Switch));
+      await tester.pumpAndSettle();
+      await shot.save('-reminder');
+      await tap(tester, find.byType(Switch));
+      await tester.ensureVisible(find.text('Turn them on in settings'));
+      await tester.pumpAndSettle();
+      await shot.save('-refused');
     }, home: (model) => SubscriptionsScreen(viewModel: model));
     money('add', (tester, shot) async {
       await tap(tester, find.byTooltip('Record something by hand'));
@@ -1508,8 +1582,8 @@ void supportingShots() {
       await tester.pumpAndSettle();
       await tap(tester, find.text('Later'));
       await shot.save('-3');
-      await tester.ensureVisible(find.text('Drop all 2'));
-      await tap(tester, find.text('Drop all 2'));
+      await tester.ensureVisible(find.text('No, ignore both'));
+      await tap(tester, find.text('No, ignore both'));
       await shot.save('-4');
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
@@ -1540,7 +1614,7 @@ void supportingShots() {
         await roll('later');
         await tester.tap(find.text('Later'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Drop all 2'));
+        await tester.tap(find.text('No, ignore both'));
         await roll('drop');
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
