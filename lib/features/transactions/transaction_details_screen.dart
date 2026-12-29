@@ -146,17 +146,20 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
               held: debt?.kind == DebtKind.holding,
               onName: _changeName,
               onAmount: _changeAmount,
+              onWhen: entry.evidenceCount == 0 ? _changeWhen : null,
+              under: entry.note.isEmpty ? 22 : 10,
             ),
-            if (entry.note.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Text(entry.note, style: SpendWiseType.body),
-            ],
+            if (entry.note.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 22),
+                child: Text(entry.note, style: SpendWiseType.body),
+              ),
             Reveal(
               child: waiting
                   ? _NotCounted(viewModel: _model, entry: entry, onAdd: _say)
                   : null,
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 2),
             Reveal(
               child: asks
                   ? Padding(
@@ -283,6 +286,13 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
     );
     if (amount == null || amount.minorUnits == current.minorUnits) return;
     await _change(entry, 'Amount changed.', amount: amount);
+  }
+
+  Future<void> _changeWhen() async {
+    final entry = _entry;
+    final at = await askWhen(context, entry.occurredAt.toLocal());
+    if (at == null) return;
+    await _change(entry, 'Now on ${whenWords(at)}.', occurredAt: at);
   }
 
   /// Makes one entry of this and the other half of the same money.
@@ -445,6 +455,7 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
     String? toAccountId,
     String? payee,
     Money? amount,
+    DateTime? occurredAt,
     bool? remember,
   }) async {
     if (_working || !mounted) return;
@@ -466,6 +477,7 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
       String? toAccountId,
       String? payee,
       Money? amount,
+      DateTime? occurredAt,
       required bool? remember,
     }) => TransactionCorrectionDraft(
       kind: kind ?? was.kind,
@@ -477,6 +489,7 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
       // put back: the other is kept beside it.
       amountMinor: (amount ?? figure).minorUnits,
       currency: (amount ?? figure).currency,
+      occurredAt: occurredAt,
       rememberPayeeCategory: remember,
     );
 
@@ -491,6 +504,7 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
           toAccountId: toAccountId,
           payee: payee,
           amount: amount,
+          occurredAt: occurredAt,
           remember:
               remember ?? (payee != null && filed && !nameFiled ? true : null),
         ),
@@ -520,7 +534,10 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
               }
               await model.uiCorrectTransaction(
                 was.id,
-                draft(remember: remember == null ? null : filed),
+                draft(
+                  occurredAt: occurredAt == null ? null : was.occurredAt,
+                  remember: remember == null ? null : filed,
+                ),
               );
               model.uiTakeCategoryLesson();
             } catch (error) {
@@ -624,6 +641,11 @@ String categoryLessonSentence(CategoryLesson lesson) {
       '${left == 1 ? 'Once more' : '$left more'} and it files itself.';
 }
 
+/// When an entry happened, with its year once that is not this one.
+String whenWords(DateTime at) => DateFormat(
+  at.year == DateTime.now().year ? 'EEE d MMM, HH:mm' : 'EEE d MMM yyyy, HH:mm',
+).format(at);
+
 /// The ledger row, enlarged: its face, its name, its figure, and when.
 class _Headline extends StatelessWidget {
   const _Headline({
@@ -633,6 +655,8 @@ class _Headline extends StatelessWidget {
     required this.held,
     required this.onName,
     required this.onAmount,
+    required this.onWhen,
+    required this.under,
   });
 
   final SpendWiseViewModel viewModel;
@@ -676,10 +700,40 @@ class _Headline extends StatelessWidget {
     );
   }
 
+  /// The bank's own time is proof and stays as it is. One typed by hand can
+  /// be put right, and the space [under] it answers the finger too.
+  Widget _when(DateTime at) {
+    final words = Padding(
+      padding: EdgeInsets.only(bottom: under),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: TurningText(whenWords(at), style: SpendWiseType.body),
+          ),
+          if (onWhen != null) ...[const SizedBox(width: 3), const ChangeMark()],
+        ],
+      ),
+    );
+    return onWhen == null
+        ? words
+        : Semantics(
+            button: true,
+            hint: 'Change the date',
+            child: Pressable(onTap: onWhen, child: words),
+          );
+  }
+
   /// Somebody else's money, which is drawn in neither of the colours that
   /// mean the owner's.
   final bool held;
   final VoidCallback onName, onAmount;
+
+  /// Null where the date came from a bank.
+  final VoidCallback? onWhen;
+
+  /// The space between the date and what follows it.
+  final double under;
 
   @override
   Widget build(BuildContext context) {
@@ -751,14 +805,7 @@ class _Headline extends StatelessWidget {
               ),
             ),
           ),
-        Text(
-          DateFormat(
-            at.year == DateTime.now().year
-                ? 'EEE d MMM, HH:mm'
-                : 'EEE d MMM yyyy, HH:mm',
-          ).format(at),
-          style: SpendWiseType.body,
-        ),
+        _when(at),
       ],
     );
   }
@@ -793,7 +840,7 @@ class _NotCounted extends StatelessWidget {
             null => 'what it took from $name',
           };
     return Padding(
-      padding: const EdgeInsets.only(top: 22),
+      padding: const EdgeInsets.only(bottom: 22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

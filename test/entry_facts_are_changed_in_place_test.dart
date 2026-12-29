@@ -112,7 +112,7 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    await tap(tester, find.text('−15,000 PKR'));
+    await tap(tester, find.text(joined('−PKR 15,000')));
     await tester.enterText(find.byType(TextField), '0');
     await tap(tester, find.text('Change the amount'));
     expect(find.text('Enter an amount above zero.'), findsOneWidget);
@@ -127,6 +127,130 @@ void main() {
     await undo(tester);
     expect(now().amount.minorUnits, -1500000);
     expect(find.text('85,000'), findsOneWidget);
+  });
+
+  group('the date', () {
+    /// Answers the two pickers: a day of the month being shown, or of the one
+    /// before, and then a time.
+    Future<void> pick(
+      WidgetTester tester,
+      String day, {
+      bool back = false,
+    }) async {
+      if (back) await tap(tester, find.byTooltip('Previous month'));
+      await tap(tester, find.text(day));
+      await tap(tester, find.text('OK'));
+      await tap(tester, find.text('OK'));
+    }
+
+    int balanceAfter(String id) => model.transactions
+        .firstWhere((item) => item.id == id)
+        .balances
+        .single
+        .afterMinor;
+
+    testWidgets('moves to another month, and the balances around it follow', (
+      tester,
+    ) async {
+      // Between the two dates the entry will have had.
+      final between = ledger.addManualTransaction(
+        kind: domain.TransactionKind.expense,
+        amountMinor: 100000,
+        occurredAt: DateTime(2026, 8, 20, 9),
+        accountId: bank,
+        description: 'Lane Grocer',
+        categoryId: 'groceries',
+      );
+      await open(tester);
+      expect(balanceAfter(between), 9900000);
+      expect(balanceAfter(entryId), 8400000);
+
+      await tap(tester, find.text(whenWords(DateTime(2026, 9, 3, 10))));
+      await pick(tester, '15', back: true);
+      expect(now().occurredAt, DateTime(2026, 8, 15, 10));
+      expect(
+        find.text('Now on ${whenWords(DateTime(2026, 8, 15, 10))}.'),
+        findsOneWidget,
+      );
+      expect(now().amount.minorUnits, -1500000);
+      expect((now().accountId, now().category), (bank, 'Groceries'));
+      expect(balanceAfter(entryId), 8500000);
+      expect(balanceAfter(between), 8400000);
+      int spent(int month) =>
+          ledger.spendingByCategory(
+            month: DateTime(2026, month),
+          )['Groceries'] ??
+          0;
+      expect((spent(8), spent(9)), (1600000, 0));
+      expect(
+        model.accounts.firstWhere((item) => item.id == bank).balance.minorUnits,
+        8400000,
+        reason: 'what the account holds does not turn on when it was spent',
+      );
+
+      await undo(tester);
+      expect(now().occurredAt, DateTime(2026, 9, 3, 10));
+      expect(balanceAfter(between), 9900000);
+      expect((spent(8), spent(9)), (100000, 1500000));
+    });
+
+    testWidgets('left as it was when either picker is left', (tester) async {
+      await open(tester);
+      final date = find.text(whenWords(DateTime(2026, 9, 3, 10)));
+      await tap(tester, date);
+      await tap(tester, find.text('Cancel'));
+      expect(now().occurredAt, DateTime(2026, 9, 3, 10));
+      await tap(tester, date);
+      await tap(tester, find.text('15'));
+      await tap(tester, find.text('OK'));
+      await tap(tester, find.text('Cancel'));
+      expect(now().occurredAt, DateTime(2026, 9, 3, 10));
+      // Saying yes to what it already was is no change.
+      await tap(tester, date);
+      await pick(tester, '3');
+      expect(find.text('Undo'), findsNothing);
+    });
+
+    testWidgets('takes the loan it opened with it', (tester) async {
+      await open(tester);
+      await model.openDebt(
+        transactionId: entryId,
+        kind: DebtKind.lent,
+        counterparty: 'Sample Friend',
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, find.text(whenWords(DateTime(2026, 9, 3, 10))));
+      await pick(tester, '2');
+      expect(model.debts.single.openedAt, DateTime(2026, 9, 2, 10));
+      expect(now().debtId, isNotNull);
+    });
+
+    testWidgets('is plain where a bank gave it', (tester) async {
+      await open(tester);
+      final entry = TransactionViewData(
+        id: 'captured',
+        title: 'Corner Grocer',
+        subtitle: '',
+        amount: const MoneyViewData(-1000),
+        kind: TransactionKind.expense,
+        occurredAt: DateTime(2026, 9, 3, 11),
+        category: 'Groceries',
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: SpendWiseTheme.dark,
+          home: TransactionDetailsScreen(
+            key: UniqueKey(),
+            viewModel: model,
+            transaction: entry,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(whenWords(entry.occurredAt)));
+      await tester.pumpAndSettle();
+      expect(find.text('OK'), findsNothing);
+    });
   });
 
   testWidgets('the account', (tester) async {

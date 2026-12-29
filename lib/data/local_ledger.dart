@@ -4378,6 +4378,11 @@ final class LocalLedger {
         id,
       ],
     );
+    // A loan is as old as the entry that opened it.
+    _db.execute(
+      'UPDATE debts SET opened_at = ? WHERE opening_transaction_id = ?',
+      [occurredAt.toUtc().millisecondsSinceEpoch, id],
+    );
     _leadWithTheAccountsFigure([id]);
   }
 
