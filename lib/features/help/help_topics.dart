@@ -361,7 +361,13 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'tap fills in all three. A name it has not seen gets the category an '
         'alert from there would get. What you chose yourself is never '
         'changed. A transfer needs no name: it is called by its two '
-        'accounts.',
+        'accounts.\n\n'
+        'A payment message in another app can be sent here instead. Select '
+        'it or share it, and choose "Add to SpendWise". The same sheet opens '
+        'with the amount, name, account and day that could be read, and says '
+        'what the message left out, such as the day. If an entry of the same '
+        'amount is there already it says that too. Nothing is saved until '
+        'you tap Add.',
     body: () => [
       const HelpProse(
         'Tap an entry, then tap whatever is wrong. There is no form to open '
@@ -408,6 +414,12 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'Cash leaves no alert. Record it with the round + button: the amount, '
         'then the name. A name you used before brings its category and '
         'account with it.',
+      ),
+      const HelpHeading('A message somewhere else'),
+      const HelpProse(
+        'Select or share a payment message in any app and choose "Add to '
+        'SpendWise". The sheet opens filled in, and nothing is saved until '
+        'you tap Add.',
       ),
     ],
   ),
@@ -795,6 +807,8 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'captured while the app is stopped wait in a queue encrypted under a '
         'separate key the phone will not export. Android backup is switched '
         'off, so nothing syncs; data leaves only when you export it yourself. '
+        'A message you send to SpendWise from another app is read as plain '
+        'text, behind the app lock, and is not kept. '
         'The app lock is separate from all of that: because the ledger is '
         'already encrypted, a PIN is about somebody holding your unlocked '
         'phone rather than someone taking the device apart. A forgotten PIN '

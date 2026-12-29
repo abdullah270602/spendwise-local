@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/currencies.dart';
 import '../../app/theme.dart';
+import '../../platform/incoming_bridge.dart';
 import '../../widgets/glaze_kit.dart';
 import '../accounts/wallet/accounts_wallet.dart';
 import '../accounts/wallet/wallet_kit.dart';
@@ -44,12 +45,37 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
     LeatherShader.load();
     walkthroughRequested.addListener(_onWalkthroughRequested);
     ledgerWaitingRequest.addListener(_onWaitingRequested);
+    _incoming.listen(_openIncoming);
+    // What the app was started for, once there is something to open it over.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openIncoming());
+  }
+
+  static const _incoming = IncomingBridge();
+
+  /// Opens what came from outside the app. While the app is locked this is
+  /// behind the lock, like every other page.
+  Future<void> _openIncoming() async {
+    final came = await _incoming.take();
+    if (came == null || !mounted) return;
+    if (came.text case final text?) {
+      if (!widget.viewModel.onboardingComplete ||
+          widget.viewModel.accounts.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Add an account first, then send that again.'),
+          ),
+        );
+        return;
+      }
+      _showManual(context, message: text);
+    }
   }
 
   @override
   void dispose() {
     walkthroughRequested.removeListener(_onWalkthroughRequested);
     ledgerWaitingRequest.removeListener(_onWaitingRequested);
+    _incoming.listen(null);
     _swipe.dispose();
     super.dispose();
   }
@@ -239,13 +265,17 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
     setState(() => index = value);
   }
 
-  void _showManual(BuildContext context) => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    useSafeArea: true,
-    builder: (_) => ManualTransactionSheet(viewModel: widget.viewModel),
-  );
+  void _showManual(BuildContext context, {String? message}) =>
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        useSafeArea: true,
+        builder: (_) => ManualTransactionSheet(
+          viewModel: widget.viewModel,
+          message: message,
+        ),
+      );
 }
 
 /// Four places and one action.

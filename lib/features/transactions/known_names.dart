@@ -53,6 +53,35 @@ List<KnownName> knownNames(
   ];
 }
 
+/// An entry that may be this same payment: the same amount, the same way,
+/// within [days] of [at]. The nearest in time, where there are several.
+TransactionViewData? alreadyThere(
+  SpendWiseViewModel model, {
+  required MoneyViewData amount,
+  required TransactionKind kind,
+  required DateTime at,
+  required int days,
+}) {
+  Duration apart(TransactionViewData item) =>
+      item.occurredAt.difference(at).abs();
+  final same = model.transactions.where((item) {
+    // Either half of a move reads as money out or money in.
+    if (item.kind != kind &&
+        item.kind != TransactionKind.transfer &&
+        kind != TransactionKind.transfer) {
+      return false;
+    }
+    final money = [item.amount, ?item.other];
+    return apart(item) <= Duration(days: days) &&
+        money.any(
+          (it) =>
+              it.currency == amount.currency &&
+              it.minorUnits.abs() == amount.minorUnits.abs(),
+        );
+  }).toList()..sort((a, b) => apart(a).compareTo(apart(b)));
+  return same.firstOrNull;
+}
+
 /// Whether [name] is the very one [typed], however it was capitalised.
 bool isThatName(KnownName name, String typed) =>
     _fold(name.name) == _fold(typed);

@@ -24,6 +24,7 @@ import io.flutter.plugin.common.StandardMethodCodec
 // not have. Everything else about the embedding is unchanged.
 class MainActivity : FlutterFragmentActivity() {
     private var notificationTaskQueue: BinaryMessenger.TaskQueue? = null
+    private var incoming: MethodChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -46,6 +47,21 @@ class MainActivity : FlutterFragmentActivity() {
         // PackageManager work above that justified moving off the main
         // thread.
         MethodChannel(messenger, WIDGET_CHANNEL).setMethodCallHandler(::handleWidgetMethod)
+
+        incoming = MethodChannel(messenger, INCOMING_CHANNEL).apply {
+            setMethodCallHandler { call, result ->
+                if (call.method == "take") result.success(Incoming.take())
+                else result.notImplemented()
+            }
+        }
+    }
+
+    /// What was asked for while the app was already open. A cold start asks
+    /// for itself once it can show something, and whoever takes it first is
+    /// the only one that gets it.
+    override fun onResume() {
+        super.onResume()
+        if (Incoming.waiting) incoming?.invokeMethod("arrived", null)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
@@ -56,6 +72,8 @@ class MainActivity : FlutterFragmentActivity() {
         notificationTaskQueue = null
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, WIDGET_CHANNEL)
             .setMethodCallHandler(null)
+        incoming?.setMethodCallHandler(null)
+        incoming = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -317,6 +335,7 @@ class MainActivity : FlutterFragmentActivity() {
     companion object {
         const val NOTIFICATION_CHANNEL = "com.spendwise.app/notifications"
         const val WIDGET_CHANNEL = "com.spendwise.app/home_widget"
+        const val INCOMING_CHANNEL = "com.spendwise.app/incoming"
         private const val ICON_SIZE_PX = 128
     }
 }

@@ -54,6 +54,7 @@ import 'package:spendwise/features/transactions/ledger_screen.dart';
 import 'package:spendwise/features/transactions/transaction_details_screen.dart';
 import 'package:spendwise/security/app_lock.dart';
 import 'package:spendwise/security/pin_codec.dart';
+import 'package:spendwise/platform/incoming_bridge.dart';
 
 import '../test/light_mode_fixture.dart';
 
@@ -1148,6 +1149,51 @@ void main() {
       await tap(tester, find.text('Expense'));
       await _tapText(tester, 'Category');
       await shot.save('-category');
+    });
+  }
+
+  for (final (suffix, scale, width) in const [
+    ('', 1.0, 393.0),
+    ('-large', 2.0, 360.0),
+  ]) {
+    shot('message$suffix', textScale: scale, width: width, (
+      tester,
+      shot,
+    ) async {
+      final messenger = tester.binding.defaultBinaryMessenger;
+      const channel = IncomingBridge.channel;
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      Future<void> send(String text) async {
+        messenger.setMockMethodCallHandler(
+          channel,
+          (_) async => {'text': text},
+        );
+        await messenger.handlePlatformMessage(
+          channel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('arrived'),
+          ),
+          (_) {},
+        );
+        await tester.pumpAndSettle();
+      }
+
+      final now = DateTime.now();
+      final on = '${now.year}-${'${now.month}'.padLeft(2, '0')}';
+      await send('PKR 4,500.00 paid at SAMPLE CLINIC on $on-01 14:20.');
+      await shot.save();
+      await tester.tapAt(const Offset(180, 40));
+      await tester.pumpAndSettle();
+      await send('PKR 5,400.00 paid at IMTIAZ SUPER MARKET on $on-05.');
+      await shot.save('-twice');
+      await tester.tapAt(const Offset(180, 40));
+      await tester.pumpAndSettle();
+      await send('PKR 900.00 paid at SAMPLE CLINIC. Thank you.');
+      await shot.save('-undated');
+      await tester.tapAt(const Offset(180, 40));
+      await tester.pumpAndSettle();
+      await send('See you at the park');
+      await shot.save('-nothing');
     });
   }
 

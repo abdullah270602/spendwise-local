@@ -38,6 +38,30 @@
             </intent-filter>
         </activity>
 
+        <!-- "Add to SpendWise" in other apps' share and text menus. Plain
+             text only, from any app, and all it does is open the sheet for
+             adding an entry with what could be read already in it. It draws
+             nothing and lives in no task of its own. -->
+        <activity
+            android:name="com.spendwise.app.IncomingActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/add_to_spendwise"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name="com.spendwise.app.SpendWiseNotificationListenerService"
             android:exported="true"

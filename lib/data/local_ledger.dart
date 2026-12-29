@@ -3336,6 +3336,34 @@ final class LocalLedger {
     }
   }
 
+  /// Reads a message the owner sent here by hand, without keeping any of it:
+  /// the same parser and the same router an alert goes through, and no row is
+  /// written. [accountId] is the account it names, if it names one.
+  ({EventCandidate? candidate, bool saysWhichWay, String? accountId})
+  readMessage(String text) {
+    final observation = RawObservation(
+      id: 'message',
+      kind: ObservationKind.manual,
+      observedAt: DateTime.now(),
+      body: text,
+      // The parser reads nothing that has no account. This one is not looked
+      // up, and goes nowhere.
+      accountId: 'message',
+    );
+    final said = _parser.parseDetailed(observation).candidate;
+    return (
+      candidate:
+          said ??
+          _parser
+              .parseDetailed(observation, assumeDirection: EntryDirection.debit)
+              .candidate,
+      saysWhichWay: said != null,
+      accountId: const AccountRouter()
+          .route(text: text, accounts: _accountProfiles())
+          ?.accountId,
+    );
+  }
+
   List<AccountProfile> _accountProfiles() => _db
       .select(
         // Cash is never a candidate. It has no app and no account number, so

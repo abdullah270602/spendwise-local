@@ -22,8 +22,15 @@ import 'entry_parts.dart';
 import 'known_names.dart';
 
 class ManualTransactionSheet extends StatefulWidget {
-  const ManualTransactionSheet({super.key, required this.viewModel});
+  const ManualTransactionSheet({
+    super.key,
+    required this.viewModel,
+    this.message,
+  });
   final SpendWiseViewModel viewModel;
+
+  /// A message somebody sent here, to be filled in from. Never saved itself.
+  final String? message;
   @override
   State<ManualTransactionSheet> createState() => _ManualTransactionSheetState();
 }
@@ -87,6 +94,61 @@ class _ManualTransactionSheetState extends State<ManualTransactionSheet> {
   void initState() {
     super.initState();
     title.addListener(_reckon);
+    if (widget.message case final text?) {
+      _fill(read = widget.viewModel.uiReadMessage(text));
+    }
+  }
+
+  /// What the message said, once it has been read.
+  MessageReading? read;
+
+  void _fill(MessageReading said) {
+    kind = said.kind;
+    chosenAccount = said.accountId;
+    toAccountId = said.toAccountId;
+    occurredAt = said.at ?? occurredAt;
+    final money = said.amount;
+    // A figure in a currency the account does not keep is not what it took.
+    if (money != null && money.currency == _currency) {
+      amount.text = formatMinor(money.minorUnits);
+    }
+    title.text = said.name ?? '';
+    // A name known already is written the way it was before.
+    if (guess case final known?) title.text = known.name;
+  }
+
+  /// Where this came from and what the message left out, in one line.
+  String? get _readWords {
+    final said = read;
+    if (said == null) return null;
+    final money = said.amount;
+    if (money == null) {
+      return 'No payment was found in that message. Write it here instead.';
+    }
+    return [
+      'Read from your message.',
+      if (money.currency != _currency)
+        'It was ${formatMoney(money)}. Write what your account paid.'
+      else if (!said.saysWhichWay)
+        'It does not say if the money went out or came in.',
+      if (said.at == null) 'It has no date, so check the day.',
+    ].join(' ');
+  }
+
+  /// The entry this may already be. Asked again whenever anything changes, so
+  /// it is about what would be added and not about what was read.
+  TransactionViewData? get _twin {
+    final said = read;
+    final typed = Money.tryParseTyped(amount.text, currency: _currency);
+    if (said?.amount == null || typed == null || typed.isZero) return null;
+    return alreadyThere(
+      widget.viewModel,
+      amount: MoneyViewData(typed.minorUnits, currency: _currency),
+      kind: kind,
+      at: occurredAt,
+      // With no date it could be from any day this week.
+      days: said!.at == null ? 7 : 1,
+    );
   }
 
   String _reckoned = '';
@@ -142,6 +204,7 @@ class _ManualTransactionSheetState extends State<ManualTransactionSheet> {
   Widget build(BuildContext context) {
     final transfer = kind == TransactionKind.transfer;
     final motion = Motion.of(context, Motion.base);
+    final twin = saving ? null : _twin;
 
     return SafeArea(
       top: false,
@@ -164,8 +227,34 @@ class _ManualTransactionSheetState extends State<ManualTransactionSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (_readWords case final words?)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(words, style: SpendWiseType.meta),
+                        ),
+                      Reveal(
+                        child: twin == null
+                            ? null
+                            : Padding(
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: Semantics(
+                                  liveRegion: true,
+                                  child: Text(
+                                    'You may have this already: ${twin.title}, '
+                                    '${DateFormat('d MMM').format(twin.occurredAt)}.',
+                                    style: SpendWiseType.meta.copyWith(
+                                      color: SpendWiseColors.spend,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                      ),
                       _AmountField(
                         controller: amount,
+                        // Filled in, it is there to be read, and a keyboard
+                        // would stand in front of the rest.
+                        autofocus: amount.text.isEmpty,
+                        onChanged: read == null ? null : () => setState(() {}),
                         currency: _currency,
                         validator: (value) {
                           final parsed = Money.tryParseTyped(
@@ -326,11 +415,13 @@ class _ManualTransactionSheetState extends State<ManualTransactionSheet> {
               ),
               const SizedBox(height: 10),
               PrimaryAction(
-                label: switch (kind) {
-                  TransactionKind.expense => 'Add expense',
-                  TransactionKind.income => 'Add income',
-                  TransactionKind.transfer => 'Add transfer',
-                },
+                label: twin != null
+                    ? 'Add it anyway'
+                    : switch (kind) {
+                        TransactionKind.expense => 'Add expense',
+                        TransactionKind.income => 'Add income',
+                        TransactionKind.transfer => 'Add transfer',
+                      },
                 busy: saving,
                 onPressed: _save,
               ),
@@ -537,7 +628,12 @@ class _AmountField extends StatelessWidget {
     required this.controller,
     required this.currency,
     required this.validator,
+    required this.autofocus,
+    this.onChanged,
   });
+
+  final bool autofocus;
+  final VoidCallback? onChanged;
 
   final TextEditingController controller;
   final String currency;
@@ -560,7 +656,8 @@ class _AmountField extends StatelessWidget {
         );
         return TextFormField(
           controller: controller,
-          autofocus: true,
+          autofocus: autofocus,
+          onChanged: (_) => onChanged?.call(),
           validator: validator,
           inputFormatters: [GroupedAmountFormatter()],
           keyboardType: const TextInputType.numberWithOptions(decimal: true),

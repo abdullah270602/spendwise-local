@@ -871,6 +871,41 @@ final class SpendWiseController extends ChangeNotifier
     return found == 'Other' || !fits ? null : found;
   }
 
+  @override
+  MessageReading readMessage(String text) {
+    final read = _ledger.readMessage(text);
+    final found = read.candidate;
+    final at = domain.readWrittenDate(text, DateTime.now());
+    if (found == null) return MessageReading(at: at);
+    final currency = found.amount.currency;
+    final keeping = accounts.where((it) => it.currency == currency);
+    final pocket = keeping.where((it) => it.isCash).firstOrNull?.id;
+    final from =
+        read.accountId ??
+        (keeping.any((it) => it.id == accounts.first.id)
+            // Nothing to say about it: the usual one will do.
+            ? null
+            : keeping.firstOrNull?.id);
+    final drawn =
+        found.type == domain.CandidateType.cashWithdrawal &&
+        pocket != null &&
+        from != null &&
+        from != pocket;
+    return MessageReading(
+      kind: drawn
+          ? TransactionKind.transfer
+          : found.direction == domain.EntryDirection.debit
+          ? TransactionKind.expense
+          : TransactionKind.income,
+      saysWhichWay: read.saysWhichWay,
+      amount: MoneyViewData(found.amount.minorUnits.abs(), currency: currency),
+      name: domain.NotificationParser.readableName(found.counterparty),
+      accountId: from,
+      toAccountId: drawn ? pocket : null,
+      at: at,
+    );
+  }
+
   static domain.TransactionKind _domainKind(TransactionKind kind) =>
       domain.TransactionKind.values.byName(kind.name);
 
