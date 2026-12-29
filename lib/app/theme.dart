@@ -108,59 +108,34 @@ abstract final class SpendWiseColors {
   ///
   /// Each lap past the ramp steps the tone down, so the ninth is the first at
   /// reduced weight rather than the first over again -- and never so far down
-  /// that it fades into the ground it is drawn on. *How* you stop it fading
-  /// is the part that inverts, and [_recede] is where that lives.
+  /// that it fades into the ground it is drawn on.
   static Color category(int index) {
     final i = index.abs();
     final lap = i ~/ categoryRamp.length;
     final base = categoryRamp[i % categoryRamp.length];
     if (lap == 0) return base;
-    return _laps[i] ??= _recede(base, lap);
+    return _laps[i] ??= ground.isLight
+        ? palette.categoryOnPaper(i)
+        : _recede(base, lap);
   }
 
-  /// One lap's worth of "the same tone, carrying less".
+  /// One lap's worth of "the same tone, carrying less", on graphite: drawn at
+  /// reducing alpha, floored at 0.48 so a very long list never fades into the
+  /// ground it is drawn on.
   ///
-  /// Hue rotates on both grounds and never clamps, which is what keeps sixty
-  /// four categories distinct: fading alone hit a floor, and slot 32 came out
-  /// byte-identical to slot 24 -- the exact collision the lap was added to
-  /// prevent, moved eight places along rather than removed.
+  /// The hue rotates and never clamps, which is what keeps sixty-four
+  /// categories distinct: fading alone hit the floor, and slot 32 came out
+  /// byte-identical to slot 24.
   ///
-  /// The receding is the half that inverts. On graphite the tone is drawn at
-  /// reducing alpha, floored at 0.48 "so a very long list never fades into
-  /// the ground it is drawn on", and that holds: lap 4 still measures 3.31:1.
-  /// On paper the identical code does the thing its own comment forbids,
-  /// because 0.48 of a dark tone on a light ground is 52% of the ground --
-  /// lap 4 measures 1.50:1, and every lap past it is a wash. The floor was
-  /// never really about alpha; it was about contrast, and alpha was only how
-  /// you spent it on a ground whose luminance is near zero.
-  ///
-  /// So on paper the tone recedes by lightening instead, and stops at the
-  /// last step that still clears 3:1 against the ground -- which is what
-  /// graphite's alpha floor actually delivers. Measured across all five
-  /// palettes and all sixty-four slots, the worst paper tone is 3.00:1.
+  /// On paper, less alpha is a wash of the ground, so it has a rule of its own:
+  /// [SpendWisePalette.categoryOnPaper].
   static Color _recede(Color base, int lap) {
     final hsl = HSLColor.fromColor(base);
-    final rotated = hsl.withHue((hsl.hue + lap * 10.8) % 360);
-    if (!ground.isLight) {
-      return rotated.toColor().withValues(
-        alpha: math.max(0.48, 1 - lap * 0.16),
-      );
-    }
-    var lightness = math.min(1.0, rotated.lightness + lap * 0.04);
-    while (lightness > 0 &&
-        contrastRatio(rotated.withLightness(lightness).toColor(), ground.bg) <
-            _paperLapFloor) {
-      lightness = math.max(0, lightness - 0.005);
-    }
-    return rotated.withLightness(lightness).toColor();
+    return hsl
+        .withHue((hsl.hue + lap * 10.8) % 360)
+        .toColor()
+        .withValues(alpha: math.max(0.48, 1 - lap * 0.16));
   }
-
-  /// The contrast a receded category tone keeps on paper. Not
-  /// [paperBodyFloor]: a lap-4 tone is the thirty-third category in a ledger,
-  /// drawn as a fill with its name beside it, and graphite's own floor
-  /// delivers 3.31:1 there -- so this is parity with the ground that shipped,
-  /// not a new standard invented for the new one.
-  static const _paperLapFloor = 3.0;
 
   // ---- Legacy aliases -------------------------------------------------
   // Kept so screens still being migrated keep compiling; they resolve to the
@@ -342,6 +317,12 @@ abstract final class SpendWiseTheme {
     final view = View.of(context);
     return 112 + view.viewPadding.bottom / view.devicePixelRatio;
   }
+
+  /// What lies over the page behind a sheet or a dialog. On graphite, the black
+  /// Flutter has. On paper that is soot, so it is a shadow with some of the
+  /// sky in it.
+  static Color? get _shade =>
+      SpendWiseColors.ground.isLight ? const Color(0x5C1E3A44) : null;
 
   /// The app on graphite.
   ///
@@ -554,12 +535,14 @@ abstract final class SpendWiseTheme {
         shape: RoundedRectangleBorder(borderRadius: SpendWiseRadius.panel),
         titleTextStyle: SpendWiseType.lead.copyWith(color: SpendWiseColors.fg),
         contentTextStyle: SpendWiseType.body,
+        barrierColor: _shade,
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: SpendWiseColors.surfaceRaised,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: SpendWiseRadius.sheet),
         dragHandleColor: SpendWiseColors.edge,
+        modalBarrierColor: _shade,
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: SpendWiseColors.fg,

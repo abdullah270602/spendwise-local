@@ -144,7 +144,7 @@ void main() {
       for (var slot = 0; slot < 64; slot++) {
         expect(
           ratio(SpendWiseColors.category(slot), Ground.paper.bg),
-          greaterThanOrEqualTo(3.0),
+          greaterThanOrEqualTo(4.5),
           reason:
               '${palette.name} category $slot is ${_hex(SpendWiseColors.category(slot))}, '
               'which is a wash on paper',
@@ -156,8 +156,8 @@ void main() {
   test('Slate still reads from weight rather than hue once it is on paper', () {
     // Slate's blurb is the specification: "Direction reads from weight, not
     // hue." Its three graphite tones sit 0.306 apart in lightness, and the
-    // relight's 0.40 cap — which every one of them is above — flattens that to
-    // 0.000, leaving three greys a person cannot tell apart. The hex values
+    // relight spends lightness to keep hue, of which a grey has none, leaving
+    // three greys a person can hardly tell apart. The hex values
     // are not the assertion; the spread is, because the spread is the palette.
     double spread(SpendWisePalette palette) {
       final lightnesses = [

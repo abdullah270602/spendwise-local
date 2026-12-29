@@ -3,47 +3,47 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'ground.dart';
+import 'oklch.dart';
 
-/// The lowest contrast a tone a person reads as text may have against the
-/// paper ground: WCAG AA for body copy.
+/// The lowest contrast a tone may have against the paper ground: WCAG AA for
+/// body copy, and a little over it so that rounding never lands under.
 ///
 /// It is a floor on the *light* palettes only. The graphite ones shipped
 /// years ago with two tones under it (Slate's `mine` at 3.90:1, Brass's
 /// `spend` at 4.35:1) and relighting is not the moment to restyle them
 /// without being asked.
-const paperBodyFloor = 4.5;
+const paperBodyFloor = 4.6;
 
-/// A dark-ground tone, capped for paper.
+/// How different two tones of one palette stay on paper.
+const _paperApart = .05;
+
+/// Dark-ground tones, made as dark as paper needs and changed in nothing else:
+/// each keeps its hue and its strength, so a colour is as calm on paper as it
+/// is on graphite.
 ///
-/// This is `paperTone` from `lib/features/reports/spending_report.dart`, line
-/// for line, minus the conversion to a `PdfColor`. It is repeated rather than
-/// shared because the exporter is correct as it stands and is not a file this
-/// change is allowed to edit; `paper_relight_matches_the_exporter_test.dart`
-/// reads both and fails if they ever stop agreeing.
-Color paperCap(Color source) {
-  final hsl = HSLColor.fromColor(source);
-  final lightness = math.min(hsl.lightness, 0.35);
-  final saturation = (hsl.saturation * 1.25).clamp(0.0, 1.0);
-  return hsl.withLightness(lightness).withSaturation(saturation).toColor();
+/// On graphite some tones differ by little but how light they are, and paper
+/// takes that away. So they are placed one after another, the dimmest first,
+/// and one that would look like another goes darker until it does not.
+Map<Color, Color> relitForPaper(Iterable<Color> tones) {
+  final placed = <Color, Color>{};
+  final order = tones.toSet().toList()
+    ..sort((a, b) => relativeLuminance(a).compareTo(relativeLuminance(b)));
+  for (final tone in order) {
+    placed[tone] = _darken(
+      oklchOf(tone),
+      (it) =>
+          contrastRatio(it, Ground.paper.bg) >= paperBodyFloor &&
+          placed.values.every((other) => lookApart(it, other) >= _paperApart),
+    );
+  }
+  return placed;
 }
 
-/// A dark-ground tone, re-lit for paper and then made legible on it.
-///
-/// The cap alone leaves five of the fifty-five tones short of AA against
-/// `Ground.paper.bg`: Brass's `keep` at 4.11:1, its ramp's fifth and seventh
-/// at 3.88 and 4.08, and Tide's `keep` and second ramp slot at 3.74 and 4.47.
-/// Each of those could be hand-picked, and the design note that chose this
-/// ground proposes exactly that. Walking the lightness down until the tone
-/// clears the floor lands on the same five tones and no others, costs six
-/// lines, and means the sixth palette somebody adds cannot arrive under AA
-/// without anyone noticing -- which is the whole failure this is guarding.
-Color relitForPaper(Color source) {
-  var hsl = HSLColor.fromColor(paperCap(source));
-  while (hsl.lightness > 0 &&
-      contrastRatio(hsl.toColor(), Ground.paper.bg) < paperBodyFloor) {
-    hsl = hsl.withLightness(math.max(0, hsl.lightness - 0.005));
+Color _darken(Oklch from, bool Function(Color) enough) {
+  for (var l = from.l; ; l -= .002) {
+    final it = fromOklch((l: math.max(0, l), c: from.c, h: from.h));
+    if (l <= 0 || enough(it)) return it;
   }
-  return hsl.toColor();
 }
 
 /// The one thing a user can restyle.
@@ -219,11 +219,9 @@ final class SpendWisePalette {
   ///
   /// Slate's entire identity is lightness spread: its blurb says direction
   /// reads from weight, not hue, and its three tones sit 0.306 apart in
-  /// lightness on graphite. [paperCap] holds lightness to 0.35, and all three
-  /// of Slate's tones are above that, so all three land on 0.35 -- a spread
-  /// of 0.000 and three greys nobody can tell apart. The one palette whose
-  /// argument is weight is the one palette the relight has nothing to say
-  /// about.
+  /// lightness on graphite. [relitForPaper] keeps a hue and spends the
+  /// lightness, and a grey has no hue to keep. The one palette whose argument
+  /// is weight is the one palette the relight has nothing to say about.
   ///
   /// So it is built by hand, and built inverted: on graphite `keep` is the
   /// lightest of the three because light is what separates a tone from a
@@ -261,15 +259,36 @@ final class SpendWisePalette {
   ///
   /// Cached, because it is asked for on every repaint and the relight walks
   /// a lightness loop per tone.
-  SpendWisePalette get onPaper => _paperTwins[id] ??= SpendWisePalette(
-    id: id,
-    name: name,
-    blurb: blurb,
-    keep: relitForPaper(keep),
-    spend: relitForPaper(spend),
-    mine: relitForPaper(mine),
-    ramp: [for (final tone in ramp) relitForPaper(tone)],
-  );
+  SpendWisePalette get onPaper => _paperTwins[id] ??= () {
+    final lit = relitForPaper([keep, spend, mine, ...ramp]);
+    return SpendWisePalette(
+      id: id,
+      name: name,
+      blurb: blurb,
+      keep: lit[keep]!,
+      spend: lit[spend]!,
+      mine: lit[mine]!,
+      ramp: [for (final tone in ramp) lit[tone]!],
+    );
+  }();
+
+  /// The tone of the nth category on paper, distinct past the end of the ramp:
+  /// each lap turns the hue as graphite does, and goes darker where graphite
+  /// goes dimmer.
+  Color categoryOnPaper(int index) {
+    final tones = onPaper.ramp;
+    final i = index.abs();
+    final base = tones[i % tones.length];
+    final lap = i ~/ tones.length;
+    if (lap == 0) return base;
+    final target = contrastRatio(base, Ground.paper.bg) * (1 + .14 * lap);
+    final from = oklchOf(base);
+    return _darken((
+      l: .8,
+      c: from.c,
+      h: from.h + lap * 10.8 * math.pi / 180,
+    ), (it) => contrastRatio(it, Ground.paper.bg) >= target);
+  }
 
   static final Map<String, SpendWisePalette> _paperTwins = {
     slate.id: slateOnPaper,

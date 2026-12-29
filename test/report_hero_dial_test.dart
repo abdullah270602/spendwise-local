@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -146,12 +147,12 @@ void main() {
   );
 
   /// A [ReportPaper] built the same way `SpendingReport` builds one for a
-  /// real page: category tones relit through [paperTone], keyed to the exact
+  /// real page: category tones relit for paper, keyed to the exact
   /// list of categories this fixture is about to draw, so a test that checks
   /// "no new tone" would have something real to check against.
   ReportPaper paperFor(ReportData data, {double width = 499.28}) {
     final order = data.byCategory.map((e) => e.key).toList();
-    final ramp = SpendWisePalette.sage.ramp;
+    final ramp = SpendWisePalette.sage.onPaper.ramp;
     return ReportPaper(
       data: data,
       sans: sans,
@@ -161,15 +162,13 @@ void main() {
       muted: const PdfColor.fromInt(0xFF6B7176),
       rule: const PdfColor.fromInt(0xFFDFDDD6),
       paper: const PdfColor.fromInt(0xFFFAF9F6),
-      keep: paperTone(SpendWisePalette.sage.keep),
-      spend: paperTone(SpendWisePalette.sage.spend),
-      mine: paperTone(SpendWisePalette.sage.mine),
+      keep: _printed(SpendWisePalette.sage.onPaper.keep),
+      spend: _printed(SpendWisePalette.sage.onPaper.spend),
+      mine: _printed(SpendWisePalette.sage.onPaper.mine),
       channelOf: (category) => 1,
       toneOf: (category) {
         final index = order.indexOf(category);
-        return paperTone(
-          ramp[(index < 0 ? order.length : index) % ramp.length],
-        );
+        return _printed(ramp[(index < 0 ? order.length : index) % ramp.length]);
       },
       money: (minor) => (minor / 100).toStringAsFixed(2),
       width: width,
@@ -481,3 +480,5 @@ void main() {
     );
   });
 }
+
+PdfColor _printed(Color colour) => PdfColor.fromInt(colour.toARGB32());

@@ -104,7 +104,8 @@ PdfColor ribbonSpentTone(ReportPaper paper) => paper.spend;
 /// share still yours and the share that left, at true proportion -- Home's
 /// own object, opening the report the way Home opens the app.
 ///
-/// Drawn with solid fills rather than translucent ones. [paperTone] only measures a palette's tones at full strength against
+/// Drawn with solid fills rather than translucent ones. The palette's tones
+/// are only measured at full strength against
 /// the page; a fill thinned to 34% or 50% alpha is a tone that
 /// measurement never looked at, and on an already-graphite tone the result is
 /// exactly the kind of pale, printer-losable fill this page is not allowed to

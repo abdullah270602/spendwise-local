@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show immutable;
-import 'package:flutter/material.dart' show Color, HSLColor;
+import 'package:flutter/material.dart' show Color;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
@@ -12,7 +12,6 @@ import '../../app/money_words.dart';
 import '../../app/category_tones.dart';
 import '../../app/palette.dart';
 import '../../app/period_figures.dart';
-import '../../app/theme.dart';
 import '../shell/spendwise_view_model.dart';
 import 'report_hero.dart';
 import 'report_hero_desk.dart';
@@ -402,24 +401,7 @@ class ReportData {
   }
 }
 
-/// A dark-ground colour, re-lit for paper.
-///
-/// Every [SpendWisePalette] is tuned for contrast against
-/// `SpendWiseColors.bg` -- near-black -- and several of the lighter members
-/// (a pale sage, a light brass tan) read as a wash once the ground turns to
-/// off-white paper, and a home printer's dot gain only lightens them further.
-/// Capping lightness rather than rescaling every tone leaves whatever was
-/// already dark enough alone, and a small saturation lift keeps a relit tone
-/// from reading as merely greyed-out. The result is not the palette repainted
-/// for a light theme -- it is the same hues, held to the darkness paper
-/// actually needs.
-PdfColor paperTone(Color source) {
-  final hsl = HSLColor.fromColor(source);
-  final lightness = math.min(hsl.lightness, 0.35);
-  final saturation = (hsl.saturation * 1.25).clamp(0.0, 1.0);
-  final relit = hsl.withLightness(lightness).withSaturation(saturation);
-  return PdfColor.fromInt(relit.toColor().toARGB32());
-}
+PdfColor _printed(Color colour) => PdfColor.fromInt(colour.toARGB32());
 
 /// Builds the PDF.
 ///
@@ -453,9 +435,11 @@ class SpendingReport {
   /// unfinished.
   static const _margin = pw.EdgeInsets.fromLTRB(48, 50, 48, 42);
 
-  PdfColor get _keep => paperTone(palette.keep);
-  PdfColor get _spend => paperTone(palette.spend);
-  PdfColor get _mine => paperTone(palette.mine);
+  /// A page is paper whichever ground the app is on, so it takes the colours
+  /// light mode has.
+  PdfColor get _keep => _printed(palette.onPaper.keep);
+  PdfColor get _spend => _printed(palette.onPaper.spend);
+  PdfColor get _mine => _printed(palette.onPaper.mine);
 
   /// One section for each of [sections], in that order. Two currencies are never
   /// added together, so there is no page that speaks for both.
@@ -504,7 +488,7 @@ class SpendingReport {
         spend: _spend,
         mine: _mine,
         toneOf: (category) =>
-            paperTone(SpendWiseColors.category(tones.slotOf(category))),
+            _printed(palette.categoryOnPaper(tones.slotOf(category))),
         channelOf: tones.channelOf,
         money: _money,
         width: PdfPageFormat.a4.width - _margin.left - _margin.right,

@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/pdf.dart';
 import 'package:spendwise/app/palette.dart';
@@ -205,34 +204,22 @@ void main() {
     );
   });
 
-  group('paperTone: every palette holds a real contrast minimum on paper', () {
-    test('keep, spend, mine and the full ramp all clear 3.5:1 against the page', () {
-      for (final palette in SpendWisePalette.all) {
-        final tones = <String, PdfColor>{
-          'keep': paperTone(palette.keep),
-          'spend': paperTone(palette.spend),
-          'mine': paperTone(palette.mine),
-          for (var i = 0; i < palette.ramp.length; i++)
-            'ramp$i': paperTone(palette.ramp[i]),
-        };
-        for (final tone in tones.entries) {
-          expect(
-            _contrastAgainstPaper(tone.value),
-            greaterThanOrEqualTo(3.5),
-            reason:
-                '${palette.id}.${tone.key} is too light to read as ink on paper',
-          );
-        }
+  test('every tone a report is printed in reads as ink on its page', () {
+    for (final palette in SpendWisePalette.all) {
+      final lit = palette.onPaper;
+      for (final tone in [
+        lit.keep,
+        lit.spend,
+        lit.mine,
+        for (var i = 0; i < 24; i++) palette.categoryOnPaper(i),
+      ]) {
+        expect(
+          _contrastAgainstPaper(PdfColor.fromInt(tone.toARGB32())),
+          greaterThanOrEqualTo(4.5),
+          reason: '${palette.id}: $tone is too light to read as ink on paper',
+        );
       }
-    });
-
-    test('an already-dark tone is left alone rather than darkened further', () {
-      // sage's darkest ramp member is already near-black; paperTone should
-      // not push it past legibility into looking like a printing fault.
-      const dark = Color(0xFF4A5054);
-      final relit = paperTone(dark);
-      expect(_contrastAgainstPaper(relit), lessThan(9));
-    });
+    }
   });
 
   group('money that was never spending stays out of the figures', () {

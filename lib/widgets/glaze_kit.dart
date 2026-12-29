@@ -210,7 +210,14 @@ class ReviewChip extends StatelessWidget {
                         vertical: 7,
                       ),
                       decoration: ShapeDecoration(
-                        color: SpendWiseColors.spend.withValues(alpha: .14),
+                        // On paper a tint darkens, and the words in it are the
+                        // same colour: a thinner one, on white, keeps them read.
+                        color: SpendWiseColors.ground.isLight
+                            ? Color.alphaBlend(
+                                SpendWiseColors.spend.withValues(alpha: .08),
+                                SpendWiseColors.surfaceRaised,
+                              )
+                            : SpendWiseColors.spend.withValues(alpha: .14),
                         shape: const StadiumBorder(),
                       ),
                       child: Text(
