@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/category_tones.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
+import '../../widgets/entry_mark.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/money_figure.dart';
 import '../../widgets/shape_kit.dart';
@@ -22,6 +23,7 @@ class CategoryRanking extends StatelessWidget {
     required this.onSelect,
     this.marked,
     this.changes = const [],
+    this.icons = false,
   });
 
   final List<CategoryAnalytics> categories;
@@ -35,6 +37,10 @@ class CategoryRanking extends StatelessWidget {
   /// The same categories against the period before, when that was asked for.
   /// It also holds the ones that stopped, which [categories] cannot.
   final List<CategoryAnalytics> changes;
+
+  /// Headed by the category's icon rather than a disc of its share, under a
+  /// picture that draws the shares and goes by the icons.
+  final bool icons;
 
   @override
   Widget build(BuildContext context) {
@@ -58,6 +64,7 @@ class CategoryRanking extends StatelessWidget {
             marked: marked,
             tone: tones.of(item.category),
             share: largest == 0 ? 0 : item.amountMinor / largest,
+            icon: icons,
             selected: selected == item.category,
             dimmed: selected != null && selected != item.category,
             onTap: () =>
@@ -178,6 +185,7 @@ class _RankedRow extends StatelessWidget {
     required this.marked,
     required this.tone,
     required this.share,
+    this.icon = false,
     required this.selected,
     required this.dimmed,
     required this.onTap,
@@ -189,6 +197,7 @@ class _RankedRow extends StatelessWidget {
   final String? marked;
   final Color tone;
   final double share;
+  final bool icon;
   final bool selected;
   final bool dimmed;
   final VoidCallback onTap;
@@ -207,7 +216,9 @@ class _RankedRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 9),
           child: Row(
             children: [
-              Disc(color: tone, share: share, size: 32),
+              icon
+                  ? CategoryMark(name, tone: tone, size: 32)
+                  : Disc(color: tone, share: share, size: 32),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(

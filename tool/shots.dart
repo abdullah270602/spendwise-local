@@ -15,6 +15,11 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:spendwise/widgets/glaze_kit.dart';
+import 'package:spendwise/features/insights/spending_analytics.dart';
+import 'package:spendwise/features/insights/mixing_desk.dart';
+import 'package:spendwise/app/palette.dart';
+import 'package:spendwise/app/category_tones.dart';
 import 'package:spendwise/app/ground.dart';
 import 'package:spendwise/app/spendwise_controller.dart';
 import 'package:spendwise/app/theme.dart';
@@ -748,6 +753,25 @@ void main() {
   insights('dial', prefs: {'insights_share': 'chronograph'});
   insights('desk', prefs: {'insights_share': 'desk'});
   insights(
+    'desk-large',
+    prefs: {'insights_share': 'desk'},
+    width: 360,
+    textScale: 2,
+    then: (tester, shot) async {
+      await tester.ensureVisible(find.byType(MixingDesk));
+      await tester.pumpAndSettle();
+    },
+  );
+  // Every colour there is, by eye.
+  for (final palette in SpendWisePalette.all) {
+    shot(
+      'palette-${palette.id}',
+      (tester, shot) => shot.save(),
+      size: const Size(393, 852),
+      home: (_) => _Colours(palette),
+    );
+  }
+  insights(
     'trace',
     prefs: {'insights_share': 'off', 'insights_change': 'seismograph'},
   );
@@ -774,13 +798,18 @@ void main() {
       prefs: {'insights_change': 'gate'},
       then: (tester, shot) async {
         final door = find.text('Change what Insights shows');
-        await tester.scrollUntilVisible(
-          door,
-          300,
-          scrollable: find.byType(Scrollable).first,
-        );
+        // Not the first one: the tabs lie in a pager, and that is it.
+        final page = find
+            .byWidgetPredicate(
+              (widget) =>
+                  widget is Scrollable &&
+                  widget.axisDirection == AxisDirection.down,
+            )
+            .hitTestable()
+            .first;
+        await tester.scrollUntilVisible(door, 300, scrollable: page);
         await tester.pumpAndSettle();
-        await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+        await tester.drag(page, const Offset(0, -300));
         await tester.pumpAndSettle();
         await tap(tester, door);
         if (row != null) await tap(tester, find.text(row));
@@ -1092,10 +1121,29 @@ void main() {
     width: 360,
   );
 
-  shot('accounts-empty', (tester, shot) async {
-    await openAccounts(tester);
-    await shot.save();
-  }, fresh: (_) {});
+  for (final (name, width, scale) in [
+    ('', 393.0, 1.0),
+    ('-large', 360.0, 2.0),
+  ]) {
+    shot(
+      'accounts-empty$name',
+      (tester, shot) async {
+        await openAccounts(tester);
+        await shot.save();
+      },
+      fresh: (_) {},
+      width: width,
+      textScale: scale,
+    );
+    shot(
+      'subscriptions-empty$name',
+      (tester, shot) => shot.save(),
+      fresh: (_) {},
+      home: (model) => SubscriptionsScreen(viewModel: model),
+      width: width,
+      textScale: scale,
+    );
+  }
 
   void bank(LocalLedger ledger, String name, int rupees, {bool put = false}) =>
       ledger.addAccount(
@@ -1724,4 +1772,56 @@ class _Asking extends LightModeFixture {
     if (decision.kind == ReviewDecisionKind.dismissSource) _dropped = true;
     notifyListeners();
   }
+}
+
+/// A palette as it is met: a desk of every category it has a tone for and one
+/// lap more, the words written in it, and the chip that stands on it.
+class _Colours extends StatelessWidget {
+  _Colours(SpendWisePalette palette) {
+    SpendWiseColors.apply(palette);
+  }
+
+  static final _names = [
+    'Groceries', 'Food & dining', 'Transport', 'Bills & utilities', //
+    'Housing', 'Health', 'Shopping', 'Travel', 'Education', 'Gifts',
+    'Subscriptions', 'Entertainment', 'Personal care', 'Other',
+  ];
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ReviewChip(count: 3, onTap: () {}),
+              for (final (word, tone) in [
+                ('Kept 85,600', SpendWiseColors.keep),
+                ('Gone 32,000', SpendWiseColors.spend),
+                ('Moved 18,000', SpendWiseColors.mine),
+              ])
+                Text(word, style: SpendWiseType.amount.copyWith(color: tone)),
+              const SizedBox(height: 16),
+              MixingDesk(
+                categories: [
+                  for (final (i, name) in _names.indexed)
+                    CategoryAnalytics(
+                      category: name,
+                      amountMinor: 2000000 - i * 130000,
+                      fraction: (20 - i * 1.3) / 161.7,
+                    ),
+                ],
+                tones: CategoryTones(known: _names),
+                selected: null,
+                onSelect: (_) {},
+                currency: 'PKR',
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }

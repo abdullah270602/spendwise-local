@@ -5,27 +5,25 @@ import 'package:flutter/material.dart';
 import '../../app/category_tones.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
-import '../../widgets/glaze_kit.dart';
+import '../../widgets/entry_mark.dart';
 import '../../widgets/shape_kit.dart';
 import '../shell/spendwise_view_model.dart';
+import 'category_ranking.dart';
 import 'spending_analytics.dart';
 
-/// Where the money went, drawn as a fader bank instead of a bar-and-list.
+/// Where the money went, drawn as a fader for each category, with the ranked
+/// rows underneath.
 ///
-/// This is the implementation of `local/design/final-mixing-desk.html`. The
-/// one decision that design settled and this widget must honour exactly:
-/// a channel's position and number come from [CategoryTones], which is keyed
-/// to the app's stable, all-time category list -- never from this period's
-/// spending rank. [categories] arrives sorted largest first (the same list
-/// `SpendingAnalytics` hands every other reader of it), so channel 07 would
-/// otherwise mean a different category every time the ranking shifted. This
-/// widget re-sorts it once, by [CategoryTones.channelOf], before drawing
-/// anything.
+/// Over each fader stands the icon the Ledger knows its category by, and the
+/// same icon heads the row below that names it.
 ///
-/// [selected] never changes what is measured -- the fader heights come from
-/// [categories] alone, which the screen computes unfiltered on purpose, so a
-/// filter tap never moves a single cap. It only changes which channels dim
-/// and which row in the patch bay inverts.
+/// A fader's place comes from [CategoryTones], which is keyed to the app's
+/// stable, all-time category list, and never from this period's ranking. So
+/// the one that is third today is third next month.
+///
+/// [selected] never changes what is measured: the heights come from
+/// [categories] alone, which the screen computes unfiltered on purpose. It only
+/// changes which of them dim.
 class MixingDesk extends StatefulWidget {
   const MixingDesk({
     super.key,
@@ -34,6 +32,8 @@ class MixingDesk extends StatefulWidget {
     required this.selected,
     required this.onSelect,
     required this.currency,
+    this.marked,
+    this.listed = true,
   });
 
   final List<CategoryAnalytics> categories;
@@ -41,6 +41,12 @@ class MixingDesk extends StatefulWidget {
   final String? selected;
   final ValueChanged<String?> onSelect;
   final String currency;
+
+  /// The currency, where it does not go without saying.
+  final String? marked;
+
+  /// Whether the rows are drawn too. A small preview has no room for them.
+  final bool listed;
 
   @override
   State<MixingDesk> createState() => _MixingDeskState();
@@ -61,9 +67,6 @@ class _MixingDeskState extends State<MixingDesk>
   /// can run again later (a theme or locale change, say), and a second
   /// `forward()` from it would restart an entrance that already finished.
   bool _armed = false;
-
-  /// Whether the AUX fold's own list of everything it swallowed is showing.
-  bool _auxExpanded = false;
 
   @override
   void didChangeDependencies() {
@@ -88,8 +91,6 @@ class _MixingDeskState extends State<MixingDesk>
 
   void _select(String name) =>
       widget.onSelect(widget.selected == name ? null : name);
-
-  void _toggleAux() => setState(() => _auxExpanded = !_auxExpanded);
 
   @override
   Widget build(BuildContext context) {
@@ -129,39 +130,33 @@ class _MixingDeskState extends State<MixingDesk>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 8),
-        MediaQuery.withClampedTextScaling(
-          maxScaleFactor: 1.1,
-          child: _ChannelStrip(
-            channels: layout.channels,
-            maxFraction: layout.maxFraction,
-            mini: layout.mini,
-            selected: widget.selected,
-            entry: _entry,
-            tones: widget.tones,
-            onSelectChannel: _select,
-            onToggleAux: _toggleAux,
-          ),
-        ),
-        const SizedBox(height: 16),
-        _PatchBay(
+        _ChannelStrip(
           channels: layout.channels,
+          maxFraction: layout.maxFraction,
+          mini: layout.mini,
           selected: widget.selected,
+          entry: _entry,
           tones: widget.tones,
-          auxExpanded: _auxExpanded,
           onSelectChannel: _select,
-          onToggleAux: _toggleAux,
         ),
+        if (widget.listed) ...[
+          const SizedBox(height: 16),
+          CategoryRanking(
+            categories: widget.categories,
+            tones: widget.tones,
+            selected: widget.selected,
+            onSelect: widget.onSelect,
+            marked: widget.marked,
+            icons: true,
+          ),
+        ],
       ],
     );
   }
 }
 
-/// One channel's resolved facts: which category (if any), the stable number
-/// it answers to, and its share of the period's spend. Built once per build
-/// from [CategoryAnalytics] plus [CategoryTones], so the strip, the patch bay
-/// and the hit-tester all draw from the same list rather than each deriving
-/// their own and risking disagreement -- the same discipline `_FlowGeometry`
-/// uses in `shape_kit.dart`.
+/// One fader's facts: which category it is, where it stands among the others,
+/// and its share of what was spent.
 @immutable
 class _Channel {
   const _Channel({
@@ -179,9 +174,9 @@ class _Channel {
   final double fraction;
   final int amountMinor;
 
-  /// True for the one folded channel a 25+ category month grows past the
-  /// fourteenth slot. It isn't a category, so it never carries a colour and
-  /// never answers to [MixingDesk.onSelect] -- tapping it opens the fold.
+  /// True for the one that stands for all that did not get a fader of their own.
+  /// It is no category, so it has no colour and cannot be picked; the rows below
+  /// name everything in it.
   final bool isAux;
   final int auxCount;
   final List<_Channel> auxFolded;
@@ -281,7 +276,6 @@ class _ChannelStrip extends StatelessWidget {
     required this.entry,
     required this.tones,
     required this.onSelectChannel,
-    required this.onToggleAux,
   });
 
   final List<_Channel> channels;
@@ -291,7 +285,6 @@ class _ChannelStrip extends StatelessWidget {
   final AnimationController entry;
   final CategoryTones tones;
   final ValueChanged<String> onSelectChannel;
-  final VoidCallback onToggleAux;
 
   static const _trackHeight = 140.0;
   static const _minCap = 6.0;
@@ -306,8 +299,8 @@ class _ChannelStrip extends StatelessWidget {
   /// even a category at a fraction of a percent still reads as a sliver
   /// rather than nothing -- and why it is a floor, not a proportional line
   /// through zero: the honest cost is that the bottom of the scale is
-  /// compressed, which the printed percentage above the cap exists to make
-  /// up for.
+  /// compressed, which the share in the row below
+  /// makes up for.
   double _levelFor(_Channel channel) {
     if (channel.fraction <= 0) return 0;
     return _minCap + (channel.fraction / maxFraction) * _range;
@@ -346,11 +339,7 @@ class _ChannelStrip extends StatelessWidget {
   }
 
   void _handleTap(_Channel channel) {
-    if (channel.isAux) {
-      onToggleAux();
-    } else {
-      onSelectChannel(channel.category);
-    }
+    if (!channel.isAux) onSelectChannel(channel.category);
   }
 
   /// A channel's current, animated height at the controller's present value.
@@ -439,8 +428,7 @@ class _ChannelStrip extends StatelessWidget {
   }
 }
 
-/// One fader: an unlit LED, a four-letter scribble-strip abbreviation, the
-/// share it carries, the fader itself, and the stable number underneath.
+/// One fader under the icon of its category.
 class _ChannelColumn extends StatelessWidget {
   const _ChannelColumn({
     required this.channel,
@@ -461,11 +449,14 @@ class _ChannelColumn extends StatelessWidget {
   /// narrow this channel's visual column got squeezed to.
   final VoidCallback onTap;
 
+  /// The narrowest column, of fourteen on a small phone, is less than this
+  /// wide, and the glyph is two thirds of it.
+  static const _icon = 28.0;
   static const _capHeight = 10.0;
   static const _trackHeight = 140.0;
 
   /// A folded category can be the one thing the screen is filtered to even
-  /// though it has no channel of its own this period -- so AUX reads as
+  /// though it has no fader of its own this period -- so the last one reads as
   /// selected too, rather than dimming while quietly holding the very
   /// category a reader just picked.
   bool get _isSelected => channel.isAux
@@ -477,59 +468,39 @@ class _ChannelColumn extends StatelessWidget {
     final reduce = MediaQuery.disableAnimationsOf(context);
     final duration = reduce ? Duration.zero : Motion.quick;
     final isDim = selected != null && !_isSelected;
-    final ledColor = _isSelected ? SpendWiseColors.fg : Colors.transparent;
-    final textColor = _isSelected
-        ? SpendWiseColors.fg
-        : SpendWiseColors.dim.withValues(alpha: isDim ? .45 : 1);
-    final label = channel.isAux ? 'Rest' : _abbreviate(channel.category);
-    final noText = channel.isAux
-        ? 'Σ${channel.auxCount}'
-        : channel.no.toString().padLeft(2, '0');
-    final pctText = (channel.fraction * 100).toStringAsFixed(1);
+    final percent = '${(channel.fraction * 100).toStringAsFixed(1)} percent';
 
     return Semantics(
       key: ValueKey(
         channel.isAux ? 'channel-aux' : 'channel-${channel.category}',
       ),
-      button: true,
+      // The fader names itself: an icon says nothing to a screen reader.
+      button: !channel.isAux,
+      selected: channel.isAux ? null : _isSelected,
       label: channel.isAux
-          ? 'The rest, ${channel.auxCount} more categories, $pctText percent, '
-                'double tap to expand'
-          : '${channel.category}, $pctText percent, double tap to filter',
-      onTap: onTap,
+          ? 'The other ${channel.auxCount} categories, $percent'
+          : '${channel.category}, $percent',
+      onTap: channel.isAux ? null : onTap,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          AnimatedContainer(
+          AnimatedOpacity(
             duration: duration,
             curve: Motion.curve,
-            width: 4,
-            height: 4,
-            decoration: BoxDecoration(color: ledColor, shape: BoxShape.circle),
+            opacity: isDim ? .38 : 1,
+            child: channel.isAux
+                ? Icon(
+                    Icons.more_horiz_rounded,
+                    size: _icon,
+                    color: SpendWiseColors.dim,
+                  )
+                : CategoryMark(
+                    channel.category,
+                    tone: tones.of(channel.category),
+                    size: _icon,
+                  ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.clip,
-            style: SpendWiseType.metaTight.copyWith(
-              fontSize: 9.5,
-              color: textColor,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            pctText,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.visible,
-            style: SpendWiseType.metaTight.copyWith(
-              fontSize: 9,
-              color: textColor,
-            ),
-          ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           SizedBox(
             width: double.infinity,
             height: _trackHeight,
@@ -561,14 +532,6 @@ class _ChannelColumn extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 5),
-          Text(
-            noText,
-            style: SpendWiseType.metaTight.copyWith(
-              fontSize: 9.5,
-              color: textColor,
-            ),
-          ),
         ],
       ),
     );
@@ -598,198 +561,6 @@ class _Cap extends StatelessWidget {
         ],
       ),
     ),
-  );
-}
-
-/// The strip's abbreviation, and the one honestly unsolved piece of it: it
-/// has no uniqueness guarantee, so two differently-named categories can
-/// collide on the same four letters. The stable number underneath every
-/// abbreviation is what keeps a collision from being the only way to tell
-/// two channels apart.
-String _abbreviate(String name) {
-  final letters = name.replaceAll(RegExp('[^A-Za-z]'), '');
-  final take = letters.length > 4 ? letters.substring(0, 4) : letters;
-  return take;
-}
-
-/// The index below the strip: every channel's full name, restated, because
-/// a 21px column never had room to state it once.
-class _PatchBay extends StatelessWidget {
-  const _PatchBay({
-    required this.channels,
-    required this.selected,
-    required this.tones,
-    required this.auxExpanded,
-    required this.onSelectChannel,
-    required this.onToggleAux,
-  });
-
-  final List<_Channel> channels;
-  final String? selected;
-  final CategoryTones tones;
-  final bool auxExpanded;
-  final ValueChanged<String> onSelectChannel;
-  final VoidCallback onToggleAux;
-
-  @override
-  Widget build(BuildContext context) {
-    final rows = [
-      for (final channel in channels)
-        _PatchRow(
-          channel: channel,
-          selected: selected,
-          tones: tones,
-          onTap: () =>
-              channel.isAux ? onToggleAux() : onSelectChannel(channel.category),
-        ),
-    ];
-
-    // Two columns, filled left-to-right then down a row, is the same
-    // reading order a two-column grid gives -- chosen because the patch bay
-    // is already stable-ordered top to bottom, and a single column would run
-    // twice as far down the screen for the same fourteen rows.
-    final paired = <Widget>[
-      for (var i = 0; i < rows.length; i += 2)
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: rows[i]),
-            const SizedBox(width: 12),
-            Expanded(
-              child: i + 1 < rows.length ? rows[i + 1] : const SizedBox(),
-            ),
-          ],
-        ),
-    ];
-
-    final aux = channels.where((channel) => channel.isAux);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ...paired,
-        if (aux.isNotEmpty && auxExpanded)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: _AuxList(folded: aux.single.auxFolded),
-          ),
-      ],
-    );
-  }
-}
-
-/// One patch-bay row: a full-width, 48dp-tall target -- the dependable
-/// fallback for anyone whose tap on the 21px strip above missed.
-class _PatchRow extends StatelessWidget {
-  const _PatchRow({
-    required this.channel,
-    required this.selected,
-    required this.tones,
-    required this.onTap,
-  });
-
-  final _Channel channel;
-  final String? selected;
-  final CategoryTones tones;
-  final VoidCallback onTap;
-
-  bool get _isSelected => channel.isAux
-      ? channel.auxFolded.any((item) => item.category == selected)
-      : channel.category == selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDim = selected != null && !_isSelected;
-    final label = channel.isAux
-        ? '+ ${channel.auxCount} more'
-        : channel.category;
-    final noText = channel.isAux ? 'Σ' : channel.no.toString().padLeft(2, '0');
-    final pctText = '${(channel.fraction * 100).toStringAsFixed(1)}%';
-
-    return Semantics(
-      key: ValueKey(channel.isAux ? 'patch-aux' : 'patch-${channel.category}'),
-      button: true,
-      label: channel.isAux
-          ? '$label, $pctText, double tap to expand'
-          : '$label, $pctText, double tap to filter',
-      selected: _isSelected,
-      child: Pressable(
-        onTap: onTap,
-        child: AnimatedOpacity(
-          duration: Motion.of(context, Motion.quick),
-          curve: Motion.curve,
-          opacity: isDim ? .38 : 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 20,
-                  child: Text(noText, style: SpendWiseType.metaTight),
-                ),
-                Disc(
-                  color: channel.isAux
-                      ? SpendWiseColors.dim
-                      : tones.of(channel.category),
-                  size: 14,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: SpendWiseType.row.copyWith(fontSize: 13.5),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(pctText, style: SpendWiseType.metaTight),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The AUX fold's own list, one row per category it swallowed -- so "+ 15
-/// more" is a claim a reader can check, not a number they have to trust.
-class _AuxList extends StatelessWidget {
-  const _AuxList({required this.folded});
-
-  final List<_Channel> folded;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final columnWidth = (constraints.maxWidth - 12) / 2;
-      return Wrap(
-        spacing: 12,
-        runSpacing: 4,
-        children: [
-          for (final channel in folded)
-            SizedBox(
-              width: columnWidth,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      channel.category,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: SpendWiseType.metaTight,
-                    ),
-                  ),
-                  Text(
-                    '${(channel.fraction * 100).toStringAsFixed(2)}%',
-                    style: SpendWiseType.metaTight,
-                  ),
-                ],
-              ),
-            ),
-        ],
-      );
-    },
   );
 }
 

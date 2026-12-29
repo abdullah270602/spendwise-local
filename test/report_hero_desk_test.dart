@@ -273,7 +273,7 @@ void main() {
   });
 
   group('channel numbering agrees with CategoryTones', () {
-    test('every channel\'s printed number equals CategoryTones.channelOf for '
+    test('every fader\'s place equals CategoryTones.channelOf for '
         'the same stable order', () {
       const categories = [
         MapEntry('Zebra crossing tolls', 1000),
@@ -330,6 +330,46 @@ void main() {
         expect(folded.no, independentTones.channelOf(folded.category));
       }
     });
+  });
+
+  test('a fader says its whole name, and its row what it cost', () {
+    final paper = paperFor(
+      dataFor([expense('Entertainment', 96000), expense('Groceries', 41000)]),
+    );
+    final texts = _allText(const DeskHero().build(paper));
+    for (final (name, amount) in [
+      ('Entertainment', '960.00'),
+      ('Groceries', '410.00'),
+    ]) {
+      expect(texts.where((text) => text == name), hasLength(2));
+      expect(texts, contains(amount));
+    }
+    expect(
+      texts.where((text) => RegExp(r'^\d{1,2}$').hasMatch(text)),
+      isEmpty,
+      reason: 'a number is not a name',
+    );
+    expect(texts, isNot(contains('ENT')));
+  });
+
+  test('on the page every name stands beside its fader and fits', () async {
+    const long = 'Household utilities and shared building charges';
+    final paper = paperFor(
+      dataFor([
+        for (var i = 0; i < 13; i++) expense('Category $i', 2000 + i * 53),
+        expense(long, 9000),
+      ]),
+    );
+    final page = const DeskHero().build(paper);
+    final document = pw.Document()
+      ..addPage(pw.Page(build: (_) => pw.Column(children: page)));
+    await document.save();
+    final names = page.expand(_flatten).whereType<pw.Transform>().toList();
+    expect(names, hasLength(14));
+    for (final name in names) {
+      expect(name.box!.width, closeTo(DeskHero.nameWidth, .01));
+      expect(name.box!.height, closeTo(DeskHero.trackHeight, .01));
+    }
   });
 
   group('print-safe colour', () {

@@ -30,7 +30,7 @@ enum ReportTemplate {
   desk(
     id: 'desk',
     title: 'The desk',
-    blurb: 'A fader per category, each one keeping its own channel.',
+    blurb: 'A fader per category, each one keeping its place.',
   ),
   trace(
     id: 'trace',

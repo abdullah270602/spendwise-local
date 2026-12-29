@@ -5,6 +5,8 @@ import 'package:spendwise/app/category_tones.dart';
 import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/features/insights/mixing_desk.dart';
 import 'package:spendwise/features/insights/spending_analytics.dart';
+import 'package:spendwise/widgets/entry_mark.dart';
+import 'package:spendwise/widgets/glaze_kit.dart';
 
 /// Invented placeholders throughout -- no real names, no real amounts.
 ///
@@ -29,7 +31,9 @@ List<CategoryAnalytics> _categories(Map<String, int> amounts) {
 
 Widget _host(Widget child) => MaterialApp(
   theme: SpendWiseTheme.dark,
-  home: Scaffold(body: SafeArea(child: child)),
+  home: Scaffold(
+    body: SafeArea(child: SingleChildScrollView(child: child)),
+  ),
 );
 
 /// Mirrors `_ChannelStrip._hitIndex`'s non-mini branch: equal, contiguous
@@ -62,7 +66,7 @@ int _expectedMiniIndex(double dx, double width, int n) {
 
 void main() {
   group('channel order is stable, not sorted', () {
-    testWidgets('a category keeps its channel number when ranking changes', (
+    testWidgets('a category keeps its place when the ranking changes', (
       tester,
     ) async {
       const known = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta'];
@@ -99,24 +103,17 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      String printedNumber(String category) {
-        final finder = find.descendant(
-          of: find.byKey(ValueKey('channel-$category')),
-          matching: find.textContaining(RegExp(r'^\d{2}$')),
-        );
-        return tester.widget<Text>(finder).data!;
+      List<String> leftToRight() {
+        double at(String name) =>
+            tester.getCenter(find.byKey(ValueKey('channel-$name'))).dx;
+        return [...known]..sort((a, b) => at(a).compareTo(at(b)));
       }
 
-      final beforeNumbers = {
-        for (final name in known) name: printedNumber(name),
-      };
-      for (final name in known) {
-        expect(
-          beforeNumbers[name],
-          tones.channelOf(name).toString().padLeft(2, '0'),
-          reason: '$name should print the stable index, not its rank',
-        );
-      }
+      expect(
+        leftToRight(),
+        known,
+        reason: 'the order of the list, not of rank',
+      );
 
       await tester.pumpWidget(
         _host(
@@ -131,15 +128,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      for (final name in known) {
-        expect(
-          printedNumber(name),
-          beforeNumbers[name],
-          reason:
-              '$name changed its printed channel number when only the '
-              'ranking changed, not the category itself',
-        );
-      }
+      expect(leftToRight(), known);
     });
   });
 
@@ -226,7 +215,7 @@ void main() {
       }
     });
 
-    testWidgets('the patch-bay row is a real 48dp fallback target', (
+    testWidgets('the row that names a fader is a real 48dp target', (
       tester,
     ) async {
       final tones = CategoryTones(known: const ['One', 'Two', 'Three']);
@@ -245,9 +234,84 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final rowSize = tester.getSize(find.byKey(const ValueKey('patch-One')));
+      final rowSize = tester.getSize(
+        find.ancestor(of: find.text('One'), matching: find.byType(Pressable)),
+      );
       expect(rowSize.height, greaterThanOrEqualTo(48));
     });
+  });
+
+  testWidgets('a fader is an icon to the eye and a name to a screen reader', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    String? picked;
+    await tester.pumpWidget(
+      _host(
+        MixingDesk(
+          categories: _categories({'Groceries': 7500, 'Transport': 2500}),
+          tones: CategoryTones(known: const ['Groceries', 'Transport']),
+          selected: 'Transport',
+          onSelect: (value) => picked = value,
+          currency: 'PKR',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final strip = find.byKey(const Key('mixing-desk-strip'));
+    expect(
+      find.descendant(of: strip, matching: find.byType(Text)),
+      findsNothing,
+      reason: 'no codes, no numbers and no cut names',
+    );
+    for (final (name, share, on) in [
+      ('Groceries', '75.0', false),
+      ('Transport', '25.0', true),
+    ]) {
+      final fader = find.byKey(ValueKey('channel-$name'));
+      expect(
+        find.descendant(of: fader, matching: find.byType(CategoryMark)),
+        findsOneWidget,
+      );
+      expect(
+        tester.getSemantics(fader),
+        matchesSemantics(
+          label: '$name, $share percent',
+          isButton: true,
+          hasSelectedState: true,
+          isSelected: on,
+          hasTapAction: true,
+        ),
+      );
+      expect(find.text(name), findsOneWidget, reason: 'named by its row');
+    }
+    tester.semantics.tap(find.semantics.byLabel(RegExp('^Groceries, 75')));
+    expect(picked, 'Groceries');
+    handle.dispose();
+  });
+
+  testWidgets('at twice the size on a small phone nothing overflows', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    final known = [for (var i = 0; i < 20; i++) 'A long category name $i'];
+    await tester.pumpWidget(
+      _host(
+        MixingDesk(
+          categories: _categories({for (final name in known) name: 987654321}),
+          tones: CategoryTones(known: known),
+          selected: null,
+          onSelect: (_) {},
+          currency: 'PKR',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 
   group('360px width', () {
@@ -370,8 +434,8 @@ void main() {
       }
     });
 
-    testWidgets('past 14 active categories folds the rest into one AUX '
-        'channel, expandable on tap', (tester) async {
+    testWidgets('past 14 active categories folds the rest into one '
+        'fader, and every one of them has its row', (tester) async {
       // A phone's height: the page it stands on scrolls, and this one does not.
       tester.view.physicalSize = const Size(360, 900);
       tester.view.devicePixelRatio = 1;
@@ -417,14 +481,14 @@ void main() {
         );
       }
       expect(find.byKey(const ValueKey('channel-aux')), findsOneWidget);
-      expect(find.textContaining('+ 7 more'), findsOneWidget);
-
-      // The fold is not a dead end: tapping AUX's patch-bay row opens the
-      // list of everything it swallowed.
-      expect(find.text('Category 19'), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('patch-aux')));
-      await tester.pumpAndSettle();
-      expect(find.text('Category 19'), findsOneWidget);
+      for (final name in known) {
+        expect(find.text(name), findsOneWidget);
+      }
+      // It stands for seven, so there is no one thing it could pick.
+      expect(
+        tester.getSemantics(find.byKey(const ValueKey('channel-aux'))),
+        matchesSemantics(label: 'The other 7 categories, 27.5 percent'),
+      );
     });
   });
 
@@ -506,11 +570,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const ValueKey('patch-One')));
+      await tester.tap(find.text('One'));
       await tester.pumpAndSettle();
       expect(selected, 'One');
 
-      await tester.tap(find.byKey(const ValueKey('patch-One')));
+      await tester.tap(find.text('One'));
       await tester.pumpAndSettle();
       expect(selected, isNull);
     });

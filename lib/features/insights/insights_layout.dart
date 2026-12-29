@@ -60,7 +60,7 @@ enum InsightsShare {
   mixingDesk(
     id: 'desk',
     title: 'Mixing desk',
-    detail: 'A fader per category, each one keeping its own channel.',
+    detail: 'A fader per category under its icon, each one keeping its place.',
   ),
   off(id: 'off', title: 'Skip it', detail: 'No breakdown of where it went.');
 

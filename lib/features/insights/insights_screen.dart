@@ -272,6 +272,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
               selected: category,
               onSelect: _select,
               currency: analytics.currency,
+              marked: marked,
             ),
           };
     final changed = switch (change) {

@@ -358,6 +358,7 @@ class _InsightsShareScreenState extends State<InsightsShareScreen> {
             selected: null,
             onSelect: (_) {},
             currency: analytics.currency,
+            listed: false,
           ),
         ),
       },

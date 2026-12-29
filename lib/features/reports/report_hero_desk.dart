@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show immutable, visibleForTesting;
-import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../app/category_tones.dart';
@@ -11,8 +10,8 @@ import 'report_hero.dart';
 /// `lib/features/insights/mixing_desk.dart`, redrawn for a page that cannot
 /// be tapped.
 ///
-/// Three things had to change for paper rather than glass, each decided here
-/// rather than borrowed:
+/// Paper has no icons to print: the font they are in is not one a PDF can
+/// carry. So each fader has its category's whole name written up its side.
 ///
 /// Colour carries the hardware feel on screen through a two-tone bevel --
 /// one step lighter on top and left, one step darker on bottom and right --
@@ -84,13 +83,16 @@ class DeskHero implements ReportHero {
   /// is that this is a fixed offset added to every channel, not a
   /// proportional line through zero -- the bottom of the scale is
   /// compressed, and a category needs real share before its height reads as
-  /// more than "the floor plus a sliver." The printed percentage above the
-  /// cap and the patch bay beneath it are what state the exact figure; the
-  /// fader states the gist.
+  /// more than "the floor plus a sliver." The rows beneath state the exact
+  /// figure; the fader states the gist.
   static const minCap = 6.0;
 
   static const range = trackHeight - minCap - headroom;
   static const capHeight = 6.0;
+
+  /// The part of a column its fader moves in, beside the name.
+  static const laneWidth = 17.0;
+  static const nameWidth = 10.0;
 
   static const gap = 4.0;
   static const miniWidth = 34.0;
@@ -139,11 +141,9 @@ class DeskHero implements ReportHero {
       return [header, pw.SizedBox(height: 16), _solo(paper, categories.single)];
     }
 
-    // The document's own numbering, which comes from the ledger's whole
-    // category list rather than from this period's slice of it. A number
-    // derived from one report's contents is stable across reprints of that
-    // report and nothing else: the same category would answer to a different
-    // number next month, and to a third one on Insights.
+    // The document's own order, which comes from the ledger's whole category
+    // list rather than from this period's slice of it, so that a fader stands
+    // where it does on Insights and where it will next month.
     final layout = deskLayoutFor(categories, paper.channelOf);
 
     return [
@@ -215,108 +215,89 @@ class DeskHero implements ReportHero {
     color: paper.rule,
   );
 
-  /// One fader: an ink-marked patch tick, the scribble-strip abbreviation,
-  /// the share it carries, the track with its groove marks and cap, and the
-  /// stable number underneath -- the same five elements in the same order
-  /// as the screen's channel column.
+  /// One fader, with the name of its category written up its side.
   pw.Widget _column(
     ReportPaper paper,
     DeskChannel channel,
     double maxFraction,
   ) {
     final level = deskLevelFor(channel.fraction, maxFraction);
-    final label = channel.isAux ? 'AUX' : _abbreviate(channel.category);
-    final noText = channel.isAux
-        ? 'S${channel.auxCount}'
-        : channel.no.toString().padLeft(2, '0');
-    final pctText = (channel.fraction * 100).toStringAsFixed(1);
-    final PdfColor? tone = channel.isAux
-        ? null
-        : paper.toneOf(channel.category);
-
-    return pw.Column(
-      mainAxisSize: pw.MainAxisSize.min,
-      children: [
-        pw.Container(width: 3, height: 3, color: paper.ink),
-        pw.SizedBox(height: 4),
-        pw.Text(
-          label,
-          maxLines: 1,
-          overflow: pw.TextOverflow.clip,
-          style: pw.TextStyle(
-            font: paper.mono,
-            fontSize: 6.5,
-            color: paper.muted,
-            letterSpacing: .3,
-          ),
-        ),
-        pw.SizedBox(height: 3),
-        pw.Text(
-          pctText,
-          maxLines: 1,
-          style: pw.TextStyle(
-            font: paper.mono,
-            fontSize: 7,
-            color: paper.muted,
-          ),
-        ),
-        pw.SizedBox(height: 4),
-        pw.SizedBox(
-          width: double.infinity,
-          height: trackHeight,
-          child: pw.Stack(
-            alignment: pw.Alignment.bottomCenter,
-            children: [
-              pw.Container(width: 1, height: trackHeight, color: paper.rule),
-              // The screen's `.grad` reference marks, redrawn as an
-              // engraved scale rather than a lit gutter -- a ruler's own
-              // idiom for "measured precisely," which does not need light
-              // to read on paper the way the screen's bevel did.
-              for (final fraction in const [0.25, 0.5, 0.75])
-                pw.Positioned(
-                  bottom: fraction * trackHeight,
-                  child: pw.Container(width: 7, height: .6, color: paper.rule),
-                ),
-              pw.Positioned(
-                left: 0,
-                right: 0,
-                bottom: (level - capHeight / 2).clamp(
-                  0.0,
-                  trackHeight - capHeight,
-                ),
-                child: pw.Container(
-                  height: capHeight,
-                  decoration: pw.BoxDecoration(
-                    color: tone,
-                    // The plate-seam substitute for the screen's two-tone
-                    // bevel: one hard ink rule along the cap's top edge.
-                    // AUX carries no category, so it stays hollow -- an
-                    // outline in the muted tone, the same "this is not one
-                    // category" signal the screen's own transparent AUX cap
-                    // sends.
-                    border: channel.isAux
-                        ? pw.Border.all(color: paper.muted, width: .8)
-                        : pw.Border(
-                            top: pw.BorderSide(color: paper.ink, width: .7),
-                          ),
-                  ),
+    return pw.SizedBox(
+      height: trackHeight,
+      child: pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.center,
+        children: [
+          pw.Transform.rotateBox(
+            angle: math.pi / 2,
+            // As long as the track is tall, not as the column is wide.
+            unconstrained: true,
+            child: pw.SizedBox(
+              width: trackHeight,
+              height: nameWidth,
+              // A very long one is written smaller, never cut.
+              child: pw.FittedBox(
+                fit: pw.BoxFit.scaleDown,
+                alignment: pw.Alignment.centerLeft,
+                child: pw.Text(
+                  _nameOf(channel),
+                  maxLines: 1,
+                  style: pw.TextStyle(fontSize: 7.5, color: paper.ink),
                 ),
               ),
-            ],
+            ),
           ),
-        ),
-        pw.SizedBox(height: 5),
-        pw.Text(
-          noText,
-          style: pw.TextStyle(
-            font: paper.mono,
-            fontSize: 7.5,
-            color: paper.muted,
+          pw.SizedBox(width: 2),
+          pw.SizedBox(
+            width: laneWidth,
+            height: trackHeight,
+            child: pw.Stack(
+              alignment: pw.Alignment.bottomCenter,
+              children: [
+                pw.Container(width: 1, height: trackHeight, color: paper.rule),
+                // A ruler's own way of saying it was measured.
+                for (final fraction in const [0.25, 0.5, 0.75])
+                  pw.Positioned(
+                    bottom: fraction * trackHeight,
+                    child: pw.Container(
+                      width: 7,
+                      height: .6,
+                      color: paper.rule,
+                    ),
+                  ),
+                pw.Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: (level - capHeight / 2).clamp(
+                    0.0,
+                    trackHeight - capHeight,
+                  ),
+                  child: pw.Container(
+                    height: capHeight,
+                    decoration: pw.BoxDecoration(
+                      color: channel.isAux
+                          ? null
+                          : paper.toneOf(channel.category),
+                      // One hard ink rule along the top stands in for the
+                      // light on the screen's cap. What stands for several
+                      // categories is hollow.
+                      border: channel.isAux
+                          ? pw.Border.all(color: paper.muted, width: .8)
+                          : pw.Border(
+                              top: pw.BorderSide(color: paper.ink, width: .7),
+                            ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
+
+  static String _nameOf(DeskChannel channel) =>
+      channel.isAux ? '${channel.auxCount} more' : channel.category;
 
   // ---- the patch bay ------------------------------------------------------
 
@@ -349,7 +330,7 @@ class DeskHero implements ReportHero {
         ...paired,
         // Stricter than the screen: there is no tap here to reveal what
         // AUX swallowed, so every category it folded is named and given its
-        // own stable number below, unconditionally, rather than behind a
+        // own row below, unconditionally, rather than behind a
         // gesture the reader of a printed page cannot make.
         if (aux.isNotEmpty) ...[
           pw.SizedBox(height: 6),
@@ -366,10 +347,6 @@ class DeskHero implements ReportHero {
   }
 
   pw.Widget _patchRow(ReportPaper paper, DeskChannel channel) {
-    final label = channel.isAux
-        ? '+ ${channel.auxCount} more'
-        : channel.category;
-    final noText = channel.isAux ? 'S' : channel.no.toString().padLeft(2, '0');
     final pctText = '${(channel.fraction * 100).toStringAsFixed(1)}%';
     return pw.Container(
       padding: const pw.EdgeInsets.symmetric(vertical: 3),
@@ -386,29 +363,30 @@ class DeskHero implements ReportHero {
             ),
           ),
           pw.SizedBox(width: 6),
-          pw.Text(
-            noText,
-            style: pw.TextStyle(
-              font: paper.mono,
-              fontSize: 7.5,
-              color: paper.muted,
-            ),
-          ),
-          pw.SizedBox(width: 6),
           pw.Expanded(
             child: pw.Text(
-              label,
+              _nameOf(channel),
               maxLines: 1,
               overflow: pw.TextOverflow.clip,
               style: pw.TextStyle(fontSize: 9.5, color: paper.ink),
             ),
           ),
+          pw.SizedBox(width: 6),
           pw.Text(
             pctText,
             style: pw.TextStyle(
               font: paper.mono,
               fontSize: 7.5,
               color: paper.muted,
+            ),
+          ),
+          pw.SizedBox(width: 10),
+          pw.Text(
+            paper.money(channel.amountMinor),
+            style: pw.TextStyle(
+              font: paper.mono,
+              fontSize: 7.5,
+              color: paper.ink,
             ),
           ),
         ],
@@ -440,15 +418,6 @@ class DeskHero implements ReportHero {
     padding: const pw.EdgeInsets.symmetric(vertical: 2),
     child: pw.Row(
       children: [
-        pw.Text(
-          channel.no.toString().padLeft(2, '0'),
-          style: pw.TextStyle(
-            font: paper.mono,
-            fontSize: 7,
-            color: paper.muted,
-          ),
-        ),
-        pw.SizedBox(width: 6),
         pw.Expanded(
           child: pw.Text(
             channel.category,
@@ -464,6 +433,11 @@ class DeskHero implements ReportHero {
             fontSize: 7,
             color: paper.muted,
           ),
+        ),
+        pw.SizedBox(width: 10),
+        pw.Text(
+          paper.money(channel.amountMinor),
+          style: pw.TextStyle(font: paper.mono, fontSize: 7, color: paper.ink),
         ),
       ],
     ),
@@ -572,18 +546,6 @@ class DeskHero implements ReportHero {
       letterSpacing: 2,
     ),
   );
-}
-
-/// The scribble strip's abbreviation: strip non-letters, take the first
-/// four, uppercase. Copied rather than imported from `mixing_desk.dart`,
-/// which this task is told not to touch -- both copies implement the one
-/// algorithm the design settled on, and either one changing without the
-/// other is a divergence worth seeing in a diff, not something an import
-/// would quietly paper over.
-String _abbreviate(String name) {
-  final letters = name.replaceAll(RegExp('[^A-Za-z]'), '');
-  final take = letters.length > 4 ? letters.substring(0, 4) : letters;
-  return take.toUpperCase();
 }
 
 /// One channel's resolved facts -- which category (if any), the stable
