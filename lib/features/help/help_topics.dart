@@ -318,7 +318,9 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'Tap any line to open the entry. There is no separate form for '
         'editing: each fact on the screen is the control that changes it. '
         'Tap the name, the amount, the kind, the category or the account '
-        'and pick or type the right one. It is kept straight away, with '
+        'and pick or type the right one. An entry you typed by hand has its '
+        'date and time to tap as well; one that came from an alert keeps the '
+        'date the bank gave it. A change is kept straight away, with '
         'Undo for a few seconds. Banks abbreviate and pad names, so "CAKES '
         'BAKES L" is worth fixing. The category picker has a search box, '
         'and you can add your own categories at the bottom of it. The kind '
@@ -334,9 +336,8 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'that amount it asks whether the two are the same payment. After '
         'that the entry counts in the account\'s currency and keeps what was '
         'charged beside it. Tap either to change it. The large figure on an '
-        'entry reads "−5,600 PKR" when all your accounts are in one currency '
-        'and "−PKR 5,600" when they are not. While any wait, the '
-        'filter sheet has "Not counted yet".\n\n'
+        'entry always has its currency before the amount: "−PKR 5,600". '
+        'While any wait, the filter sheet has "Not counted yet".\n\n'
         'A move between accounts in two currencies is an Exchange: neither '
         'spending nor income. The entry has what left and what arrived, and '
         'you give the one the alert did not. When entries in several '
@@ -344,7 +345,9 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'they and the day totals are in, home currency first. It changes '
         'what is added up, never what is listed: an amount in grey is not '
         'part of the figures above.\n\n'
-        'An entry SpendWise was unsure of asks to be confirmed at the top. '
+        'An entry SpendWise was unsure of asks "Is this right?" at the top, '
+        'under the message it was read from, with the words it used standing '
+        'out. Confirm it, or tap whatever is wrong. '
         'It already counts in the month while it waits.\n\n'
         'Filing a person or shop under a category files the next one from '
         'them the same way. The entry has a switch for that, "Always file '
@@ -352,7 +355,8 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'it and leaves future ones alone. The switch always shows whether '
         'that payee files itself, so it can be turned off later too.\n\n'
         'Further down, the entry shows the alert it came from, word for '
-        'word, and how it was read. Cash spending leaves no alert at all, '
+        'word. To go back, use the arrow or pull the page down from its top; '
+        'the entry returns to its line in the list. Cash spending leaves no alert at all, '
         'so add it by hand with the round + button, which sits beside the '
         'names along the bottom of every screen.',
     body: () => [
@@ -370,6 +374,10 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
             _Fact('Account', 'Everyday'),
           ],
         ),
+      ),
+      const HelpProse(
+        'One you typed by hand has its date to tap too. Pull the page down to '
+        'put it back in the list.',
       ),
       const HelpProse(
         'Your own categories go at the bottom of the picker, and stay. Filing '
