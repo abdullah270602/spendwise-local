@@ -4,6 +4,8 @@ import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
 import 'package:spendwise/features/transactions/transaction_details_screen.dart';
 
+import 'support/money.dart';
+
 /// The entry screen used to say the same thing up to three times.
 ///
 /// It stated the transaction's *type* twice — a header eyebrow reading
@@ -354,7 +356,7 @@ void main() {
       expect(tester.takeException(), isNull);
       // The figure steps down one size rather than wrapping: a wrapped
       // amount reads as two amounts.
-      expect(find.text('−12,450,000 PKR'), findsOneWidget);
+      expect(find.text(joined('−PKR 12,450,000')), findsOneWidget);
       await readAll(tester);
     });
 

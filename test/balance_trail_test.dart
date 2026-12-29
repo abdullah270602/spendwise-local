@@ -6,6 +6,8 @@ import 'package:spendwise/data/local_ledger.dart';
 import 'package:spendwise/domain/domain.dart' as domain;
 import 'package:spendwise/features/transactions/transaction_details_screen.dart';
 
+import 'support/money.dart';
+
 /// Every figure in this app is worked out from another figure, and after
 /// enough of those a person is entitled to stop believing them. The balance
 /// either side of an entry is the one thing an owner can hold against a bank
@@ -124,7 +126,11 @@ void main() {
     expect(find.text('100,000'), findsOneWidget, reason: 'before');
     // What moved is the screen's own figure, so it is not printed again
     // between the two balances it explains.
-    expect(find.text('−15,000 PKR'), findsOneWidget, reason: 'what moved');
+    expect(
+      find.text(joined('−PKR 15,000')),
+      findsOneWidget,
+      reason: 'what moved',
+    );
     expect(find.textContaining('15,000'), findsOneWidget);
     expect(find.text('85,000'), findsOneWidget, reason: 'after');
   });

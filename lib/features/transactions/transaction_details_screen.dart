@@ -684,10 +684,6 @@ class _Headline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final at = entry.occurredAt.toLocal();
-    final sign = switch (entry.kind) {
-      TransactionKind.transfer => '',
-      _ => entry.amount.minorUnits < 0 ? '−' : '+',
-    };
     final money = viewModel.moneyOf(entry);
     final waiting = money.state == CostState.waiting;
     final ink = held || waiting
@@ -730,8 +726,7 @@ class _Headline extends StatelessWidget {
         const SizedBox(height: 10),
         if (_exchanged(money, ink) case final both?)
           both
-        else if (viewModel.keepsManyCurrencies ||
-            money.state != CostState.counted)
+        else
           Changeable(
             label: money.state == CostState.answered
                 ? 'Change what it cost'
@@ -746,50 +741,13 @@ class _Headline extends StatelessWidget {
                 children: [...previous, ?current],
               ),
               child: MoneyFigure(
-                key: ValueKey(money.lead.currency),
+                // The size of a figure travels. One that turns round, or into
+                // another currency, only becomes the other.
+                key: ValueKey((money.lead.currency, money.lead.minorUnits < 0)),
                 money.lead,
                 signed: entry.kind != TransactionKind.transfer,
                 travel: Motion.slow,
                 style: SpendWiseType.figure.copyWith(color: ink),
-              ),
-            ),
-          )
-        else
-          // One currency everywhere: the figure stands as it always has, with
-          // the code after it.
-          Changeable(
-            label: 'Change the amount',
-            onTap: onAmount,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              // The size of the figure travels; which way it went is said by
-              // its sign and colour, which simply become the new ones.
-              child: TweenAnimationBuilder<int>(
-                tween: IntTween(end: entry.amount.minorUnits.abs()),
-                duration: Motion.of(context, Motion.slow),
-                curve: Motion.curve,
-                builder: (context, minor, _) => Text.rich(
-                  TextSpan(
-                    text:
-                        '$sign'
-                        '${formatAmount(MoneyViewData(minor, currency: entry.amount.currency))}',
-                    children: [
-                      TextSpan(
-                        text: ' ${entry.amount.currency}',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: 0,
-                          color: SpendWiseColors.dim,
-                        ),
-                      ),
-                    ],
-                  ),
-                  maxLines: 1,
-                  softWrap: false,
-                  style: SpendWiseType.figure.copyWith(color: ink),
-                ),
               ),
             ),
           ),

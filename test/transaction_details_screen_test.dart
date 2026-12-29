@@ -5,6 +5,8 @@ import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
 import 'package:spendwise/features/transactions/transaction_details_screen.dart';
 
+import 'support/money.dart';
+
 /// Three of the defects fixed on this screen: the entry it was made from
 /// mislabelled a held debt as a borrowing, the third story was reachable
 /// only by picking one of the other two first, and deleting here dropped a
@@ -166,9 +168,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final amount = tester.widget<Text>(find.text('16,800 PKR'));
-    expect(amount.style?.color, SpendWiseColors.mine);
-    expect(amount.style?.color, isNot(SpendWiseColors.warning));
+    final amount = tester.widget<Text>(find.text(joined('PKR 16,800')));
+    expect(amount.textSpan?.style?.color, SpendWiseColors.mine);
+    expect(amount.textSpan?.style?.color, isNot(SpendWiseColors.warning));
   });
 
   testWidgets('deleting offers a working Undo', (tester) async {

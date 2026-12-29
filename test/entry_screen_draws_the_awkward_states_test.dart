@@ -4,6 +4,8 @@ import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
 import 'package:spendwise/features/transactions/transaction_details_screen.dart';
 
+import 'support/money.dart';
+
 /// The entry screen has one layout and six or seven states, and a layout is
 /// only worth anything if it survives all of them.
 ///
@@ -137,11 +139,10 @@ void main() {
     );
   });
 
-  testWidgets('an entry posted below the confidence threshold says so', (
-    tester,
-  ) async {
-    // 0.8 is the reconciler's own line: below it an entry is posted and
-    // marked rather than trusted. The screen drew it at full confidence.
+  testWidgets('an entry the reader was unsure of is asked about, in the '
+      'words it was read from', (tester) async {
+    // It used to say "Read at only 62%", a figure nobody can answer with, and
+    // kept the message that would answer it folded away at the foot.
     await pump(
       tester,
       entry(
@@ -158,9 +159,17 @@ void main() {
       ),
     );
 
-    expect(find.text('Read at only 62%. Is it right?'), findsOneWidget);
+    expect(find.text('Is this right?'), findsOneWidget);
+    expect(find.textContaining('62%'), findsNothing);
+    expect(find.text('Meridian Bank wrote'), findsOneWidget);
+    expect(find.textContaining('Debit PKR 1,150 a/c 7104'), findsOneWidget);
     expect(
-      find.textContaining('Counted in the month'),
+      find.text('Where this came from'),
+      findsNothing,
+      reason: 'it would only quote the same message again',
+    );
+    expect(
+      find.textContaining('Already counted'),
       findsOneWidget,
       reason: 'flagged is not the same as missing: the entry is in the ledger',
     );
@@ -276,7 +285,11 @@ void main() {
     );
 
     expect(find.text('21,925.00'), findsOneWidget, reason: 'before');
-    expect(find.text('−0.75 PKR'), findsOneWidget, reason: 'what moved');
+    expect(
+      find.text(joined('−PKR 0.75')),
+      findsOneWidget,
+      reason: 'what moved',
+    );
     expect(find.text('21,924.25'), findsOneWidget, reason: 'after');
     expect(
       find.text('21,925'),
