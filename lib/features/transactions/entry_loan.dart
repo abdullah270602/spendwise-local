@@ -53,18 +53,16 @@ class AttachedLoan extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: double.infinity,
-            // The date goes under a name it has no room beside.
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.end,
-              spacing: 12,
-              children: [
-                Text(debt.counterparty, style: SpendWiseType.row),
-                Text(_when, style: SpendWiseType.meta),
-              ],
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Expanded(
+                child: Text(debt.counterparty, style: SpendWiseType.row),
+              ),
+              const SizedBox(width: 12),
+              Text(_when, style: SpendWiseType.meta),
+            ],
           ),
           if (!_finished) ...[
             const SizedBox(height: 6),
