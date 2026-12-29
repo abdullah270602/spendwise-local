@@ -4,6 +4,7 @@ import '../../app/theme.dart';
 import '../../data/parser_health.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
+import '../../widgets/sheet.dart';
 import '../../widgets/spendwise_components.dart';
 import '../shell/spendwise_view_model.dart';
 
@@ -95,12 +96,9 @@ void _showSkipped(
   SourceCoverage source,
 ) {
   final alerts = viewModel.uiSkippedAlerts(packageName: source.packageName);
-  showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    useSafeArea: true,
-    builder: (sheetContext) => DraggableScrollableSheet(
+  showEntrySheet<void>(
+    context,
+    (sheetContext) => DraggableScrollableSheet(
       expand: false,
       initialChildSize: .8,
       maxChildSize: .95,

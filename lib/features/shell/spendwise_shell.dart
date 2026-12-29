@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../app/currencies.dart';
 import '../../app/theme.dart';
 import '../../widgets/glaze_kit.dart';
+import '../../widgets/sheet.dart';
 import '../accounts/wallet/accounts_wallet.dart';
 import '../accounts/wallet/wallet_kit.dart';
 import '../dashboard/dashboard_screen.dart';
@@ -239,12 +240,9 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
     setState(() => index = value);
   }
 
-  void _showManual(BuildContext context) => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    useSafeArea: true,
-    builder: (_) => ManualTransactionSheet(viewModel: widget.viewModel),
+  void _showManual(BuildContext context) => showEntrySheet<void>(
+    context,
+    (_) => ManualTransactionSheet(viewModel: widget.viewModel),
   );
 }
 

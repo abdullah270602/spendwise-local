@@ -8,6 +8,7 @@ import '../features/shell/spendwise_view_model.dart';
 import 'entry_mark.dart';
 import 'glaze_kit.dart';
 import 'shape_kit.dart';
+import 'sheet.dart';
 
 /// One way to choose a category, everywhere. Filing something is the most
 /// common correction in the app, so it opens as a searchable, grouped list
@@ -19,12 +20,9 @@ Future<String?> pickCategory(
   required SpendWiseViewModel viewModel,
   TransactionKind kind = TransactionKind.expense,
   String? current,
-}) => showModalBottomSheet<String>(
-  context: context,
-  isScrollControlled: true,
-  showDragHandle: true,
-  useSafeArea: true,
-  builder: (sheetContext) =>
+}) => showEntrySheet<String>(
+  context,
+  (sheetContext) =>
       _CategorySheet(viewModel: viewModel, kind: kind, current: current),
 );
 

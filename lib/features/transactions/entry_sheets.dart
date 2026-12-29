@@ -3,31 +3,18 @@ import 'package:intl/intl.dart';
 
 import '../../app/category_tones.dart';
 import '../../app/currencies.dart';
-import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../core/currency.dart';
 import '../../core/money.dart';
 import '../../widgets/entry_mark.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
+import '../../widgets/sheet.dart';
 import '../accounts/account_mark.dart';
 import '../shell/spendwise_view_model.dart';
 import 'manual_transaction_sheet.dart' show GroupedAmountFormatter;
 
-/// Raises a sheet that asks one question.
-Future<T?> showEntrySheet<T>(BuildContext context, WidgetBuilder builder) =>
-    showModalBottomSheet<T>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      useSafeArea: true,
-      sheetAnimationStyle: AnimationStyle(
-        duration: Motion.of(context, Motion.slow),
-        reverseDuration: Motion.of(context, Motion.base),
-        curve: Motion.curve,
-      ),
-      builder: builder,
-    );
+export '../../widgets/sheet.dart';
 
 /// What a change leaves behind: what happened, and the way back.
 SnackBar changeReceipt(String said, {required VoidCallback onUndo}) => SnackBar(

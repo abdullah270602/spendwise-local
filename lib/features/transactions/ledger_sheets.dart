@@ -7,6 +7,7 @@ import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
+import '../../widgets/sheet.dart';
 import '../shell/spendwise_view_model.dart';
 
 /// What the ledger is narrowed to. Everything null is not narrowed at all.
@@ -30,22 +31,13 @@ String kindWords(TransactionKind kind) => switch (kind) {
   TransactionKind.transfer => 'Transfers',
 };
 
-Future<T?> _sheet<T>(BuildContext context, WidgetBuilder builder) =>
-    showModalBottomSheet<T>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder: builder,
-    );
-
 /// Which month to show, or all of them: `month` is null for all. The future
 /// itself is null when the sheet was dismissed.
 Future<({DateTime? month})?> pickLedgerMonth(
   BuildContext context, {
   required DateTime? current,
   required DateTime first,
-}) => _sheet(context, (context) {
+}) => showEntrySheet(context, (context) {
   final now = DateTime.now();
   Widget cell(String label, {required DateTime? month}) {
     final selected = month == current;
@@ -140,7 +132,7 @@ Future<LedgerFilter?> pickLedgerFilter(
       viewModel.transactions.map((item) => item.category).toSet().toList()
         ..sort();
   final tones = viewModel.tonesFor(categories);
-  return _sheet(
+  return showEntrySheet(
     context,
     (context) => StatefulBuilder(
       builder: (context, refresh) {

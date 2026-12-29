@@ -11,6 +11,7 @@ import '../../core/money.dart';
 import '../../widgets/currency_kit.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
+import '../../widgets/sheet.dart';
 import '../shell/spendwise_view_model.dart';
 import '../transactions/entry_parts.dart' show Reveal;
 
@@ -62,13 +63,7 @@ Future<void> chooseSources(
 ) => _open(context, _SourcesSheet(viewModel: viewModel, account: account));
 
 Future<void> _open(BuildContext context, Widget sheet) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder: (_) => sheet,
-    );
+    showEntrySheet<void>(context, (_) => sheet);
 
 /// Asks, removes, and leaves an undo behind. True when the account has gone.
 Future<bool> removeAccount(
