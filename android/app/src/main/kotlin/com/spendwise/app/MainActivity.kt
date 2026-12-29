@@ -10,7 +10,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
-import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.Settings
 import android.view.WindowManager
