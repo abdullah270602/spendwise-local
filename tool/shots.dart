@@ -711,6 +711,17 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  shot('ledger-deletes', (tester, shot) async {
+    await tap(tester, find.byTooltip('Ledger'));
+    await tap(tester, find.text('Al-Fatah'));
+    await tap(tester, find.byTooltip('More'));
+    await tap(tester, find.text('Delete transaction'));
+    await tester.tap(find.text('Delete transaction').last);
+    await roll(tester, shot, [for (var ms = 16; ms <= 1000; ms += 64) ms]);
+    await tester.pumpAndSettle();
+    await shot.save('-done');
+  });
+
   shot('ledger-search', (tester, shot) async {
     await tap(tester, find.byTooltip('Ledger'));
     await tap(tester, find.byTooltip('Search the ledger'));
