@@ -152,6 +152,9 @@ class SpendWiseNotificationListenerService : NotificationListenerService() {
         @Volatile
         private var activeInstance: SpendWiseNotificationListenerService? = null
 
+        /** Whether Android is bound to it now, which a kept flag cannot say after a killed process. */
+        val isConnected: Boolean get() = activeInstance != null
+
         fun requestConfiguredSourcesSync(): Boolean {
             val listener = activeInstance ?: return false
             listener.syncActiveNotifications("source_configuration_changed")

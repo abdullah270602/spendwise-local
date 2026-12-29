@@ -14,6 +14,7 @@ import '../../widgets/category_picker.dart';
 import '../../widgets/chooser_kit.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
+import '../../widgets/sheet.dart';
 import '../accounts/account_mark.dart';
 import '../debts/debt_sheets.dart';
 import '../shell/spendwise_view_model.dart';
@@ -482,12 +483,9 @@ class _ManualTransactionSheetState extends State<ManualTransactionSheet> {
 
   Future<void> _pickAccount({required bool destination}) async {
     final current = destination ? toAccountId : accountId;
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder: (context) => SafeArea(
+    final picked = await showEntrySheet<String>(
+      context,
+      (context) => SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
           child: Column(

@@ -5,6 +5,7 @@ import '../../app/currencies.dart';
 import '../../app/theme.dart';
 import '../../platform/incoming_bridge.dart';
 import '../../widgets/glaze_kit.dart';
+import '../../widgets/sheet.dart';
 import '../accounts/wallet/accounts_wallet.dart';
 import '../accounts/wallet/wallet_kit.dart';
 import '../dashboard/dashboard_screen.dart';
@@ -280,12 +281,9 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
   }
 
   void _showManual(BuildContext context, {String? message}) =>
-      showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        useSafeArea: true,
-        builder: (_) => ManualTransactionSheet(
+      showEntrySheet<void>(
+        context,
+        (_) => ManualTransactionSheet(
           viewModel: widget.viewModel,
           message: message,
         ),

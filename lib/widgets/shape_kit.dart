@@ -343,7 +343,8 @@ class RegisterDay extends StatelessWidget {
   final String label;
   final String total;
 
-  /// What the total is in: it crossfades when this changes.
+  /// What the total is in: it crossfades when this changes, and when there is
+  /// first a total to show.
   final String turn;
 
   @override
@@ -369,7 +370,7 @@ class RegisterDay extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Turning(
-              turn: turn,
+              turn: (turn, total.isEmpty),
               rise: 0,
               child: total.isEmpty
                   ? const SizedBox.shrink()

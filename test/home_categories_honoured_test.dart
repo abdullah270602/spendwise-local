@@ -50,7 +50,7 @@ void main() {
   int rowsOn(WidgetTester tester) =>
       tester.widgetList<CategoryRow>(find.byType(CategoryRow)).length;
 
-  testWidgets('the tray scan sits low and centred when Home is quiet', (
+  testWidgets('the last alert sits low and centred when Home is quiet', (
     tester,
   ) async {
     // It is the one control on Home a person reaches for repeatedly, and it
@@ -60,7 +60,7 @@ void main() {
 
     final button = tester.getRect(
       find.ancestor(
-        of: find.text('Missing something? Scan'),
+        of: find.text('No alert yet'),
         matching: find.byType(InkWell),
       ),
     );
@@ -88,7 +88,7 @@ void main() {
     // button is genuinely below it rather than pinned -- exactly the
     // behaviour asked for. Reach it the way a person would.
     await tester.scrollUntilVisible(
-      find.text('Missing something? Scan'),
+      find.text('No alert yet'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
@@ -96,7 +96,7 @@ void main() {
 
     final button = tester.getRect(
       find.ancestor(
-        of: find.text('Missing something? Scan'),
+        of: find.text('No alert yet'),
         matching: find.byType(InkWell),
       ),
     );

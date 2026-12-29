@@ -26,7 +26,8 @@ import 'support/three_currencies.dart';
 /// where it stood. Nothing here may differ from it. A deliberate change to one
 /// of these screens writes it again with `--update-goldens`; a change about
 /// currencies never does. The Ledger's six were written again when its balance
-/// was taken off and In and Out took its place; nothing else was.
+/// was taken off and In and Out took its place, and again when a day began to
+/// say what went out on it and a search what each month cost; nothing else was.
 void main() {
   final kept = File('test/support/one_currency.txt');
   final now = <String>[];
@@ -142,8 +143,13 @@ void main() {
     testWidgets('the ledger, at $text', (tester) async {
       await open(
         tester,
-        (model) =>
-            LedgerScreen(viewModel: model, decisions: 2, onOpenReview: () {}),
+        (model) => LedgerScreen(
+          viewModel: model,
+          decisions: 2,
+          onOpenReview: () {},
+          // The last of the month is not to be Yesterday on the first.
+          now: () => DateTime(DateTime.now().year, DateTime.now().month, 15),
+        ),
       );
       await tap(tester, find.byTooltip('Previous month'));
       look(tester, 'ledger $text');

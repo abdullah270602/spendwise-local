@@ -13,6 +13,7 @@ import '../../widgets/category_picker.dart';
 import '../../widgets/entry_mark.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
+import '../../widgets/sheet.dart';
 import '../accounts/account_mark.dart';
 import '../accounts/account_sheets.dart' show addAccount;
 import '../capture/capture_state.dart';
@@ -529,12 +530,9 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
     if (items.isEmpty) return;
     final marks = EntryMarks(widget.viewModel);
     final tones = widget.viewModel.tonesFor(items.map((item) => item.category));
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder: (sheetContext) => DraggableScrollableSheet(
+    showEntrySheet<void>(
+      context,
+      (sheetContext) => DraggableScrollableSheet(
         expand: false,
         initialChildSize: .7,
         maxChildSize: .92,
@@ -640,12 +638,9 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
       packageName: rule.alertPackage,
       onlyUnresolved: true,
     );
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder: (sheetContext) => DraggableScrollableSheet(
+    showEntrySheet<void>(
+      context,
+      (sheetContext) => DraggableScrollableSheet(
         expand: false,
         initialChildSize: .78,
         maxChildSize: .94,
@@ -790,11 +785,9 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
       // Added for this, so it is the answer. None if they thought better.
       return own().firstOrNull?.id;
     }
-    return showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder: (sheetContext) => SafeArea(
+    return showEntrySheet<String>(
+      context,
+      (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -833,11 +826,9 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
     );
   }
 
-  Future<bool?> _offerAccount() => showModalBottomSheet<bool>(
-    context: context,
-    showDragHandle: true,
-    useSafeArea: true,
-    builder: (sheetContext) => SafeArea(
+  Future<bool?> _offerAccount() => showEntrySheet<bool>(
+    context,
+    (sheetContext) => SafeArea(
       top: false,
       minimum: const EdgeInsets.fromLTRB(
         SpendWiseTheme.gutter,

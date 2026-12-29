@@ -29,6 +29,7 @@ class LedgerSummary extends StatelessWidget {
     required this.flows,
     required this.reading,
     required this.onTurn,
+    this.from,
     this.review,
   });
 
@@ -41,6 +42,9 @@ class LedgerSummary extends StatelessWidget {
   /// The one being read, which is one of them.
   final String reading;
   final ValueChanged<String> onTurn;
+
+  /// What was last read here, where the figures are to count on from it.
+  final CurrencyFlow? from;
   final Widget? review;
 
   @override
@@ -111,10 +115,11 @@ class LedgerSummary extends StatelessWidget {
   }
 
   Widget _figures(CurrencyFlow flow, {required bool large}) {
+    final before = from?.currency == flow.currency ? from : null;
     final ways = [
-      for (final (word, minor, color) in [
-        ('In', flow.inMinor, SpendWiseColors.keep),
-        ('Out', flow.outMinor, SpendWiseColors.fg),
+      for (final (word, minor, was, color) in [
+        ('In', flow.inMinor, before?.inMinor, SpendWiseColors.keep),
+        ('Out', flow.outMinor, before?.outMinor, SpendWiseColors.fg),
       ])
         (
           word: Text(word, style: SpendWiseType.eyebrow),
@@ -122,6 +127,7 @@ class LedgerSummary extends StatelessWidget {
             viewModel: viewModel,
             word: word,
             money: MoneyViewData(minor, currency: flow.currency),
+            from: was,
             color: minor == 0 ? SpendWiseColors.dim : color,
             said: flows.length > 1,
             snug: !large,
@@ -188,6 +194,7 @@ class _Figure extends StatelessWidget {
     required this.viewModel,
     required this.word,
     required this.money,
+    required this.from,
     required this.color,
     required this.said,
     required this.snug,
@@ -196,6 +203,9 @@ class _Figure extends StatelessWidget {
   final SpendWiseViewModel viewModel;
   final String word;
   final MoneyViewData money;
+
+  /// Where it counts from when it is first shown, or null to stand at once.
+  final int? from;
   final Color color;
 
   /// Whether a screen reader is told the currency even when it is the home one.
@@ -217,13 +227,17 @@ class _Figure extends StatelessWidget {
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerLeft,
         child: TweenAnimationBuilder<int>(
-          tween: IntTween(end: money.minorUnits),
+          tween: IntTween(begin: from, end: money.minorUnits),
           duration: Motion.of(context, Motion.slow),
           curve: Motion.curve,
           builder: (context, minor, _) => Text.rich(
             figureSpan(
               viewModel.wordsFor(
-                MoneyViewData(minor, currency: money.currency),
+                MoneyViewData(
+                  // Between two whole amounts it passes through whole ones.
+                  money.minorUnits % 100 == 0 ? minor ~/ 100 * 100 : minor,
+                  currency: money.currency,
+                ),
               ),
               style: SpendWiseType.amount.copyWith(fontSize: 24, color: color),
             ),

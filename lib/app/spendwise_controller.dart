@@ -31,17 +31,27 @@ final class SpendWiseController extends ChangeNotifier
         SpendWiseAdvancedViewModel,
         CategoryLessonSource,
         EntryGuessSource,
-        CurrencySource,
-        QuietPreferences {
+        QuietLedger,
+        CaptureHealthSource,
+        CurrencySource {
   SpendWiseController._(this._ledger, this._bridge, this._snapshot);
 
   @visibleForTesting
-  factory SpendWiseController.forTests(LocalLedger ledger) =>
-      SpendWiseController._(
-        ledger,
-        const NotificationBridge(),
-        ledger.snapshot(),
-      );
+  /// [reopen] is what is opened once everything was erased.
+  factory SpendWiseController.forTests(
+    LocalLedger ledger, {
+    Future<LocalLedger> Function()? reopen,
+  }) {
+    final controller = SpendWiseController._(
+      ledger,
+      const NotificationBridge(),
+      ledger.snapshot(),
+    );
+    if (reopen != null) controller._reopen = reopen;
+    return controller;
+  }
+
+  Future<LocalLedger> Function() _reopen = LocalLedger.open;
 
   LocalLedger _ledger;
   final NotificationBridge _bridge;
@@ -675,6 +685,26 @@ final class SpendWiseController extends ChangeNotifier
   }
 
   @override
+  CaptureHealth? get captureHealth => switch (_ingestionHealth) {
+    final it? => (connected: it.listenerConnected, lastAlert: it.lastCaptureAt),
+    _ => null,
+  };
+
+  @override
+  Future<void> checkCapture() async {
+    final before = (captureHealth, _notificationAccess);
+    try {
+      _notificationAccess = await _bridge.hasAccess();
+      _ingestionHealth = await _bridge.health();
+    } on MissingPluginException {
+      return;
+    } on PlatformException {
+      return;
+    }
+    if (before != (captureHealth, _notificationAccess)) notifyListeners();
+  }
+
+  @override
   Future<void> requestNotificationAccess() => _bridge.openAccessSettings();
 
   @override
@@ -961,6 +991,24 @@ final class SpendWiseController extends ChangeNotifier
   Future<void> deleteTransaction(String id) async {
     _ledger.deleteTransaction(id);
     _reload();
+  }
+
+  @override
+  VoidCallback deleteQuietly(String id) {
+    _ledger.deleteTransaction(id);
+    return _reload;
+  }
+
+  @override
+  Object get book => _ledger;
+
+  @override
+  void keepQuietly(String key, String value, {required Object book}) {
+    // Somebody who has just erased everything is not to find any of it kept.
+    if (!identical(book, _ledger) || !onboardingComplete) return;
+    if (_ledger.viewPreference(key) != value) {
+      _ledger.setViewPreference(key, value);
+    }
   }
 
   @override
@@ -1570,15 +1618,6 @@ final class SpendWiseController extends ChangeNotifier
     key == 'home_currency' ? _reload() : notifyListeners();
   }
 
-  /// Stored and not announced. Announcing draws the whole app again and works
-  /// the home screen widget out, which is wrong for a choice only the widget
-  /// that made it reads.
-  @override
-  void keepViewPreference(String key, String value) {
-    if (_ledger.viewPreference(key) == value) return;
-    _ledger.setViewPreference(key, value);
-  }
-
   @override
   Future<void> exportData() async {
     final buffer = StringBuffer(
@@ -1613,7 +1652,7 @@ final class SpendWiseController extends ChangeNotifier
   Future<void> eraseAllData() async {
     await _bridge.clear();
     await _ledger.wipe();
-    _ledger = await LocalLedger.open();
+    _ledger = await _reopen();
     _nativeSources = const [];
     _homePeriodCache = null;
     _reload();

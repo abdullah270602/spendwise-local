@@ -115,8 +115,16 @@ void main() {
     return ledger;
   }
 
-  Color? ink(WidgetTester tester, String figure) =>
-      tester.widget<Text>(find.text(joined(figure))).textSpan!.style!.color;
+  Color? ink(WidgetTester tester, String figure) => tester
+      .widget<Text>(
+        find.descendant(
+          of: find.byType(RegisterRow),
+          matching: find.text(joined(figure)),
+        ),
+      )
+      .textSpan!
+      .style!
+      .color;
 
   Future<void> read(WidgetTester tester, String code) async {
     await tester.tap(
@@ -154,7 +162,11 @@ void main() {
     await read(tester, 'USD');
     expect(find.bySemanticsLabel('In, 1,200 US dollars'), findsOneWidget);
     expect(find.bySemanticsLabel('Out, 15 US dollars'), findsOneWidget);
-    expect(find.text(joined('+USD 1,185')), findsOneWidget, reason: 'the day');
+    expect(
+      find.text(joined('−USD 15')),
+      findsNWidgets(2),
+      reason: 'the row, and the day: what went out, not what came in',
+    );
     expect(find.text('−8,500'), findsNothing);
     expect(ink(tester, '−8,000'), SpendWiseColors.dim);
     expect(ink(tester, '−USD 15'), SpendWiseColors.fg);
@@ -204,7 +216,7 @@ void main() {
     expect(find.byType(CurrencyToggle), findsNothing);
     await tester.tap(find.byTooltip('Next month'));
     await tester.pumpAndSettle();
-    expect(find.text(joined('+USD 1,185')), findsOneWidget);
+    expect(find.text(joined('−USD 15')), findsNWidgets(2));
   });
 
   testWidgets('with less motion it turns at once', (tester) async {

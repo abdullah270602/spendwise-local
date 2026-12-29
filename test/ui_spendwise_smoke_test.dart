@@ -182,7 +182,7 @@ void main() {
     // The answer is only up for a few seconds, so the coins land first.
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Missing something? Scan'));
+    await tester.tap(find.text('No alert yet'));
     await tester.pumpAndSettle();
 
     expect(model.trayScans, 1);

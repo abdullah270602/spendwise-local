@@ -672,13 +672,6 @@ abstract class CategoryLessonSource {
   bool filesItself(String merchant);
 }
 
-/// A view model that can keep a view choice without telling anybody.
-///
-/// Its own interface for the reason [CategoryLessonSource] is.
-abstract class QuietPreferences {
-  void keepViewPreference(String key, String value);
-}
-
 /// A view model that can say what a new entry probably is.
 ///
 /// Its own interface for the reason [CategoryLessonSource] is.
@@ -720,6 +713,35 @@ class MessageReading {
 
   /// The day written in it.
   final DateTime? at;
+}
+
+/// What Android says about whether alerts can reach the app.
+typedef CaptureHealth = ({bool connected, DateTime? lastAlert});
+
+/// A view model that knows that.
+///
+/// Its own interface for the reason [CategoryLessonSource] is.
+abstract class CaptureHealthSource {
+  /// Null until Android has answered.
+  CaptureHealth? get captureHealth;
+
+  /// Asks it again.
+  Future<void> checkCapture();
+}
+
+/// A view model that can keep a thing now and leave the screens as they are.
+///
+/// Its own interface for the reason [CategoryLessonSource] is.
+abstract class QuietLedger {
+  /// Deletes [id] at once, and hands back what tells the screens.
+  VoidCallback deleteQuietly(String id);
+
+  /// The ledger that is open. It is another one once everything was erased.
+  Object get book;
+
+  /// Keeps a view preference that nothing on the screen is drawn from. What was
+  /// seen of another [book] than the open one is not kept in this one.
+  void keepQuietly(String key, String value, {required Object book});
 }
 
 /// Undoes the change that handed it back.
@@ -963,6 +985,30 @@ extension SpendWiseAdvancedAccess on SpendWiseViewModel {
       Future.error(
         UnsupportedError('Notification tray recovery is not available'),
       );
+
+  /// Deletes [id], and hands back what tells the screens, for one that has to
+  /// close first. Where that cannot wait they are told at once.
+  Future<VoidCallback> uiDeleteQuietly(String id) async {
+    if (this case final QuietLedger ledger) return ledger.deleteQuietly(id);
+    await deleteTransaction(id);
+    return () {};
+  }
+
+  CaptureHealth? get uiCaptureHealth => switch (this) {
+    final CaptureHealthSource source => source.captureHealth,
+    _ => (connected: true, lastAlert: null),
+  };
+
+  Future<void> uiCheckCapture() async {
+    if (this case final CaptureHealthSource source) await source.checkCapture();
+  }
+
+  /// The ledger that is open, or this where there is only ever one.
+  Object get uiBook => switch (this) {
+    final QuietLedger ledger => ledger.book,
+    _ => this,
+  };
+
   List<AlertViewData> uiAlerts({
     String? packageName,
     bool onlyUnresolved = true,
@@ -1116,10 +1162,10 @@ extension SpendWiseAdvancedAccess on SpendWiseViewModel {
 
   /// For a choice that nothing draws but the widget that made it.
   void uiKeepViewPreference(String key, String value) {
-    final model = this;
-    model is QuietPreferences
-        ? (model as QuietPreferences).keepViewPreference(key, value)
-        : uiSetViewPreference(key, value);
+    if (this case final QuietLedger ledger) {
+      return ledger.keepQuietly(key, value, book: ledger.book);
+    }
+    uiSetViewPreference(key, value);
   }
 
   void uiDismissError() => _advanced?.dismissError();

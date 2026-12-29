@@ -107,7 +107,13 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: SpendWiseTheme.dark,
-        home: Scaffold(body: LedgerScreen(viewModel: fixture)),
+        home: Scaffold(
+          body: LedgerScreen(
+            viewModel: fixture,
+            // Later than its last two days, which are called what they are.
+            now: () => DateTime.now().add(const Duration(days: 3)),
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();

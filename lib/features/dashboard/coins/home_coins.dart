@@ -14,6 +14,7 @@ import '../../../widgets/shape_kit.dart';
 import '../month_trail.dart';
 import '../month_view.dart';
 import 'coin_kit.dart';
+import 'home_stood.dart';
 import 'month_coins.dart';
 
 /// The month in coins. Everything that came in is twenty of them: some are
@@ -53,15 +54,45 @@ class HomeCoins extends StatefulWidget {
 class HomeCoinsState extends State<HomeCoins> {
   int? _day;
 
+  /// What the figures said when this was last looked at. They say it until the
+  /// coins begin to move, and then count from it together with them.
+  MonthSum? _was;
+  bool _opened = false;
+
   /// The evening under the finger, or null for now.
   @visibleForTesting
   int? get day => _day;
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (Motion.reduced(context) || CoinShaders.failed.value) {
+      _was = null;
+    } else if (!_opened) {
+      final was = HomeStood.of(widget.view)?.sum;
+      if (was != null && widget.view.sharedBy(was) == widget.view.hasShare) {
+        _was = was;
+      }
+    }
+    _opened = true;
+  }
+
+  @override
+  void didUpdateWidget(HomeCoins oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final now = widget.view, was = oldWidget.view;
+    if (now.figures.currency != was.figures.currency ||
+        now.stretch != was.stretch ||
+        now.hasShare != was.hasShare) {
+      _was = null;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final view = widget.view;
     if (_day != null && _day! >= view.trail.length) _day = null;
-    final at = view.on(_day);
+    final at = _was ?? view.on(_day);
     final left = view.leftOf(at);
     final held = _day != null;
     final on = held ? dayName(view.trail[_day!].day) : widget.name;
@@ -115,7 +146,15 @@ class HomeCoinsState extends State<HomeCoins> {
         CoinTable(
           view: view,
           gutter: widget.gutter,
-          onDay: widget.touch ? (day) => setState(() => _day = day) : null,
+          onDay: widget.touch
+              ? (day) => setState(() {
+                  _day = day;
+                  _was = null;
+                })
+              : null,
+          onMove: () {
+            if (_was != null) setState(() => _was = null);
+          },
           captions: Padding(
             padding: side,
             child: Turning(
@@ -143,7 +182,7 @@ class HomeCoinsState extends State<HomeCoins> {
                             ],
                           )
                         : _caption(aside),
-                  view.hasShare && view.figures.spent > 0
+                  view.hasShare && math.max(view.figures.spent, at.spent) > 0
                       ? _caption(
                           'Gone',
                           minor: at.spent,
@@ -305,6 +344,7 @@ class CoinTable extends StatefulWidget {
     required this.captions,
     required this.gutter,
     this.onDay,
+    this.onMove,
   });
 
   final MonthView view;
@@ -315,17 +355,16 @@ class CoinTable extends StatefulWidget {
   /// the coins are a picture.
   final ValueChanged<int?>? onDay;
 
+  /// Told when the coins stop waiting to be looked at and begin.
+  final VoidCallback? onMove;
+
   @override
   State<CoinTable> createState() => CoinTableState();
 }
 
 class CoinTableState extends State<CoinTable>
     with SingleTickerProviderStateMixin {
-  /// How each month stood when it was last on screen, so that coming back
-  /// moves only what has changed since.
-  static final _seen = Expando<Map<Object, Evening>>();
-
-  Object get _which => (widget.view.figures.currency, widget.view.figures.from);
+  late final AppLifecycleListener _app;
 
   late final _clock = CoinClock(this, _step);
   late MonthCoins _whole = MonthCoins(widget.view);
@@ -418,6 +457,13 @@ class CoinTableState extends State<CoinTable>
     CoinShaders.load();
     CoinShaders.ready.addListener(_begin);
     CoinShaders.failed.addListener(_begin);
+    // Android may close the app from here without another word.
+    _app = AppLifecycleListener(
+      onHide: () {
+        _remember();
+        HomeStood.keep(widget.view);
+      },
+    );
     _spot = _last.toDouble();
     _third = widget.view.asideName == null ? 0 : 1;
   }
@@ -435,16 +481,16 @@ class CoinTableState extends State<CoinTable>
       _settle();
     } else if (CoinShaders.ready.value != null) {
       _started = true;
-      final memory = widget.view.memory;
-      final seen = memory == null ? null : _seen[memory]?[_which];
+      final seen = HomeStood.of(widget.view)?.coins;
       _tell(seen ?? nothing);
       if (seen != null) {
         // Nothing need have changed: the light crosses the coins, and that is
-        // all.
+        // all. The whole app opening takes longer to look at than a page.
         _pace = .7;
-        _hold = .22;
+        _hold = HomeStood.shownBefore(widget.view) ? .22 : .5;
         _lamp = 1.1;
       }
+      HomeStood.showing(widget.view);
       _tall = _reach();
       _clock.wake();
     }
@@ -476,6 +522,8 @@ class CoinTableState extends State<CoinTable>
   void dispose() {
     CoinShaders.ready.removeListener(_begin);
     CoinShaders.failed.removeListener(_begin);
+    _app.dispose();
+    _remember();
     _clock.dispose();
     super.dispose();
   }
@@ -484,16 +532,27 @@ class CoinTableState extends State<CoinTable>
       ? _settle()
       : _clock.wake();
 
+  /// Whether every coin is where it is going, so that all of it was seen.
+  bool get _still =>
+      _started &&
+      _hold <= 0 &&
+      _cursor == _goal &&
+      _month.moves.indexed.every((it) => it.$2.at == (it.$1 < _goal ? 1 : 0));
+
+  /// Keeps how this stands as what was last seen. Something that was only half
+  /// told is not kept, and is told again.
   void _remember() {
-    if (widget.view.memory case final memory? when _whole.evenings.isNotEmpty) {
-      (_seen[memory] ??= {})[_which] = _whole.evenings.last;
+    final view = widget.view;
+    if (view.memory == null || _pending != null || _whole.evenings.isEmpty) {
+      return;
     }
+    if ((_telling || _day == null) && !_still) return;
+    HomeStood(view.stretch, view.on(null), _whole.evenings.last).keepFor(view);
   }
 
   /// Moves only the coins that stand differently now than they did.
   void _tell(Evening from) {
     final to = _evening;
-    _remember();
     _toldDay = _day ?? _last;
     if ((from.left, from.aside, from.gone) == (to.left, to.aside, to.gone)) {
       return _stand();
@@ -549,6 +608,8 @@ class CoinTableState extends State<CoinTable>
     if (_pending case final next?) _whole = next;
     _pending = null;
     _turned = false;
+    _hold = 0;
+    widget.onMove?.call();
     if (_day != null && _day! > _last) _day = null;
     _toldDay = _day ?? _last;
     _stand();
@@ -578,7 +639,9 @@ class CoinTableState extends State<CoinTable>
     }
     final before = _goal;
     _aim();
-    return _goal != before;
+    if (_goal != before) return true;
+    _remember();
+    return false;
   }
 
   /// The tallest thing the camera has to take in.
@@ -622,6 +685,7 @@ class CoinTableState extends State<CoinTable>
     if (_hold > 0) {
       _hold = _hurried ? 0 : _hold - dt;
       moving = true;
+      if (_hold <= 0) widget.onMove?.call();
     } else if (_cursor != _goal) {
       moving = true;
       var wait = _stagger, until = _goal;
@@ -738,6 +802,13 @@ class CoinTableState extends State<CoinTable>
     final (lean, speed) = spring(_sway, _swaySpeed, 0, 260, 15);
     _sway = lean;
     _swaySpeed = speed;
+    // Newer figures wait for the coins, and not for the light to leave them.
+    if (_pending != null &&
+        _day == null &&
+        _still &&
+        _month.moves.every((move) => move.rested >= .5)) {
+      return _next();
+    }
     return moving || _next();
   }
 

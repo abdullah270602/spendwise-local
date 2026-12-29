@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/ground.dart';
 import '../../app/theme.dart';
 import '../../widgets/glaze_kit.dart';
+import '../../widgets/sheet.dart';
 import '../shell/spendwise_view_model.dart';
 import 'wallet/banknote.dart';
 import 'wallet/card_tint.dart';
@@ -272,13 +273,9 @@ Future<void> chooseAccountIcon(
     for (final app in viewModel.sources)
       if (app.iconPng != null) app,
   ];
-  final picked = await showModalBottomSheet<String>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    useSafeArea: true,
-    builder: (context) =>
-        _IconSheet(account: account, apps: apps, current: current),
+  final picked = await showEntrySheet<String>(
+    context,
+    (context) => _IconSheet(account: account, apps: apps, current: current),
   );
   if (picked != null) {
     viewModel.uiSetViewPreference('account_icon_${account.id}', picked);
