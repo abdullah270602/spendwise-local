@@ -121,10 +121,11 @@ class EntryFlight extends ChangeNotifier implements Pulled {
   double get _cleared => _clear.at.clamp(0.0, 1.0);
 
   /// How much of the list is hidden. A long pull lets a little of it through,
-  /// once the page is out of its way.
+  /// once the page is out of its way; one that only fades stays in the way.
   double get ground => still || settled.value
       ? 0
-      : _in(0, .3, near) * (1 - .35 * _in(.7, 1, _cleared));
+      : _in(0, .3, near) *
+            (_cargo == null ? 1 : 1 - .35 * _in(.7, 1, _cleared));
 
   /// How plainly the page is there, but for what is carried.
   double get page => settled.value
@@ -132,7 +133,7 @@ class EntryFlight extends ChangeNotifier implements Pulled {
       : still
       ? near
       : _cargo == null
-      ? _in(.1, .7, near) * (1 - .3 * _cleared)
+      ? _in(.25, .8, near) * (1 - .3 * _cleared)
       : _in(.5, .92, near) * (1 - _in(0, .85, _cleared));
 
   /// Where the page is drawn: hung from its icon, so that nothing on it is
