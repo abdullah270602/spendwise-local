@@ -210,6 +210,58 @@ void main() {
     expect(net(debt), 15000);
   });
 
+  test('an entry that turned round while it was out counts its new way', () {
+    void turn(String id) {
+      final item = ledger.snapshot().transactions.firstWhere(
+        (it) => it.id == id,
+      );
+      ledger.updateTransaction(
+        id: id,
+        kind: domain.TransactionKind.income,
+        amountMinor: item.amount.minorUnits,
+        occurredAt: item.occurredAt,
+        accountId: bank,
+        description: item.description!,
+      );
+    }
+
+    final first = out(10000);
+    final debt = lend(first);
+    ledger.settleDebt(debtId: debt, amountMinor: 100000);
+    final second = out(5000, 2);
+    join(debt, second);
+    expect(net(debt), 14000);
+
+    ledger.leaveDebt(second);
+    turn(second);
+    join(debt, second);
+    expect(net(debt), 4000);
+
+    ledger.leaveDebt(first);
+    turn(first);
+    join(debt, first);
+    expect(net(debt), -16000);
+  });
+
+  test('part of an entry stays a part, when loans are joined', () {
+    final a = lend(out(10000), 'Sana');
+    ledger.settleDebt(
+      debtId: a,
+      amountMinor: 300000,
+      transactionId: into(5000, 2),
+    );
+    final b = lend(out(2000, 3), 'Sana A');
+    expect((net(a), net(b)), (7000, 2000));
+    ledger.mergeDebts(from: a, into: b);
+    expect(net(b), 9000);
+    ledger.settleDebt(
+      debtId: b,
+      amountMinor: 100000,
+      transactionId: into(5000, 4),
+    );
+    expect(net(b), 8000);
+  });
+
   test('an entry in one loan cannot be put in another', () {
     final debt = lend(out(10000));
     final other = out(100);

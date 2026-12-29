@@ -2409,24 +2409,41 @@ final class LocalLedger {
     if (item.debtId != null) {
       throw const FormatException('This entry already belongs to a loan.');
     }
-    final figure =
-        amountMinor ?? item.amountIn(existing.currency)?.minorUnits.abs();
-    if (figure == null || figure <= 0) {
-      throw FormatException('This loan is in ${existing.currency}.');
-    }
-    final out = item.kind == TransactionKind.expense;
+    final whole = item.amountIn(existing.currency)?.minorUnits.abs();
+    final figure = amountMinor ?? whole;
+    final way = item.kind == TransactionKind.expense ? 1 : 0;
     _atOnce(() {
       if (!existing.isTotal) _dropDeadLinks(debtId);
       // The entry a loan began with, or one that was taken out again, already
       // has its place in it.
+      final began =
+          existing.isTotal && existing.openingTransactionId == item.id;
       final known =
-          (existing.isTotal && existing.openingTransactionId == item.id) ||
+          began ||
           _db.select(
             'SELECT 1 FROM debt_settlements '
             'WHERE debt_id = ? AND transaction_id = ?',
             [debtId, item.id],
           ).isNotEmpty;
-      if (!known) {
+      if (known) {
+        // It may have been made income, or spending, while it was out.
+        _nameEveryWay(debtId);
+        if (began) {
+          _db.execute('UPDATE debts SET direction = ? WHERE id = ?', [
+            way == 1 ? 'lent' : 'borrowed',
+            debtId,
+          ]);
+        } else {
+          _db.execute(
+            'UPDATE debt_settlements SET went_out = went_out - went_out % 2 '
+            '+ ? WHERE debt_id = ? AND transaction_id = ?',
+            [way, debtId, item.id],
+          );
+        }
+      } else {
+        if (figure == null || figure <= 0) {
+          throw FormatException('This loan is in ${existing.currency}.');
+        }
         _db.execute(
           'INSERT INTO debt_settlements(id,debt_id,transaction_id,amount_minor,'
           'settled_at,went_out) VALUES (?,?,?,?,?,?)',
@@ -2436,11 +2453,11 @@ final class LocalLedger {
             item.id,
             figure,
             item.occurredAt.toUtc().millisecondsSinceEpoch,
-            out ? 1 : 0,
+            figure == whole ? way : way + 2,
           ],
         );
       }
-      final story = out ? DebtKind.lent : DebtKind.borrowed;
+      final story = way == 1 ? DebtKind.lent : DebtKind.borrowed;
       _db.execute(
         'UPDATE transactions SET debt_id = ?, category_id = ?, category = ?, '
         'needs_review = 0, locked = 1 WHERE id = ?',
@@ -2492,9 +2509,9 @@ final class LocalLedger {
     _atOnce(() {
       for (final loan in [leaves, stays]) {
         if (!loan.isTotal) _dropDeadLinks(loan.id);
+        _nameEveryWay(loan.id);
       }
       final row = _db.select('SELECT * FROM debts WHERE id = ?', [from]).first;
-      final lent = row['direction'] == 'lent';
       _db.execute(
         'INSERT INTO debt_settlements(id,debt_id,transaction_id,amount_minor,'
         'settled_at,went_out) VALUES (?,?,?,?,?,?)',
@@ -2504,14 +2521,13 @@ final class LocalLedger {
           row['opening_transaction_id'],
           row['principal_minor'],
           row['opened_at'],
-          lent ? 1 : 0,
+          row['direction'] == 'lent' ? 3 : 2,
         ],
       );
-      _db.execute(
-        'UPDATE debt_settlements SET debt_id = ?, '
-        'went_out = COALESCE(went_out, ?) WHERE debt_id = ?',
-        [into, lent ? 0 : 1, from],
-      );
+      _db.execute('UPDATE debt_settlements SET debt_id = ? WHERE debt_id = ?', [
+        into,
+        from,
+      ]);
       _db.execute('UPDATE transactions SET debt_id = ? WHERE debt_id = ?', [
         into,
         from,
@@ -2546,6 +2562,15 @@ final class LocalLedger {
       [debtId, debtId],
     );
   }
+
+  /// Writes the direction onto repayments that took it from their loan, which
+  /// is about to stop being the one that says it. Their amounts stand.
+  void _nameEveryWay(String debtId) => _db.execute(
+    'UPDATE debt_settlements SET went_out = (SELECT CASE d.direction '
+    "WHEN 'lent' THEN 2 ELSE 3 END FROM debts d WHERE d.id = debt_id) "
+    'WHERE debt_id = ? AND went_out IS NULL',
+    [debtId],
+  );
 
   void _atOnce(void Function() work) {
     _db.execute('SAVEPOINT at_once');
@@ -2652,8 +2677,8 @@ final class LocalLedger {
         FROM debts d
         UNION ALL
         SELECT s.debt_id, d.currency, s.amount_minor, s.settled_at,
-          s.transaction_id, COALESCE(s.went_out, d.direction != 'lent'),
-          s.went_out IS NULL
+          s.transaction_id, COALESCE(s.went_out % 2, d.direction != 'lent'),
+          COALESCE(s.went_out > 1, 1)
         FROM debt_settlements s JOIN debts d ON d.id = s.debt_id
       ) part
       LEFT JOIN transactions t ON t.id = part.transaction_id
