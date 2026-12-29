@@ -22,6 +22,8 @@ class HelpProse extends StatelessWidget {
   );
 }
 
+/// A part of the page, and never larger than the name of the page itself. The
+/// space over it is what a fast thumb finds it by.
 class HelpHeading extends StatelessWidget {
   const HelpHeading(this.text, {super.key});
 
@@ -32,7 +34,7 @@ class HelpHeading extends StatelessWidget {
     padding: const EdgeInsets.only(top: 20, bottom: 10),
     child: Semantics(
       header: true,
-      child: Text(text, style: SpendWiseType.title),
+      child: Text(text, style: SpendWiseType.lead),
     ),
   );
 }

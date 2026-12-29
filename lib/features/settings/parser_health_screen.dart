@@ -45,7 +45,7 @@ class ParserHealthScreen extends StatelessWidget {
             Text(
               'Nothing has been captured yet. Once an app you have enabled '
               'posts an alert, it will be counted here.',
-              style: Theme.of(context).textTheme.bodyMedium,
+              style: SpendWiseType.body,
             ),
           for (final source in withTraffic) ...[
             _SourceCard(

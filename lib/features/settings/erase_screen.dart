@@ -174,7 +174,7 @@ class _EraseScreenState extends State<EraseScreen> {
   );
 
   List<Widget> _pinGate() => [
-    const Text('First, your PIN', style: SpendWiseType.statement),
+    const Text('First, your PIN', style: SpendWiseType.lead),
     const SizedBox(height: 12),
     Text(
       'Erasing cannot be undone once it runs, so it asks for the PIN rather '
@@ -196,7 +196,7 @@ class _EraseScreenState extends State<EraseScreen> {
   ];
 
   List<Widget> _confirmGate() => [
-    const Text('Everything goes.', style: SpendWiseType.statement),
+    const Text('Everything goes.', style: SpendWiseType.lead),
     const SizedBox(height: 12),
     Text(
       'Every account, every transaction, every alert kept as evidence, the '

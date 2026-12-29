@@ -519,13 +519,14 @@ class _Name extends StatelessWidget {
         textCapitalization: TextCapitalization.words,
         autocorrect: false,
         onChanged: (_) => onChanged(),
-        decoration: const InputDecoration(
+        decoration: InputDecoration(
           labelText: 'Your name(s)',
           // The example shows how banks shout, and shows the comma
           // convention -- but showing a convention is not stating it, and
           // anyone with a second name variant has to be told, not hinted at.
           helperText: 'Several? Use commas.',
           helperMaxLines: 2,
+          helperStyle: SpendWiseType.meta,
           hintText: 'AMINA R KHAN, A KHAN',
         ),
       ),
