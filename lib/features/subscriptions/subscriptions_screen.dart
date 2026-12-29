@@ -782,13 +782,40 @@ class SubscriptionsEmpty extends StatelessWidget {
   const SubscriptionsEmpty({super.key});
 
   @override
-  Widget build(BuildContext context) => const SingleChildScrollView(
-    child: RestState(
-      headline: 'No subscriptions found yet.',
-      detail:
-          'They are found from payments that come round at a steady price. '
-          'A service that only sells subscriptions is asked about after its '
-          'first payment. Anybody else takes two or three.',
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: EdgeInsets.only(
+      top: 14,
+      bottom: MediaQuery.viewPaddingOf(context).bottom,
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: SpendWiseTheme.gutter,
+          ),
+          // Nothing to read in it, so nothing answers a finger.
+          child: ExcludeSemantics(
+            child: IgnorePointer(
+              child: RenewalTray(
+                today: renewalToday(),
+                renewals: const {},
+                face: (_, _) => const SizedBox.shrink(),
+                held: null,
+                onHold: (_) {},
+                describe: (_) => '',
+              ),
+            ),
+          ),
+        ),
+        const RestState(
+          headline: 'No subscriptions found yet.',
+          detail:
+              'They are found from payments that come round at a steady '
+              'price. A service that only sells subscriptions is asked about '
+              'after its first payment. Anybody else takes two or three.',
+        ),
+      ],
     ),
   );
 }

@@ -869,6 +869,8 @@ class PrimaryAction extends StatelessWidget {
 }
 
 /// Quiet full-bleed state for "there is nothing here, and that is fine".
+/// The sentence stands alone. A screen that is a picture of a thing puts that
+/// thing over it, with nothing in it.
 class RestState extends StatelessWidget {
   const RestState({
     super.key,
@@ -890,8 +892,6 @@ class RestState extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        CustomPaint(size: const Size(150, 56), painter: _BareRodPainter()),
-        const SizedBox(height: 26),
         Text(headline, style: SpendWiseType.statement),
         const SizedBox(height: 10),
         Text(detail, style: SpendWiseType.body),
@@ -899,35 +899,4 @@ class RestState extends StatelessWidget {
       ],
     ),
   );
-}
-
-/// Home's rod with nothing turned on it yet: one hollow disc, waiting.
-class _BareRodPainter extends CustomPainter with GroundAware {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final middle = size.height / 2;
-    final line = Paint()
-      ..color = SpendWiseColors.edge
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round;
-    canvas
-      ..drawLine(Offset(12, middle), Offset(size.width - 3, middle), line)
-      ..drawCircle(
-        Offset(size.width - 3, middle),
-        3,
-        Paint()..color = SpendWiseColors.edge,
-      );
-    final disc = Rect.fromCenter(
-      center: Offset(12, middle),
-      width: 20,
-      height: size.height - 4,
-    );
-    canvas
-      ..drawOval(disc, Paint()..color = SpendWiseColors.bg)
-      ..drawOval(disc, line..color = SpendWiseColors.keep);
-  }
-
-  @override
-  bool shouldRepaint(_BareRodPainter old) => groundMoved(old);
 }

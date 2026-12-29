@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/theme.dart';
+import 'package:spendwise/features/accounts/accounts_shared.dart';
 import 'package:spendwise/features/accounts/wallet/accounts_wallet.dart';
 import 'package:spendwise/features/review/review_rules.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
@@ -49,6 +50,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('No accounts yet.'), findsOneWidget);
+    expect(find.byType(EmptyWallet), findsOneWidget);
+    expect(find.text('Accounts'), findsOneWidget);
     expect(find.text('Add your first account'), findsOneWidget);
   });
 

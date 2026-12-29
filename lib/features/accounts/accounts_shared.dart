@@ -9,6 +9,7 @@ import '../../widgets/shape_kit.dart';
 import '../debts/debt_sheets.dart' as debt_sheets;
 import '../shell/spendwise_view_model.dart';
 import 'account_sheets.dart';
+import 'wallet/leather.dart';
 
 /// What Accounts says, worked out once, however it is drawn.
 class AccountsFigures {
@@ -101,15 +102,91 @@ class NoAccounts extends StatelessWidget {
   final SpendWiseViewModel viewModel;
 
   @override
-  Widget build(BuildContext context) => RestState(
-    headline: 'No accounts yet.',
-    detail:
-        'An account is what a bank alert gets attached to. Without '
-        'one, nothing SpendWise captures can reach a balance.',
-    action: FilledButton(
-      onPressed: () => addAccount(context, viewModel),
-      child: const Text('Add your first account'),
-    ),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+          SpendWiseTheme.gutter,
+          10,
+          SpendWiseTheme.gutter,
+          26,
+        ),
+        // As tall as it is once there is something to do beside it.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: kMinInteractiveDimension,
+          ),
+          child: const Align(
+            alignment: Alignment.centerLeft,
+            heightFactor: 1,
+            child: Text('Accounts', style: SpendWiseType.title),
+          ),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: SpendWiseTheme.gutter),
+        child: EmptyWallet(),
+      ),
+      RestState(
+        headline: 'No accounts yet.',
+        detail:
+            'Add the bank or wallet your alerts come from. Its card goes in '
+            'here.',
+        action: FilledButton(
+          onPressed: () => addAccount(context, viewModel),
+          child: const Text('Add your first account'),
+        ),
+      ),
+    ],
+  );
+}
+
+/// The everyday wallet, unstrapped and held open wide enough to see that there
+/// is nothing in it.
+class EmptyWallet extends StatelessWidget {
+  /// Not const: it would keep the leather it had when another is chosen.
+  // ignore: prefer_const_constructors_in_immutables
+  EmptyWallet({super.key});
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, space) {
+      final cut = WalletCut(space.maxWidth);
+      final ratio = MediaQuery.devicePixelRatioOf(context);
+      // An open wallet with cards in it shows one rim of its lining.
+      final mouth = cut.rim * 2;
+      return ExcludeSemantics(
+        child: SizedBox(
+          height: mouth + cut.front.height + 14,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                height: cut.front.height * .5,
+                child: CustomPaint(painter: WalletBack(ratio, savings: false)),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: mouth,
+                height: cut.front.height,
+                child: CustomPaint(
+                  painter: WalletFront(
+                    ratio,
+                    savings: false,
+                    words: 'EVERYDAY',
+                    type: 10,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
   );
 }
 
