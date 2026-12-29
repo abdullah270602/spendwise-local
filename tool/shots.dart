@@ -554,6 +554,37 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  // Android closed the app, a payment came, and it is opened again.
+  shot('home-reopens', (tester, shot) async {
+    final shell = tester.widget<SpendWiseShell>(find.byType(SpendWiseShell));
+    final model = shell.viewModel as SpendWiseController;
+    await tester.pumpWidget(const SizedBox());
+    await model.saveManualTransaction(
+      ManualTransactionDraft(
+        kind: TransactionKind.expense,
+        amount: const MoneyViewData(2400000),
+        occurredAt: DateTime.now(),
+        accountId: model.accounts.first.id,
+        title: 'Laptop repair',
+        category: 'Shopping',
+      ),
+    );
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: const ValueKey('shot'),
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: shot.name.endsWith('light')
+              ? SpendWiseTheme.light
+              : SpendWiseTheme.dark,
+          home: SpendWiseShell(viewModel: model),
+        ),
+      ),
+    );
+    await roll(tester, shot, [for (var ms = 0; ms <= 1500; ms += 100) ms]);
+    await tester.pumpAndSettle();
+  });
+
   shot('home-spends', (tester, shot) async {
     final model =
         tester.widget<SpendWiseShell>(find.byType(SpendWiseShell)).viewModel
@@ -619,6 +650,35 @@ void main() {
   shot('ledger', (tester, shot) async {
     await tap(tester, find.byTooltip('Ledger'));
     await shot.save();
+  });
+
+  shot('ledger-moves', (tester, shot) async {
+    await tap(tester, find.byTooltip('Ledger'));
+    final model =
+        tester.widget<SpendWiseShell>(find.byType(SpendWiseShell)).viewModel
+            as SpendWiseController;
+    await shot.save('-0');
+    await model.saveManualTransaction(
+      ManualTransactionDraft(
+        kind: TransactionKind.expense,
+        amount: const MoneyViewData(240000),
+        occurredAt: DateTime.now(),
+        accountId: model.accounts.first.id,
+        title: 'Laptop repair',
+        category: 'Shopping',
+      ),
+    );
+    await roll(tester, Shot(tester, '${shot.name}-comes'), [
+      for (var ms = 16; ms <= 400; ms += 48) ms,
+    ]);
+    await tester.pumpAndSettle();
+    await model.deleteTransaction(
+      model.transactions.firstWhere((it) => it.title == 'Laptop repair').id,
+    );
+    await roll(tester, Shot(tester, '${shot.name}-goes'), [
+      for (var ms = 16; ms <= 450; ms += 48) ms,
+    ]);
+    await tester.pumpAndSettle();
   });
 
   shot('ledger-search', (tester, shot) async {

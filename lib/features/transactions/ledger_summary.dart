@@ -233,7 +233,11 @@ class _Figure extends StatelessWidget {
           builder: (context, minor, _) => Text.rich(
             figureSpan(
               viewModel.wordsFor(
-                MoneyViewData(minor, currency: money.currency),
+                MoneyViewData(
+                  // Between two whole amounts it passes through whole ones.
+                  money.minorUnits % 100 == 0 ? minor ~/ 100 * 100 : minor,
+                  currency: money.currency,
+                ),
               ),
               style: SpendWiseType.amount.copyWith(fontSize: 24, color: color),
             ),
