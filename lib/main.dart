@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'app/brightness_choice.dart';
 import 'app/ground.dart';
+import 'app/one_movement.dart';
 import 'app/palette.dart';
 import 'app/spendwise_controller.dart';
 import 'app/theme.dart';
@@ -184,18 +185,25 @@ class SpendWiseApp extends StatelessWidget {
     builder: (context, _, _) => BrightnessScope(
       builder: (context, ground) => AppLockScope(
         lock: lock,
-        child: MaterialApp(
-          title: 'SpendWise',
-          debugShowCheckedModeBanner: false,
-          // One theme, not a `theme`/`darkTheme` pair. Which ground the app
-          // is on is already decided above -- by a preference that has three
-          // answers, only one of which is "ask the platform" -- and handing
-          // MaterialApp both would hand that decision back to a widget that
-          // only knows about two.
-          theme: ground.isLight ? SpendWiseTheme.light : SpendWiseTheme.dark,
-          home: AppLockGate(
-            lock: lock,
-            child: SpendWiseShell(viewModel: controller),
+        child: OneMovement(
+          stamp: (ground.id, SpendWiseColors.palette.id),
+          hidden: lock,
+          locked: () => lock.locked,
+          child: MaterialApp(
+            title: 'SpendWise',
+            debugShowCheckedModeBanner: false,
+            // The picture of the old colours is what fades.
+            themeAnimationStyle: AnimationStyle.noAnimation,
+            // One theme, not a `theme`/`darkTheme` pair. Which ground the app
+            // is on is already decided above -- by a preference that has three
+            // answers, only one of which is "ask the platform" -- and handing
+            // MaterialApp both would hand that decision back to a widget that
+            // only knows about two.
+            theme: ground.isLight ? SpendWiseTheme.light : SpendWiseTheme.dark,
+            home: AppLockGate(
+              lock: lock,
+              child: SpendWiseShell(viewModel: controller),
+            ),
           ),
         ),
       ),
