@@ -672,6 +672,17 @@ abstract class CategoryLessonSource {
   bool filesItself(String merchant);
 }
 
+/// A view model that can keep a thing now and leave the screens as they are.
+///
+/// Its own interface for the reason [CategoryLessonSource] is.
+abstract class QuietLedger {
+  /// Deletes [id] at once, and hands back what tells the screens.
+  VoidCallback deleteQuietly(String id);
+
+  /// Keeps a view preference that nothing on the screen is drawn from.
+  void keepQuietly(String key, String value);
+}
+
 /// Undoes the change that handed it back.
 typedef Undo = Future<void> Function();
 
@@ -913,6 +924,23 @@ extension SpendWiseAdvancedAccess on SpendWiseViewModel {
       Future.error(
         UnsupportedError('Notification tray recovery is not available'),
       );
+  /// Deletes [id], and hands back what tells the screens, for one that has to
+  /// close first. Where that cannot wait they are told at once.
+  Future<VoidCallback> uiDeleteQuietly(String id) async {
+    if (this case final QuietLedger ledger) return ledger.deleteQuietly(id);
+    await deleteTransaction(id);
+    return () {};
+  }
+
+  /// Whether [value] was kept.
+  bool uiKeepQuietly(String key, String value) {
+    if (this case final QuietLedger ledger) {
+      ledger.keepQuietly(key, value);
+      return true;
+    }
+    return false;
+  }
+
   List<AlertViewData> uiAlerts({
     String? packageName,
     bool onlyUnresolved = true,

@@ -1,10 +1,15 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show mergeSort;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/currencies.dart';
+import '../../app/money_words.dart';
 import '../../app/category_tones.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
+import '../../widgets/currency_kit.dart';
 import '../../widgets/entry_mark.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/shape_kit.dart';
@@ -12,6 +17,7 @@ import '../capture/capture_state.dart';
 import '../shell/spendwise_view_model.dart';
 import 'cost_sheet.dart';
 import 'entry_row.dart';
+import 'ledger_list.dart';
 import 'ledger_sheets.dart';
 import 'ledger_summary.dart';
 
@@ -53,6 +59,7 @@ class LedgerScreen extends StatefulWidget {
     required this.viewModel,
     this.decisions = 0,
     this.onOpenReview,
+    this.now = DateTime.now,
   });
 
   final SpendWiseViewModel viewModel;
@@ -60,6 +67,9 @@ class LedgerScreen extends StatefulWidget {
   /// Questions waiting in Review, and the way to them.
   final int decisions;
   final VoidCallback? onOpenReview;
+
+  /// What time it is, for a test to say otherwise.
+  final DateTime Function() now;
 
   @override
   State<LedgerScreen> createState() => _LedgerScreenState();
@@ -87,12 +97,35 @@ class _LedgerScreenState extends State<LedgerScreen> {
   /// leads.
   String? _turned;
 
+  /// The figures last shown, which the next ones count on from.
+  CurrencyFlow? _read;
+
+  Timer? _midnight;
+
+  /// Today becomes yesterday while it is being looked at.
+  void _waitForMidnight() {
+    _midnight?.cancel();
+    final now = widget.now();
+    _midnight = Timer(
+      DateTime(now.year, now.month, now.day + 1).difference(now),
+      () => setState(_waitForMidnight),
+    );
+  }
+
+  @override
+  void didUpdateWidget(LedgerScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // It does not run while the phone sleeps, and this is what waking does.
+    _waitForMidnight();
+  }
+
   @override
   void initState() {
     super.initState();
+    _waitForMidnight();
     ledgerCategoryRequest.addListener(_hearRequest);
     ledgerWaitingRequest.addListener(_hearRequest);
-    final now = DateTime.now();
+    final now = widget.now();
     month = DateTime(now.year, now.month);
     allMonths = widget.viewModel.uiViewPreference(_spanKey) == 'all';
     final place = PageStorage.maybeOf(context)
@@ -113,6 +146,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
 
   @override
   void dispose() {
+    _midnight?.cancel();
     ledgerCategoryRequest.removeListener(_hearRequest);
     ledgerWaitingRequest.removeListener(_hearRequest);
     searchController.dispose();
@@ -310,7 +344,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
     decoration: InputDecoration(
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-      hintText: 'Name, account or category',
+      hintText: 'Name, amount or account',
       // It has taken the title's place; it needs no ring to say it is active.
       focusedBorder: const OutlineInputBorder(
         borderRadius: SpendWiseRadius.control,
@@ -329,8 +363,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
         ? 'Every match'
         : allMonths
         ? 'All months'
-        : DateFormat(month.year == DateTime.now().year ? 'MMMM' : 'MMMM yyyy')
-              .format(month);
+        : _monthWords(month);
     // Shrinks before it is cut: a month with its end missing is not a month.
     final title = FittedBox(
       fit: BoxFit.scaleDown,
@@ -453,18 +486,12 @@ class _LedgerScreenState extends State<LedgerScreen> {
       if (!scoped) return _matches(item, filter);
       final local = item.occurredAt.toLocal();
       return local.year == month.year && local.month == month.month;
-    }).toList()..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+    }).toList();
+    // One minute can hold several, and they are not to change places.
+    mergeSort(visible, compare: (a, b) => b.occurredAt.compareTo(a.occurredAt));
 
-    final days = <DateTime, List<TransactionViewData>>{};
-    for (final item in visible) {
-      final local = item.occurredAt.toLocal();
-      days
-          .putIfAbsent(DateTime(local.year, local.month, local.day), () => [])
-          .add(item);
-    }
     final flows = _flows(visible);
     final reading = _reading(flows);
-    final dayList = days.entries.toList();
     final tones = widget.viewModel.tonesFor(
       visible.map((item) => item.category),
     );
@@ -481,19 +508,13 @@ class _LedgerScreenState extends State<LedgerScreen> {
       ),
     );
 
-    return CustomScrollView(
+    return LedgerList(
       // One place per question, so a month is where it was left and a new
       // filter starts at its top.
       key: PageStorageKey('ledger $page $filter $query'),
-      // Two lists exist while one leaves; they cannot share a controller.
-      primary: false,
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      slivers: [
-        if (narrowed)
-          SliverToBoxAdapter(child: _matchCount(visible, flows, reading))
-        else
-          SliverToBoxAdapter(
-            child: _summary(
+      lead: narrowed
+          ? _matchCount(visible, flows, reading)
+          : _summary(
               flows,
               reading,
               review: widget.onOpenReview == null
@@ -503,39 +524,14 @@ class _LedgerScreenState extends State<LedgerScreen> {
                       onTap: widget.onOpenReview!,
                     ),
             ),
-          ),
-        if (visible.isEmpty)
-          SliverToBoxAdapter(child: _nothing(all.isEmpty))
-        // ponytail: a pinned day costs a sliver that is built whether or not
-        // it is on screen, so years of ledger scroll with plain headers.
-        else if (days.length <= 62)
-          for (final MapEntry(key: day, value: rows) in dayList)
-            SliverMainAxisGroup(
-              slivers: [
-                PinnedHeaderSliver(child: _dayHeader(day, rows, reading)),
-                SliverList.builder(
-                  itemCount: rows.length,
-                  itemBuilder: (context, index) => row(rows[index]),
-                ),
-              ],
-            )
-        else
-          SliverList.builder(
-            itemCount: days.length,
-            itemBuilder: (context, index) {
-              final MapEntry(key: day, value: rows) = dayList[index];
-              return Column(
-                children: [
-                  _dayHeader(day, rows, reading),
-                  for (final item in rows) row(item),
-                ],
-              );
-            },
-          ),
-        SliverToBoxAdapter(
-          child: SizedBox(height: SpendWiseTheme.footer(context)),
-        ),
-      ],
+      entries: visible,
+      row: row,
+      day: (day, rows) => _dayHeader(day, rows, reading),
+      month: query.isEmpty
+          ? null
+          : (month, rows) => _monthLine(month, rows, reading),
+      empty: _nothing(all.isEmpty),
+      foot: SpendWiseTheme.footer(context),
     );
   }
 
@@ -584,14 +580,20 @@ class _LedgerScreenState extends State<LedgerScreen> {
     ],
   );
 
-  Widget _summary(List<CurrencyFlow> flows, String reading, {Widget? review}) =>
-      LedgerSummary(
-        viewModel: widget.viewModel,
-        flows: flows,
-        reading: reading,
-        onTurn: (currency) => setState(() => _turned = currency),
-        review: review,
-      );
+  Widget _summary(List<CurrencyFlow> flows, String reading, {Widget? review}) {
+    // While a name is being typed the figures only change: counting at every
+    // letter would pull the eye off what is being found.
+    final before = query.isEmpty ? _read : null;
+    _read = flows.where((it) => it.currency == reading).firstOrNull;
+    return LedgerSummary(
+      viewModel: widget.viewModel,
+      flows: flows,
+      reading: reading,
+      from: before,
+      onTurn: (currency) => setState(() => _turned = currency),
+      review: review,
+    );
+  }
 
   Widget _nothing(bool ledgerEmpty) {
     final before = DateTime(month.year, month.month - 1);
@@ -631,25 +633,88 @@ class _LedgerScreenState extends State<LedgerScreen> {
     String reading,
   ) {
     final counted = rows.where((item) => _counts(item, reading)).toList();
-    final sum = widget.viewModel.flowOf(counted).firstOrNull;
     return ColoredBox(
       color: SpendWiseColors.bg,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: SpendWiseTheme.gutter),
         child: RegisterDay(
-          // Out of the month scope no month is named anywhere else on screen.
-          label: DateFormat(scoped ? 'EEE d' : 'EEE d MMM yyyy').format(day),
-          // One figure on its own is already the day's total.
-          total: sum == null || counted.length < 2
-              ? ''
-              : widget.viewModel.wordsFor(
-                  MoneyViewData(sum.inMinor - sum.outMinor, currency: reading),
-                  signed: true,
-                ),
+          label: _dayWords(day),
+          // One figure on its own already says it.
+          total: counted.length < 2 ? '' : _went(counted, reading),
           turn: reading,
         ),
       ),
     );
+  }
+
+  /// A month among what a search found, and what went out in it. It holds the
+  /// top of the screen while its days go by, because they do not name it.
+  Widget _monthLine(
+    DateTime month,
+    List<TransactionViewData> rows,
+    String reading,
+  ) => ColoredBox(
+    color: SpendWiseColors.bg,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(
+        SpendWiseTheme.gutter,
+        26,
+        SpendWiseTheme.gutter,
+        4,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Text(_monthWords(month), style: SpendWiseType.lead),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Turning(
+              turn: reading,
+              rise: 0,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  _went(rows, reading),
+                  semanticsLabel: spoken(_went(rows, reading)),
+                  maxLines: 1,
+                  style: SpendWiseType.rowStrong,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  String _monthWords(DateTime month) =>
+      DateFormat(month.year == widget.now().year ? 'MMMM' : 'MMMM yyyy')
+          .format(month);
+
+  String _dayWords(DateTime day) {
+    final now = widget.now();
+    if (day == DateTime(now.year, now.month, now.day)) return 'Today';
+    if (day == DateTime(now.year, now.month, now.day - 1)) return 'Yesterday';
+    // Where no month is named over it, it names its own.
+    final named = scoped || query.isNotEmpty;
+    return DateFormat(named ? 'EEE d' : 'EEE d MMM yyyy').format(day);
+  }
+
+  /// What went out across [rows], by the rule of the Out at the top. Nothing
+  /// is said of nothing.
+  String _went(Iterable<TransactionViewData> rows, String currency) {
+    final out = widget.viewModel
+        .flowOf(rows.where((item) => _counts(item, currency)))
+        .firstOrNull
+        ?.outMinor;
+    return out == null || out == 0
+        ? ''
+        : widget.viewModel.wordsFor(
+            MoneyViewData(-out, currency: currency),
+            signed: true,
+          );
   }
 
   Widget _row(
@@ -679,7 +744,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
   // ---- data ------------------------------------------------------------
 
   bool get _atCurrentMonth {
-    final now = DateTime.now();
+    final now = widget.now();
     return month.year == now.year && month.month == now.month;
   }
 
@@ -734,7 +799,28 @@ class _LedgerScreenState extends State<LedgerScreen> {
     final haystack =
         '${item.title} ${item.subtitle} ${item.category} ${item.accountName} '
         '$codes ${item.uncounted ? waitingWords : ''}';
-    return haystack.toLowerCase().contains(query.toLowerCase());
+    return haystack.toLowerCase().contains(query.toLowerCase()) ||
+        _isAmount(item);
+  }
+
+  static final _figure = RegExp(
+    r'^[-−+]?\s*(?:([A-Z]{3})\s*)?([\d,]+(?:\.\d{0,2})?)$',
+    caseSensitive: false,
+  );
+
+  /// Whether what is typed is how an amount on [item] begins, with its commas
+  /// or without. From three digits, because one or two begin half the ledger.
+  bool _isAmount(TransactionViewData item) {
+    final typed = _figure.firstMatch(query.trim());
+    if (typed == null) return false;
+    final code = typed[1]?.toUpperCase();
+    final digits = typed[2]!.replaceAll(',', '');
+    if (digits.replaceAll('.', '').length < 3) return false;
+    return [item.amount, ?item.other].any(
+      (money) =>
+          (code == null || code == money.currency) &&
+          money.majorUnits.abs().toStringAsFixed(2).startsWith(digits),
+    );
   }
 
   // ---- actions ---------------------------------------------------------

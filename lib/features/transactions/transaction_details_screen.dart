@@ -579,9 +579,13 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     final model = _model;
+    final closed = ModalRoute.of(context)!.completed;
     final id = _entry.id;
+    final VoidCallback tell;
     try {
-      await model.deleteTransaction(id);
+      // Gone from the ledger now, whatever becomes of this page or the app. The
+      // list is told once the page has closed, so that it is seen to go.
+      tell = await model.uiDeleteQuietly(id);
     } catch (error) {
       messenger.showSnackBar(
         SnackBar(content: Text(failureText('Could not delete', error))),
@@ -598,6 +602,8 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
         ),
       ),
     );
+    await closed;
+    tell();
   }
 }
 

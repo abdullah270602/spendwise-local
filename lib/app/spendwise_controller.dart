@@ -28,6 +28,7 @@ final class SpendWiseController extends ChangeNotifier
     implements
         SpendWiseAdvancedViewModel,
         CategoryLessonSource,
+        QuietLedger,
         CurrencySource {
   SpendWiseController._(this._ledger, this._bridge, this._snapshot);
 
@@ -891,6 +892,19 @@ final class SpendWiseController extends ChangeNotifier
   Future<void> deleteTransaction(String id) async {
     _ledger.deleteTransaction(id);
     _reload();
+  }
+
+  @override
+  VoidCallback deleteQuietly(String id) {
+    _ledger.deleteTransaction(id);
+    return _reload;
+  }
+
+  @override
+  void keepQuietly(String key, String value) {
+    if (_ledger.viewPreference(key) != value) {
+      _ledger.setViewPreference(key, value);
+    }
   }
 
   @override

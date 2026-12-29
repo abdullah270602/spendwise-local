@@ -6,7 +6,7 @@ Out | 150,70 | 13.5 500 ff8a9a9c
 1,264 | 150,90 | 24.0 600 ffedf3f2
 2 to review | 252,86 | 13.5 600 ffff8a62
 # 1 | y 141 | 13.5 600 ffedf3f2
-+3,086 | 291,141 | 13.5 500 ff8a9a9c
+−1,264 | 291,141 | 13.5 500 ff8a9a9c
 Sample Neighbour PKR | 78,176 | 15.5 500 ffedf3f2
 Held for someone · PKR Bank | 78,197 | 13.0 400 ff8a9a9c
 −120 | 299,185 | 15.5 600 ffedf3f2
@@ -59,7 +59,7 @@ Out | 150,70 | 13.5 500 ff8a9a9c
 1,264 | 150,90 | 24.0 600 ffedf3f2
 2 to review | 252,86 | 13.5 600 ffff8a62
 # 1 | y 141 | 13.5 600 ffedf3f2
-+3,086 | 291,141 | 13.5 500 ff8a9a9c
+−1,264 | 291,141 | 13.5 500 ff8a9a9c
 Sample Neighbour PKR | 78,176 | 15.5 500 ffedf3f2
 Held for someone · PKR Bank | 78,197 | 13.0 400 ff8a9a9c
 −120 | 299,185 | 15.5 600 ffedf3f2
@@ -125,33 +125,35 @@ Other | 172,623 | 13.5 500 ffedf3f2
 Transport | 60,671 | 13.5 500 ffedf3f2
 Show everything | 120,746 | 15.0 600 ff0b1113
 === ledger search 1.0
-Name, account or category | 44,24 | 15.5 500 ff8a9a9c
+Name, amount or account | 44,24 | 15.5 500 ff8a9a9c
 6 matches across all months | 24,79 | 13.5 500 ff8a9a9c
 Clear | 297,78 | 15.0 600 ff8cd3e0
 In | 24,124 | 13.5 500 ff8a9a9c
 1,350 | 24,144 | 24.0 600 ff8cd3e0
 Out | 150,124 | 13.5 500 ff8a9a9c
 770 | 150,144 | 24.0 600 ffedf3f2
-# 1 # | y 195 | 13.5 600 ffedf3f2
-+580 | 303,195 | 13.5 500 ff8a9a9c
-Sample Neighbour PKR | 78,230 | 15.5 500 ffedf3f2
-Held for someone · PKR Bank | 78,251 | 13.0 400 ff8a9a9c
-−120 | 299,239 | 15.5 600 ffedf3f2
-Sample Neighbour PKR | 78,290 | 15.5 500 ffedf3f2
-Held for someone · PKR Bank | 78,311 | 13.0 400 ff8a9a9c
-+800 | 299,299 | 15.5 600 ff8cd3e0
-Sample Cousin PKR | 78,350 | 15.5 500 ffedf3f2
-Borrowed · PKR Bank | 78,371 | 13.0 400 ff8a9a9c
-−50 | 308,359 | 15.5 600 ffedf3f2
-Sample Cousin PKR | 78,410 | 15.5 500 ffedf3f2
-Borrowed · PKR Bank | 78,431 | 13.0 400 ff8a9a9c
-+300 | 299,419 | 15.5 600 ff8cd3e0
-Sample Friend PKR | 78,470 | 15.5 500 ffedf3f2
-Lent out · PKR Bank | 78,491 | 13.0 400 ff8a9a9c
-+250 | 299,479 | 15.5 600 ff8cd3e0
-Sample Friend PKR | 78,530 | 15.5 500 ffedf3f2
-Lent out · PKR Bank | 78,551 | 13.0 400 ff8a9a9c
-−600 | 299,539 | 15.5 600 ffedf3f2
+# | y 199 | 17.0 600 ffedf3f2
+−770 | 299,201 | 15.5 600 ffedf3f2
+# 1 | y 248 | 13.5 600 ffedf3f2
+−770 | 303,248 | 13.5 500 ff8a9a9c
+Sample Neighbour PKR | 78,283 | 15.5 500 ffedf3f2
+Held for someone · PKR Bank | 78,304 | 13.0 400 ff8a9a9c
+−120 | 299,292 | 15.5 600 ffedf3f2
+Sample Neighbour PKR | 78,343 | 15.5 500 ffedf3f2
+Held for someone · PKR Bank | 78,364 | 13.0 400 ff8a9a9c
++800 | 299,352 | 15.5 600 ff8cd3e0
+Sample Cousin PKR | 78,403 | 15.5 500 ffedf3f2
+Borrowed · PKR Bank | 78,424 | 13.0 400 ff8a9a9c
+−50 | 308,412 | 15.5 600 ffedf3f2
+Sample Cousin PKR | 78,463 | 15.5 500 ffedf3f2
+Borrowed · PKR Bank | 78,484 | 13.0 400 ff8a9a9c
++300 | 299,472 | 15.5 600 ff8cd3e0
+Sample Friend PKR | 78,523 | 15.5 500 ffedf3f2
+Lent out · PKR Bank | 78,544 | 13.0 400 ff8a9a9c
++250 | 299,532 | 15.5 600 ff8cd3e0
+Sample Friend PKR | 78,583 | 15.5 500 ffedf3f2
+Lent out · PKR Bank | 78,604 | 13.0 400 ff8a9a9c
+−600 | 299,592 | 15.5 600 ffedf3f2
 === entry A SHOP PKR 1.0
 A SHOP PKR | 78,75 | 17.0 600 ffedf3f2
 −410 PKR | 24,124 | 17.0 500 ff8a9a9c
@@ -484,7 +486,7 @@ Out | 24,139 | 13.5 500 ff8a9a9c
 1,264 | 89,128 | 24.0 600 ffedf3f2
 2 to review | 37,198 | 13.5 600 ffff8a62
 # 1 | y 256 | 13.5 600 ffedf3f2
-+3,086 | 248,256 | 13.5 500 ff8a9a9c
+−1,264 | 248,256 | 13.5 500 ff8a9a9c
 Sample Neighbour PKR | 78,308 | 15.5 500 ffedf3f2
 Held for someone · PKR Bank | 78,349 | 13.0 400 ff8a9a9c
 −120 | 262,327 | 15.5 600 ffedf3f2
@@ -521,7 +523,7 @@ Out | 24,139 | 13.5 500 ff8a9a9c
 1,264 | 89,128 | 24.0 600 ffedf3f2
 2 to review | 37,198 | 13.5 600 ffff8a62
 # 1 | y 256 | 13.5 600 ffedf3f2
-+3,086 | 248,256 | 13.5 500 ff8a9a9c
+−1,264 | 248,256 | 13.5 500 ff8a9a9c
 Sample Neighbour PKR | 78,308 | 15.5 500 ffedf3f2
 Held for someone · PKR Bank | 78,349 | 13.0 400 ff8a9a9c
 −120 | 262,327 | 15.5 600 ffedf3f2
@@ -571,33 +573,35 @@ Other | 56,841 | 13.5 500 ffedf3f2
 Transport | 182,841 | 13.5 500 ffedf3f2
 Show everything | 60,735 | 15.0 600 ff0b1113
 === ledger search 2.0
-Name, account or category | 44,23 | 15.5 500 ff8a9a9c
+Name, amount or account | 44,23 | 15.5 500 ff8a9a9c
 6 matches across all months | 24,82 | 13.5 500 ff8a9a9c
 Clear | 257,97 | 15.0 600 ff8cd3e0
 In | 24,177 | 13.5 500 ff8a9a9c
 1,350 | 89,166 | 24.0 600 ff8cd3e0
 Out | 24,235 | 13.5 500 ff8a9a9c
 770 | 89,224 | 24.0 600 ffedf3f2
-# 1 # | y 304 | 13.5 600 ffedf3f2
-+580 | 270,304 | 13.5 500 ff8a9a9c
-Sample Neighbour PKR | 78,356 | 15.5 500 ffedf3f2
-Held for someone · PKR Bank | 78,397 | 13.0 400 ff8a9a9c
-−120 | 262,375 | 15.5 600 ffedf3f2
-Sample Neighbour PKR | 78,453 | 15.5 500 ffedf3f2
-Held for someone · PKR Bank | 78,494 | 13.0 400 ff8a9a9c
-+800 | 262,472 | 15.5 600 ff8cd3e0
-Sample Cousin PKR | 78,550 | 15.5 500 ffedf3f2
-Borrowed · PKR Bank | 78,591 | 13.0 400 ff8a9a9c
-−50 | 280,569 | 15.5 600 ffedf3f2
-Sample Cousin PKR | 78,647 | 15.5 500 ffedf3f2
-Borrowed · PKR Bank | 78,688 | 13.0 400 ff8a9a9c
-+300 | 262,666 | 15.5 600 ff8cd3e0
-Sample Friend PKR | 78,744 | 15.5 500 ffedf3f2
-Lent out · PKR Bank | 78,785 | 13.0 400 ff8a9a9c
-+250 | 262,763 | 15.5 600 ff8cd3e0
-Sample Friend PKR | 78,841 | 15.5 500 ffedf3f2
-Lent out · PKR Bank | 78,882 | 13.0 400 ff8a9a9c
-−600 | 262,860 | 15.5 600 ffedf3f2
+# | y 308 | 17.0 600 ffedf3f2
+−770 | 262,312 | 15.5 600 ffedf3f2
+# 1 | y 380 | 13.5 600 ffedf3f2
+−770 | 270,380 | 13.5 500 ff8a9a9c
+Sample Neighbour PKR | 78,432 | 15.5 500 ffedf3f2
+Held for someone · PKR Bank | 78,473 | 13.0 400 ff8a9a9c
+−120 | 262,451 | 15.5 600 ffedf3f2
+Sample Neighbour PKR | 78,529 | 15.5 500 ffedf3f2
+Held for someone · PKR Bank | 78,570 | 13.0 400 ff8a9a9c
++800 | 262,548 | 15.5 600 ff8cd3e0
+Sample Cousin PKR | 78,626 | 15.5 500 ffedf3f2
+Borrowed · PKR Bank | 78,667 | 13.0 400 ff8a9a9c
+−50 | 280,645 | 15.5 600 ffedf3f2
+Sample Cousin PKR | 78,723 | 15.5 500 ffedf3f2
+Borrowed · PKR Bank | 78,764 | 13.0 400 ff8a9a9c
++300 | 262,742 | 15.5 600 ff8cd3e0
+Sample Friend PKR | 78,820 | 15.5 500 ffedf3f2
+Lent out · PKR Bank | 78,861 | 13.0 400 ff8a9a9c
++250 | 262,839 | 15.5 600 ff8cd3e0
+Sample Friend PKR | 78,917 | 15.5 500 ffedf3f2
+Lent out · PKR Bank | 78,958 | 13.0 400 ff8a9a9c
+−600 | 262,936 | 15.5 600 ffedf3f2
 === entry A SHOP PKR 2.0
 A SHOP PKR | 78,63 | 17.0 600 ffedf3f2
 −410 PKR | 24,120 | 17.0 500 ff8a9a9c
