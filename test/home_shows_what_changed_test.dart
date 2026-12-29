@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/spendwise_controller.dart';
 import 'package:spendwise/app/theme.dart';
@@ -330,6 +332,132 @@ void main() {
     await tester.pump(frame);
     expect(standing(tester), '0 0');
     await tester.pumpAndSettle();
+  });
+
+  for (final lead in ['PKR', 'USD']) {
+    testWidgets('after everything is erased, $lead begins with nothing', (
+      tester,
+    ) async {
+      FlutterSecureStorage.setMockInitialValues({});
+      const channel = MethodChannel('com.spendwise.app/notifications');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (_) async => null);
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      final old = month(wallet: true);
+      charge(
+        old.ledger,
+        old.wallet!,
+        90000,
+        at: first,
+        kind: TransactionKind.income,
+      );
+      final next = purse(wallet: true);
+      final model = SpendWiseController.forTests(
+        old.ledger,
+        reopen: () async => next.ledger,
+      );
+      addTearDown(model.dispose);
+      // The shell gives way to the first run as the app itself does it.
+      Widget app() => MaterialApp(
+        theme: SpendWiseTheme.dark,
+        home: Scaffold(
+          body: ListenableBuilder(
+            listenable: model,
+            builder: (_, _) => model.onboardingComplete
+                ? DashboardScreen(
+                    viewModel: model,
+                    onSeeLedger: () {},
+                    onOpenAccounts: () {},
+                  )
+                : const Text('Welcome'),
+          ),
+        ),
+      );
+      await opened(tester, month().ledger);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel(RegExp('Shows dollars on Home')));
+      await tester.pumpAndSettle();
+      for (final currency in ['PKR', 'USD']) {
+        expect(old.ledger.viewPreference('home_stood_$currency'), isNotNull);
+      }
+
+      await tester.runAsync(model.eraseAllData);
+      await tester.pumpAndSettle();
+      expect(find.text('Welcome'), findsOneWidget);
+      void nothingKept() {
+        for (final currency in ['PKR', 'USD']) {
+          expect(next.ledger.viewPreference('home_stood_$currency'), isNull);
+        }
+      }
+
+      nothingKept();
+      next.ledger.setViewPreference('home_currency', lead);
+      charge(
+        next.ledger,
+        lead == 'PKR' ? next.bank : next.wallet!,
+        70000,
+        currency: lead,
+        at: first,
+        kind: TransactionKind.income,
+      );
+      await model.completeOnboarding();
+      await tester.pump();
+      nothingKept();
+      await tester.pump(frame);
+      expect(standing(tester), '0 0', reason: 'an empty table');
+      expect(find.textContaining('700'), findsWidgets);
+      await tester.pumpAndSettle();
+      expect(standing(tester), '20 0');
+      expect(
+        next.ledger.viewPreference('home_stood_$lead'),
+        contains('[70000,0,70000,0,0]'),
+      );
+    });
+  }
+
+  testWidgets('another ledger under the same Home does not go on from it', (
+    tester,
+  ) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    const channel = MethodChannel('com.spendwise.app/notifications');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (_) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    // As a backup would be: complete, with a memory of its own or without.
+    final brought = month();
+    pay(brought.ledger, brought.bank, 30000);
+    final model = SpendWiseController.forTests(
+      month().ledger,
+      reopen: () async => brought.ledger,
+    );
+    addTearDown(model.dispose);
+    await opened(tester, month().ledger);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListenableBuilder(
+            listenable: model,
+            builder: (_, _) => DashboardScreen(
+              viewModel: model,
+              onSeeLedger: () {},
+              onOpenAccounts: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(standing(tester), '16 4');
+    await tester.runAsync(model.eraseAllData);
+    await tester.pump();
+    expect(brought.ledger.viewPreference('home_stood_PKR'), isNull);
+    await tester.pump(frame);
+    expect(standing(tester), '0 0');
+    await tester.pumpAndSettle();
+    expect(standing(tester), '10 10');
   });
 
   testWidgets('less motion says the answer at once', (tester) async {

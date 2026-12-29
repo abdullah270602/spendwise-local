@@ -25,10 +25,12 @@ class MonthView {
     required this.height,
     this.loans = const {},
     this.memory,
+    Object? book,
     String? stretch,
     this.named = false,
     this.marked = false,
-  }) : stretch = stretch ?? '${figures.from}';
+  }) : book = book ?? memory,
+       stretch = stretch ?? '${figures.from}';
 
   final HomeFigures figures;
 
@@ -48,6 +50,9 @@ class MonthView {
   /// Whose month this is. A picture that comes back to the same one goes on
   /// from what it last showed.
   final Object? memory;
+
+  /// The ledger it was read from.
+  final Object? book;
 
   /// Which stretch of time this is. A month is a new one when it begins; the
   /// last thirty days are the same ones tomorrow.

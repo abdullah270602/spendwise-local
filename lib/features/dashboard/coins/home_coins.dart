@@ -461,7 +461,7 @@ class CoinTableState extends State<CoinTable>
     _app = AppLifecycleListener(
       onHide: () {
         _remember();
-        if (widget.view.memory case final whose?) HomeStood.keep(whose);
+        HomeStood.keep(widget.view);
       },
     );
     _spot = _last.toDouble();
@@ -481,17 +481,16 @@ class CoinTableState extends State<CoinTable>
       _settle();
     } else if (CoinShaders.ready.value != null) {
       _started = true;
-      final whose = widget.view.memory;
       final seen = HomeStood.of(widget.view)?.coins;
       _tell(seen ?? nothing);
       if (seen != null) {
         // Nothing need have changed: the light crosses the coins, and that is
         // all. The whole app opening takes longer to look at than a page.
         _pace = .7;
-        _hold = HomeStood.shownBefore(whose) ? .22 : .5;
+        _hold = HomeStood.shownBefore(widget.view) ? .22 : .5;
         _lamp = 1.1;
       }
-      HomeStood.showing(whose);
+      HomeStood.showing(widget.view);
       _tall = _reach();
       _clock.wake();
     }
@@ -543,14 +542,12 @@ class CoinTableState extends State<CoinTable>
   /// Keeps how this stands as what was last seen. Something that was only half
   /// told is not kept, and is told again.
   void _remember() {
-    final view = widget.view, whose = view.memory;
-    if (whose == null || _pending != null || _whole.evenings.isEmpty) return;
+    final view = widget.view;
+    if (view.memory == null || _pending != null || _whole.evenings.isEmpty) {
+      return;
+    }
     if ((_telling || _day == null) && !_still) return;
-    HomeStood(
-      view.stretch,
-      view.on(null),
-      _whole.evenings.last,
-    ).keepFor(whose, view.figures.currency);
+    HomeStood(view.stretch, view.on(null), _whole.evenings.last).keepFor(view);
   }
 
   /// Moves only the coins that stand differently now than they did.

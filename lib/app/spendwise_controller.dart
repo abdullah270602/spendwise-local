@@ -33,12 +33,21 @@ final class SpendWiseController extends ChangeNotifier
   SpendWiseController._(this._ledger, this._bridge, this._snapshot);
 
   @visibleForTesting
-  factory SpendWiseController.forTests(LocalLedger ledger) =>
-      SpendWiseController._(
-        ledger,
-        const NotificationBridge(),
-        ledger.snapshot(),
-      );
+  /// [reopen] is what is opened once everything was erased.
+  factory SpendWiseController.forTests(
+    LocalLedger ledger, {
+    Future<LocalLedger> Function()? reopen,
+  }) {
+    final controller = SpendWiseController._(
+      ledger,
+      const NotificationBridge(),
+      ledger.snapshot(),
+    );
+    if (reopen != null) controller._reopen = reopen;
+    return controller;
+  }
+
+  Future<LocalLedger> Function() _reopen = LocalLedger.open;
 
   LocalLedger _ledger;
   final NotificationBridge _bridge;
@@ -901,13 +910,15 @@ final class SpendWiseController extends ChangeNotifier
   }
 
   @override
-  bool keepQuietly(String key, String value) {
+  Object get book => _ledger;
+
+  @override
+  void keepQuietly(String key, String value, {required Object book}) {
     // Somebody who has just erased everything is not to find any of it kept.
-    if (!onboardingComplete) return false;
+    if (!identical(book, _ledger) || !onboardingComplete) return;
     if (_ledger.viewPreference(key) != value) {
       _ledger.setViewPreference(key, value);
     }
-    return true;
   }
 
   @override
@@ -1551,7 +1562,7 @@ final class SpendWiseController extends ChangeNotifier
   Future<void> eraseAllData() async {
     await _bridge.clear();
     await _ledger.wipe();
-    _ledger = await LocalLedger.open();
+    _ledger = await _reopen();
     _nativeSources = const [];
     _homePeriodCache = null;
     _reload();

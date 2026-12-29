@@ -679,9 +679,12 @@ abstract class QuietLedger {
   /// Deletes [id] at once, and hands back what tells the screens.
   VoidCallback deleteQuietly(String id);
 
-  /// Keeps a view preference that nothing on the screen is drawn from, and
-  /// says whether it did.
-  bool keepQuietly(String key, String value);
+  /// The ledger that is open. It is another one once everything was erased.
+  Object get book;
+
+  /// Keeps a view preference that nothing on the screen is drawn from. What was
+  /// seen of another [book] than the open one is not kept in this one.
+  void keepQuietly(String key, String value, {required Object book});
 }
 
 /// Undoes the change that handed it back.
@@ -925,6 +928,7 @@ extension SpendWiseAdvancedAccess on SpendWiseViewModel {
       Future.error(
         UnsupportedError('Notification tray recovery is not available'),
       );
+
   /// Deletes [id], and hands back what tells the screens, for one that has to
   /// close first. Where that cannot wait they are told at once.
   Future<VoidCallback> uiDeleteQuietly(String id) async {
@@ -933,10 +937,10 @@ extension SpendWiseAdvancedAccess on SpendWiseViewModel {
     return () {};
   }
 
-  /// Whether [value] was kept.
-  bool uiKeepQuietly(String key, String value) => switch (this) {
-    final QuietLedger ledger => ledger.keepQuietly(key, value),
-    _ => false,
+  /// The ledger that is open, or this where there is only ever one.
+  Object get uiBook => switch (this) {
+    final QuietLedger ledger => ledger.book,
+    _ => this,
   };
 
   List<AlertViewData> uiAlerts({

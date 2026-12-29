@@ -149,6 +149,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: Padding(
                 padding: const EdgeInsets.only(top: 18),
                 child: HomeCoins(
+                  // Another ledger does not go on from this one.
+                  key: ObjectKey(viewModel.uiBook),
                   within: turns ? _within(period, month) : null,
                   view: MonthView(
                     figures: figures,
@@ -158,6 +160,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     height: height,
                     loans: loansIn(viewModel, figures),
                     memory: viewModel,
+                    book: viewModel.uiBook,
                     stretch: _stretch(period, figures),
                     named: several,
                     marked: currency != home,
