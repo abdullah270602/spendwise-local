@@ -509,6 +509,29 @@ void main() {
 
   shot('home', (tester, shot) async => shot.save());
 
+  // What the foot says when nothing can be heard.
+  for (final (name, text) in [
+    ('home-unheard', 1.0),
+    ('home-unheard-large', 2.0),
+  ]) {
+    shot(
+      name,
+      (tester, shot) async {
+        await tester.pumpAndSettle();
+        final foot = find.textContaining('Not hearing');
+        await tester.scrollUntilVisible(
+          foot,
+          200,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.pumpAndSettle();
+        await shot.save();
+      },
+      textScale: text,
+      banks: true,
+    );
+  }
+
   shot('home-held', (tester, shot) async {
     final finger = await tester.startGesture(const Offset(150, 360));
     await finger.moveBy(const Offset(-30, 0));
