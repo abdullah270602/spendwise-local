@@ -86,6 +86,8 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
     final money = _model.moneyOf(entry);
     final waiting = money.state == CostState.waiting;
     final matches = debtMatchesFor(transaction: entry, debts: _model.uiDebts);
+    // Saying what it cost settles whether it was read right.
+    final asks = !entry.isReviewed && !waiting;
 
     return Scaffold(
       appBar: AppBar(
@@ -156,17 +158,16 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
             ),
             const SizedBox(height: 24),
             Reveal(
-              // Saying what it cost settles whether it was read right.
-              child: entry.isReviewed || waiting
-                  ? null
-                  : Padding(
+              child: asks
+                  ? Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: _Unconfirmed(
                         entry: entry,
                         busy: _working,
                         onConfirm: _confirm,
                       ),
-                    ),
+                    )
+                  : null,
             ),
             EntryFacts(
               viewModel: _model,
@@ -207,7 +208,12 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
             const SizedBox(height: 18),
             if (!transfer && debt == null)
               WhoseMoney(viewModel: _model, entry: entry),
-            EntryEvidence(entry: entry),
+            // The question quotes it already, while there is one.
+            Reveal(
+              child: asks && entry.quoted.isNotEmpty
+                  ? null
+                  : EntryEvidence(entry: entry),
+            ),
           ],
         ),
       ),
@@ -848,9 +854,9 @@ class _NotCounted extends StatelessWidget {
   }
 }
 
-/// An entry the app was not sure of, answered where it is being looked at.
-/// What is wrong with it is changed in the facts below; this is for when
-/// nothing is.
+/// An entry the app was not sure of, answered where it is being looked at,
+/// against the words it was read from. What is wrong with it is changed in the
+/// facts below; this is for when nothing is.
 class _Unconfirmed extends StatelessWidget {
   const _Unconfirmed({
     required this.entry,
@@ -864,24 +870,18 @@ class _Unconfirmed extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final read = entry.evidence.isEmpty
-        ? null
-        : entry.evidence
-              .map((item) => item.confidence)
-              .reduce((a, b) => a > b ? a : b);
     return Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            read != null && read < .8
-                ? 'Read at only ${(read * 100).round()}%. Is it right?'
-                : 'Is this right?',
-            style: SpendWiseType.lead,
-          ),
+          for (final alert in entry.quoted) ...[
+            AlertWords(entry: entry, alert: alert),
+            const SizedBox(height: 16),
+          ],
+          Text('Is this right?', style: SpendWiseType.lead),
           const SizedBox(height: 4),
           Text(
-            'Counted in the month already. Touch anything below that is wrong.',
+            'Already counted. Touch anything below that is wrong.',
             style: SpendWiseType.body,
           ),
           const SizedBox(height: 16),
