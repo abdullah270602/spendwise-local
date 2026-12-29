@@ -165,6 +165,28 @@ List<DebtViewData> debtsOpenTo({
   return open;
 }
 
+/// The people already being tracked that this entry could be added to, whichever
+/// way it moved, the one its own title names first.
+///
+/// Never another currency, and never money held for somebody.
+List<DebtViewData> peopleOpenTo({
+  required TransactionViewData transaction,
+  required Iterable<DebtViewData> debts,
+}) {
+  final words = _words(transaction.title);
+  int named(DebtViewData debt) => _namesMatch(debt.counterparty, words) ? 0 : 1;
+  return [
+    for (final debt in debts)
+      if (!debt.isSettled &&
+          !debt.isHeld &&
+          settlementOf(transaction, debt) != null)
+        debt,
+  ]..sort((a, b) {
+    final byName = named(a).compareTo(named(b));
+    return byName != 0 ? byName : b.openedAt.compareTo(a.openedAt);
+  });
+}
+
 /// Whether any of the loan's counterparty words appears in the entry's title.
 ///
 /// Whole words only. "Ali" inside "Alia" is not a name match, and a

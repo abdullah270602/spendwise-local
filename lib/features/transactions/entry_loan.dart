@@ -53,16 +53,18 @@ class AttachedLoan extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Expanded(
-                child: Text(debt.counterparty, style: SpendWiseType.row),
-              ),
-              const SizedBox(width: 12),
-              Text(_when, style: SpendWiseType.meta),
-            ],
+          SizedBox(
+            width: double.infinity,
+            // The date goes under a name it has no room beside.
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.end,
+              spacing: 12,
+              children: [
+                Text(debt.counterparty, style: SpendWiseType.row),
+                Text(_when, style: SpendWiseType.meta),
+              ],
+            ),
           ),
           if (!_finished) ...[
             const SizedBox(height: 6),
@@ -84,7 +86,15 @@ class AttachedLoan extends StatelessWidget {
           ],
           const SizedBox(height: 14),
           LoanShare(viewModel: viewModel, debt: debt),
-          if (paidInto) ...[
+          if (debt.isTotal) ...[
+            const SizedBox(height: 4),
+            Text(
+              entry.kind == TransactionKind.income
+                  ? 'Not counted as income.'
+                  : 'Not counted as spending.',
+              style: SpendWiseType.meta,
+            ),
+          ] else if (paidInto) ...[
             const SizedBox(height: 4),
             Text(switch (debt.kind) {
               DebtKind.lent => 'Not counted as income.',
@@ -97,7 +107,9 @@ class AttachedLoan extends StatelessWidget {
             // A finished loan is history, so the proof of it is folded.
             if (_finished)
               Disclosure(
-                title: 'How it came back',
+                title: debt.isTotal
+                    ? 'What went both ways'
+                    : 'How it came back',
                 sub:
                     '${payments.length} '
                     'payment${payments.length == 1 ? '' : 's'}',
@@ -107,15 +119,41 @@ class AttachedLoan extends StatelessWidget {
               history,
           ],
           const SizedBox(height: 6),
-          TextButton(
-            onPressed: () =>
-                debt_sheets.openDebt(context, viewModel: viewModel, debt: debt),
-            style: quietAction,
-            child: Text(switch (debt.kind) {
-              DebtKind.lent => 'Open the loan',
-              DebtKind.borrowed => 'Open the debt',
-              DebtKind.holding => 'Open what you are holding',
-            }),
+          Wrap(
+            spacing: 20,
+            children: [
+              TextButton(
+                onPressed: () => debt_sheets.openDebt(
+                  context,
+                  viewModel: viewModel,
+                  debt: debt,
+                ),
+                style: quietAction,
+                child: Text(
+                  debt.isTotal
+                      ? 'Open the total'
+                      : switch (debt.kind) {
+                          DebtKind.lent => 'Open the loan',
+                          DebtKind.borrowed => 'Open the debt',
+                          DebtKind.holding => 'Open what you are holding',
+                        },
+                ),
+              ),
+              if (debt.isTotal)
+                TextButton(
+                  onPressed: () => debt_sheets.takeOut(
+                    context,
+                    viewModel: viewModel,
+                    entry: entry,
+                  ),
+                  style: quietAction.copyWith(
+                    foregroundColor: WidgetStatePropertyAll(
+                      SpendWiseColors.dim,
+                    ),
+                  ),
+                  child: const Text('Take this entry out'),
+                ),
+            ],
           ),
         ],
       ),
@@ -140,7 +178,8 @@ class AttachedLoan extends StatelessWidget {
             .where(
               (item) =>
                   item.debtId == debt.id &&
-                  (item.kind == TransactionKind.income) == debt.lent,
+                  (debt.isTotal ||
+                      (item.kind == TransactionKind.income) == debt.lent),
             )
             .toList()
           ..sort((a, b) => a.occurredAt.compareTo(b.occurredAt));
@@ -151,13 +190,33 @@ class AttachedLoan extends StatelessWidget {
             DateFormat('d MMM').format(item.occurredAt.toLocal()),
             if (item.id == entry.id) 'this entry',
           ].join(', '),
-          figure: viewModel.wordsFor(item.amount),
+          // Which way it went is said only where it can go both.
+          figure: viewModel.wordsFor(
+            debt.isTotal && item.kind == TransactionKind.expense
+                ? MoneyViewData(
+                    -item.amount.minorUnits.abs(),
+                    currency: item.amount.currency,
+                  )
+                : item.amount.absolute,
+            signed: debt.isTotal,
+          ),
           lit: item.id == entry.id,
         ),
       if (debt.settledByHand.minorUnits > 0)
         _Payment(
           label: 'Recorded by hand',
           figure: viewModel.wordsFor(debt.settledByHand),
+        ),
+      if (debt.handNet.minorUnits != 0)
+        _Payment(
+          label: 'Without an entry',
+          figure: viewModel.wordsFor(
+            MoneyViewData(
+              -debt.handNet.minorUnits,
+              currency: debt.handNet.currency,
+            ),
+            signed: true,
+          ),
         ),
     ];
   }

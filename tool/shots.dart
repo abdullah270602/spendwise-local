@@ -1552,6 +1552,71 @@ void supportingShots() {
     still('savings', (model) => HomeSavingsScreen(viewModel: model));
     still('categories', (model) => HomeCategoriesScreen(viewModel: model));
     still('export', (model) => ExportScreen(viewModel: model));
+    // A committee: four months paid in, then all of it received.
+    (SpendWiseController, TransactionViewData) committee({
+      required bool joined,
+    }) {
+      final ledger = LocalLedger.openInMemoryForTests()..completeOnboarding();
+      addTearDown(ledger.close);
+      final bank = ledger.addAccount(
+        name: 'Northbank',
+        type: AccountType.bank,
+        openingBalanceMinor: 30000000,
+      );
+      String add(domain.TransactionKind kind, int minor, int month) =>
+          ledger.addManualTransaction(
+            kind: kind,
+            amountMinor: minor,
+            occurredAt: DateTime(2026, month, 5, 10),
+            accountId: bank,
+            description: 'Office committee',
+          );
+      const out = domain.TransactionKind.expense;
+      final debt = ledger.openDebt(
+        transactionId: add(out, 1000000, 5),
+        kind: DebtKind.lent,
+        counterparty: 'Office committee',
+      );
+      for (var month = 6; month <= 8; month++) {
+        ledger.joinDebt(
+          debtId: debt.id,
+          transactionId: add(out, 1000000, month),
+        );
+      }
+      ledger.openDebt(
+        transactionId: add(out, 450000, 7),
+        kind: DebtKind.lent,
+        counterparty: 'Sana',
+      );
+      final prize = add(domain.TransactionKind.income, 10000000, 8);
+      if (joined) ledger.joinDebt(debtId: debt.id, transactionId: prize);
+      final model = SpendWiseController.forTests(ledger);
+      return (model, model.transactions.firstWhere((it) => it.id == prize));
+    }
+
+    still(
+      'total',
+      (_) {
+        final (model, entry) = committee(joined: false);
+        return TransactionDetailsScreen(viewModel: model, transaction: entry);
+      },
+      (tester, shot) async {
+        await _tapText(tester, 'Whose money was this?');
+        await _tapText(tester, 'I borrowed it');
+        await shot.save('-1');
+        // The page behind and the name field say the same words.
+        await tester.tap(find.text('Office committee').at(1));
+        await tester.pumpAndSettle();
+        await shot.save('-2');
+        await _tapText(tester, 'Add it to the total');
+        await shot.save('-3');
+        await _tapText(tester, 'Open the total');
+        await shot.save('-4');
+        await _tapText(tester, 'Join with another');
+        await _tapText(tester, 'Sana');
+        await shot.save('-5');
+      },
+    );
     for (final missed in [true, false]) {
       still(
         missed ? 'bank-gap' : 'bank-same',

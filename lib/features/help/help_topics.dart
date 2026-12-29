@@ -550,7 +550,20 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'counts as spending, because counting them would say you spent money '
         'that was never yours to spend. Anything filed under the wrong one '
         'can be re-filed later from the same sheet, keeping its amount, date '
-        'and counterparty.',
+        'and counterparty. '
+        'Somebody you deal with often can have one running total instead of '
+        'many loans. When you mark money as lent or borrowed, the names '
+        'already open in that currency are offered; pick one and the amount '
+        'joins that person\'s total. Money out adds to what they owe you, '
+        'money in takes it down, and past nothing it becomes what you owe '
+        'them. A committee is just one more name: pay in every month, '
+        'receive it all once, pay the rest, and it ends even, without ever '
+        'counting as spending or income. On Home, money that came in on a '
+        'loan is still part of "came in", because it did arrive. An entry can '
+        'be taken out of a total from its own page, and deleting or '
+        'correcting the entry moves the total with it. Loans you already '
+        'have stay separate until you open one and choose "Join with '
+        'another", which cannot be undone. Held money never joins a total.',
     body: () => [
       HelpExample(
         caption: 'Marked as a loan, it stops counting against your month.',
@@ -581,6 +594,12 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         index: 3,
         title: 'Record it moving on',
         detail: 'In part or in full, whenever it happens.',
+      ),
+      const HelpHeading('One total for each person'),
+      const HelpProse(
+        'Pick a name that is already open and the amount joins their total. '
+        'It can cross nothing and become what you owe, so a committee is just '
+        'one more name.',
       ),
       const HelpHeading('Borrowed is not the same as held'),
       const HelpContrast(

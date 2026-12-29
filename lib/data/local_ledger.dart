@@ -138,9 +138,25 @@ final class StoredDebt {
     this.note,
     this.closedAt,
     this.openingTransactionId,
+    this.isTotal = false,
+    this.handNetMinor = 0,
   });
 
   final String id;
+
+  /// Whether this is one running total for a person, that amounts have been
+  /// joined to, and not a single loan with repayments.
+  ///
+  /// Money goes both ways in one. [principalMinor] is then whichever side is
+  /// larger and [settledMinor] the other, so what is left between them is what
+  /// is owed, and [kind] says by whom: it turns over when the total crosses
+  /// zero.
+  final bool isTotal;
+
+  /// What was recorded on a total by hand: positive went to them, negative
+  /// came from them. Nought on an ordinary loan, which has
+  /// [settledByHandMinor].
+  final int handNetMinor;
 
   /// Whose money it was and which way it moved. Replaced a bool that could
   /// only say "lent or borrowed", which had no room for money the user is
@@ -942,6 +958,10 @@ final class LocalLedger {
     // before there was anywhere to put it.
     _addColumn('event_candidates', 'stated_balance_minor', 'INTEGER');
     _addColumn('event_candidates', 'stated_balance_currency', 'TEXT');
+    // Which way an amount on somebody's running total went: 1 to them, 0 from
+    // them. Empty on every repayment of an ordinary loan, whose direction says
+    // it, so a loan is a running total once any of its rows has this.
+    _addColumn('debt_settlements', 'went_out', 'INTEGER');
 
     _db.execute('''
       INSERT OR IGNORE INTO categories(id,name,icon_key,color_value,kind,is_system) VALUES
@@ -2265,17 +2285,29 @@ final class LocalLedger {
     if (currency != null && currency != existing.currency) {
       throw FormatException('This loan is in ${existing.currency}.');
     }
+    if (existing.isTotal && transactionId != null) {
+      joinDebt(
+        debtId: debtId,
+        transactionId: transactionId,
+        amountMinor: amountMinor,
+      );
+      return;
+    }
     _db.execute(
       'INSERT INTO debt_settlements(id,debt_id,transaction_id,amount_minor,'
-      'settled_at) VALUES (?,?,?,?,?)',
+      'settled_at,went_out) VALUES (?,?,?,?,?,?)',
       [
         _ids.v4(),
         debtId,
         transactionId,
         amountMinor,
         (at ?? DateTime.now()).toUtc().millisecondsSinceEpoch,
+        // Cash by hand always brings a total nearer to nothing.
+        existing.isTotal ? (existing.lent ? 0 : 1) : null,
       ],
     );
+    // Whether a total is even is read off its rows, every time.
+    if (existing.isTotal) return;
     if (transactionId != null) {
       // A repayment is not income either: it is the loan coming home.
       _db.execute(
@@ -2341,6 +2373,192 @@ final class LocalLedger {
     }
   }
 
+  /// Adds an entry to what is already between the owner and one person.
+  ///
+  /// The loan becomes a running total: money out adds to what they owe, money
+  /// in takes it down, and past nothing it is what the owner owes them.
+  /// [amountMinor] is needed only for an entry with no figure in the loan's
+  /// currency.
+  StoredDebt joinDebt({
+    required String debtId,
+    required String transactionId,
+    int? amountMinor,
+  }) {
+    final existing = debt(debtId);
+    if (existing == null) {
+      throw ArgumentError.value(debtId, 'debtId', 'No such debt');
+    }
+    if (existing.isHeld) {
+      throw const FormatException(
+        'Money you are holding for somebody is kept apart from loans.',
+      );
+    }
+    final rows = _db.select(
+      'SELECT * FROM transactions WHERE id = ? AND deleted_at IS NULL '
+      "AND kind != 'transfer'",
+      [transactionId],
+    );
+    if (rows.isEmpty) {
+      throw ArgumentError.value(
+        transactionId,
+        'transactionId',
+        'No such entry',
+      );
+    }
+    final item = _transactionFromRow(rows.first);
+    if (item.debtId != null) {
+      throw const FormatException('This entry already belongs to a loan.');
+    }
+    final figure =
+        amountMinor ?? item.amountIn(existing.currency)?.minorUnits.abs();
+    if (figure == null || figure <= 0) {
+      throw FormatException('This loan is in ${existing.currency}.');
+    }
+    final out = item.kind == TransactionKind.expense;
+    _atOnce(() {
+      if (!existing.isTotal) _dropDeadLinks(debtId);
+      // The entry a loan began with, or one that was taken out again, already
+      // has its place in it.
+      final known =
+          (existing.isTotal && existing.openingTransactionId == item.id) ||
+          _db.select(
+            'SELECT 1 FROM debt_settlements '
+            'WHERE debt_id = ? AND transaction_id = ?',
+            [debtId, item.id],
+          ).isNotEmpty;
+      if (!known) {
+        _db.execute(
+          'INSERT INTO debt_settlements(id,debt_id,transaction_id,amount_minor,'
+          'settled_at,went_out) VALUES (?,?,?,?,?,?)',
+          [
+            _ids.v4(),
+            debtId,
+            item.id,
+            figure,
+            item.occurredAt.toUtc().millisecondsSinceEpoch,
+            out ? 1 : 0,
+          ],
+        );
+      }
+      final story = out ? DebtKind.lent : DebtKind.borrowed;
+      _db.execute(
+        'UPDATE transactions SET debt_id = ?, category_id = ?, category = ?, '
+        'needs_review = 0, locked = 1 WHERE id = ?',
+        [debtId, story.categoryId, story.categoryName, item.id],
+      );
+      reopenDebt(debtId);
+    });
+    return debt(debtId)!;
+  }
+
+  /// Takes one entry back out of a running total. It is ordinary spending or
+  /// income again, and can be joined again.
+  void leaveDebt(String transactionId) {
+    final rows = _db.select(
+      'SELECT * FROM transactions WHERE id = ? AND debt_id IS NOT NULL',
+      [transactionId],
+    );
+    if (rows.isEmpty) return;
+    final item = _transactionFromRow(rows.first);
+    if (debt(item.debtId!)?.isTotal != true) {
+      throw const FormatException('This is a loan of its own.');
+    }
+    final category = classifyDescription(
+      text: item.description ?? '',
+      kind: item.kind,
+    ).categoryId;
+    _db.execute(
+      'UPDATE transactions SET debt_id = NULL, category_id = ?, '
+      'category = ? WHERE id = ?',
+      [category, category, transactionId],
+    );
+  }
+
+  /// Makes one running total of two loans. [into] keeps its name, and every
+  /// entry and amount of [from] goes with it.
+  StoredDebt mergeDebts({required String from, required String into}) {
+    final leaves = debt(from), stays = debt(into);
+    if (leaves == null || stays == null || from == into) {
+      throw ArgumentError.value(from, 'from', 'No such pair of debts');
+    }
+    if (leaves.isHeld || stays.isHeld) {
+      throw const FormatException(
+        'Money you are holding for somebody is kept apart from loans.',
+      );
+    }
+    if (leaves.currency != stays.currency) {
+      throw FormatException('This loan is in ${stays.currency}.');
+    }
+    _atOnce(() {
+      for (final loan in [leaves, stays]) {
+        if (!loan.isTotal) _dropDeadLinks(loan.id);
+      }
+      final row = _db.select('SELECT * FROM debts WHERE id = ?', [from]).first;
+      final lent = row['direction'] == 'lent';
+      _db.execute(
+        'INSERT INTO debt_settlements(id,debt_id,transaction_id,amount_minor,'
+        'settled_at,went_out) VALUES (?,?,?,?,?,?)',
+        [
+          _ids.v4(),
+          into,
+          row['opening_transaction_id'],
+          row['principal_minor'],
+          row['opened_at'],
+          lent ? 1 : 0,
+        ],
+      );
+      _db.execute(
+        'UPDATE debt_settlements SET debt_id = ?, '
+        'went_out = COALESCE(went_out, ?) WHERE debt_id = ?',
+        [into, lent ? 0 : 1, from],
+      );
+      _db.execute('UPDATE transactions SET debt_id = ? WHERE debt_id = ?', [
+        into,
+        from,
+      ]);
+      final notes = [?stays.note, ?leaves.note].join('\n');
+      _db.execute(
+        'UPDATE debts SET note = ?, opened_at = MIN(opened_at, ?) '
+        'WHERE id = ?',
+        [notes.isEmpty ? null : notes, row['opened_at'], into],
+      );
+      _db.execute('DELETE FROM debts WHERE id = ?', [from]);
+      reopenDebt(into);
+    });
+    return debt(into)!;
+  }
+
+  /// An ordinary loan goes on counting an entry that was deleted since. A
+  /// total follows its entries, so before it becomes one those amounts are
+  /// kept as amounts, and the figure on screen does not move.
+  void _dropDeadLinks(String debtId) {
+    const dead =
+        'NOT EXISTS (SELECT 1 FROM transactions t WHERE t.id = %s '
+        'AND t.deleted_at IS NULL AND t.debt_id = ?)';
+    _db.execute(
+      'UPDATE debts SET opening_transaction_id = NULL WHERE id = ? '
+      'AND ${dead.replaceFirst('%s', 'opening_transaction_id')}',
+      [debtId, debtId],
+    );
+    _db.execute(
+      'UPDATE debt_settlements SET transaction_id = NULL WHERE debt_id = ? '
+      'AND ${dead.replaceFirst('%s', 'transaction_id')}',
+      [debtId, debtId],
+    );
+  }
+
+  void _atOnce(void Function() work) {
+    _db.execute('SAVEPOINT at_once');
+    try {
+      work();
+    } catch (_) {
+      _db.execute('ROLLBACK TO at_once');
+      _db.execute('RELEASE at_once');
+      rethrow;
+    }
+    _db.execute('RELEASE at_once');
+  }
+
   void closeDebt(String id) => _db.execute(
     'UPDATE debts SET closed_at = ? WHERE id = ? AND closed_at IS NULL',
     [_now, id],
@@ -2370,6 +2588,11 @@ final class LocalLedger {
     final existing = debt(id);
     if (existing == null) {
       throw ArgumentError.value(id, 'id', 'No such debt');
+    }
+    if (existing.isTotal) {
+      throw const FormatException(
+        'A running total goes both ways, so it has no one kind.',
+      );
     }
     _db.execute('UPDATE debts SET direction = ?, held = ? WHERE id = ?', [
       kind.storedDirection,
@@ -2401,8 +2624,71 @@ final class LocalLedger {
     return rows.isEmpty ? null : rows.first;
   }
 
-  List<StoredDebt> debts({bool includeSettled = true}) =>
-      _debtQuery(includeSettled ? '' : 'WHERE d.closed_at IS NULL', const []);
+  List<StoredDebt> debts({bool includeSettled = true}) {
+    if (includeSettled) return _debtQuery('', const []);
+    return [
+      for (final item in _debtQuery('WHERE d.closed_at IS NULL', const []))
+        // A total at nothing is even without ever having been closed.
+        if (!item.isTotal || !item.isSettled) item,
+    ];
+  }
+
+  /// Both sides of every running total, by debt: what went to them and what
+  /// came from them, and the part of it that was typed in by hand.
+  ///
+  /// An amount with an entry behind it follows that entry: edited, it is the
+  /// new figure; deleted or taken out, it is nothing until it is back.
+  Map<String, ({int out, int back, int hand, DateTime last})> _totals() {
+    final result = <String, ({int out, int back, int hand, DateTime last})>{};
+    for (final row in _db.select('''
+      SELECT part.*, t.kind, t.amount_minor AS entry_minor,
+        t.currency AS entry_currency, t.other_amount_minor, t.other_currency,
+        t.id IS NOT NULL AND t.deleted_at IS NULL
+          AND t.debt_id = part.debt_id AS live
+      FROM (
+        SELECT d.id AS debt_id, d.currency, d.principal_minor AS amount_minor,
+          d.opened_at AS at, d.opening_transaction_id AS transaction_id,
+          d.direction = 'lent' AS went, 1 AS fixed
+        FROM debts d
+        UNION ALL
+        SELECT s.debt_id, d.currency, s.amount_minor, s.settled_at,
+          s.transaction_id, COALESCE(s.went_out, d.direction != 'lent'),
+          s.went_out IS NULL
+        FROM debt_settlements s JOIN debts d ON d.id = s.debt_id
+      ) part
+      LEFT JOIN transactions t ON t.id = part.transaction_id
+      WHERE part.debt_id IN (
+        SELECT debt_id FROM debt_settlements WHERE went_out IS NOT NULL
+      )
+      ''')) {
+      final byHand = row['transaction_id'] == null;
+      if (!byHand && row['live'] != 1) continue;
+      final currency = row['currency'];
+      var minor = row['amount_minor'] as int;
+      // What an ordinary loan recorded stays as it recorded it.
+      if (!byHand && row['fixed'] != 1) {
+        if (row['entry_currency'] == currency) {
+          minor = (row['entry_minor'] as int).abs();
+        } else if (row['other_currency'] == currency) {
+          minor = (row['other_amount_minor'] as int).abs();
+        }
+      }
+      final went = row['went'] == 1;
+      final id = row['debt_id'] as String;
+      final at = DateTime.fromMillisecondsSinceEpoch(
+        row['at'] as int,
+        isUtc: true,
+      );
+      final so = result[id] ?? (out: 0, back: 0, hand: 0, last: at);
+      result[id] = (
+        out: so.out + (went ? minor : 0),
+        back: so.back + (went ? 0 : minor),
+        hand: so.hand + (byHand ? (went ? minor : -minor) : 0),
+        last: at.isAfter(so.last) ? at : so.last,
+      );
+    }
+    return result;
+  }
 
   List<StoredDebt> _debtQuery(String where, List<Object?> parameters) {
     final rows = _db.select('''
@@ -2412,37 +2698,86 @@ final class LocalLedger {
       ), 0) AS settled, COALESCE((
         SELECT SUM(s.amount_minor) FROM debt_settlements s
         WHERE s.debt_id = d.id AND s.transaction_id IS NULL
-      ), 0) AS settled_by_hand
+      ), 0) AS settled_by_hand, EXISTS(
+        SELECT 1 FROM debt_settlements s
+        WHERE s.debt_id = d.id AND s.went_out IS NOT NULL
+      ) AS is_total
       FROM debts d
       $where
       ORDER BY d.closed_at IS NOT NULL, d.opened_at DESC
       ''', parameters);
+    final totals = _totals();
+    StoredDebt total(
+      Row row,
+      ({int out, int back, int hand, DateTime last}) sides,
+    ) {
+      final closed = row['closed_at'] as int?;
+      final lent = sides.out == sides.back
+          ? row['direction'] == 'lent'
+          : sides.out > sides.back;
+      return StoredDebt(
+        id: row['id'] as String,
+        kind: lent ? DebtKind.lent : DebtKind.borrowed,
+        counterparty: row['counterparty'] as String,
+        principalMinor: max(sides.out, sides.back),
+        settledMinor: min(sides.out, sides.back),
+        currency: row['currency'] as String,
+        openedAt: DateTime.fromMillisecondsSinceEpoch(
+          row['opened_at'] as int,
+          isUtc: true,
+        ),
+        note: row['note'] as String?,
+        closedAt: sides.out == sides.back
+            ? sides.last
+            : closed == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(closed, isUtc: true),
+        openingTransactionId: row['opening_transaction_id'] as String?,
+        isTotal: true,
+        handNetMinor: sides.hand,
+      );
+    }
+
     return [
       for (final row in rows)
-        StoredDebt(
-          id: row['id'] as String,
-          kind: DebtKind.fromStorage(
-            direction: row['direction'] as String,
-            held: (row['held'] as int? ?? 0) == 1,
+        if (totals[row['id']] case final sides?)
+          total(row, sides)
+        else if (row['is_total'] == 1)
+          // Every entry of it is deleted or taken out for now.
+          total(row, (
+            out: 0,
+            back: 0,
+            hand: 0,
+            last: DateTime.fromMillisecondsSinceEpoch(
+              row['opened_at'] as int,
+              isUtc: true,
+            ),
+          ))
+        else
+          StoredDebt(
+            id: row['id'] as String,
+            kind: DebtKind.fromStorage(
+              direction: row['direction'] as String,
+              held: (row['held'] as int? ?? 0) == 1,
+            ),
+            counterparty: row['counterparty'] as String,
+            principalMinor: row['principal_minor'] as int,
+            settledMinor: (row['settled'] as num).toInt(),
+            settledByHandMinor: (row['settled_by_hand'] as num).toInt(),
+            currency: row['currency'] as String,
+            openedAt: DateTime.fromMillisecondsSinceEpoch(
+              row['opened_at'] as int,
+              isUtc: true,
+            ),
+            note: row['note'] as String?,
+            closedAt: row['closed_at'] == null
+                ? null
+                : DateTime.fromMillisecondsSinceEpoch(
+                    row['closed_at'] as int,
+                    isUtc: true,
+                  ),
+            openingTransactionId: row['opening_transaction_id'] as String?,
           ),
-          counterparty: row['counterparty'] as String,
-          principalMinor: row['principal_minor'] as int,
-          settledMinor: (row['settled'] as num).toInt(),
-          settledByHandMinor: (row['settled_by_hand'] as num).toInt(),
-          currency: row['currency'] as String,
-          openedAt: DateTime.fromMillisecondsSinceEpoch(
-            row['opened_at'] as int,
-            isUtc: true,
-          ),
-          note: row['note'] as String?,
-          closedAt: row['closed_at'] == null
-              ? null
-              : DateTime.fromMillisecondsSinceEpoch(
-                  row['closed_at'] as int,
-                  isUtc: true,
-                ),
-          openingTransactionId: row['opening_transaction_id'] as String?,
-        ),
     ];
   }
 

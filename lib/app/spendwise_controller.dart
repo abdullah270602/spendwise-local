@@ -32,7 +32,8 @@ final class SpendWiseController extends ChangeNotifier
         CategoryLessonSource,
         CurrencySource,
         BackupKeeper,
-        BankCheckSource {
+        BankCheckSource,
+        DebtTotalSource {
   SpendWiseController._(this._ledger, this._bridge, this._snapshot);
 
   @visibleForTesting
@@ -1278,6 +1279,8 @@ final class SpendWiseController extends ChangeNotifier
             accountId: accountOf[item.openingTransactionId],
             note: item.note,
             closedAt: item.closedAt?.toLocal(),
+            isTotal: item.isTotal,
+            handNet: MoneyViewData(item.handNetMinor, currency: item.currency),
           ),
         )
         .toList(growable: false);
@@ -1297,6 +1300,20 @@ final class SpendWiseController extends ChangeNotifier
       note: note,
     );
   });
+
+  @override
+  Future<void> joinDebt({required String debtId, required String entryId}) =>
+      _runBusy(
+        () async => _ledger.joinDebt(debtId: debtId, transactionId: entryId),
+      );
+
+  @override
+  Future<void> leaveDebt(String entryId) =>
+      _runBusy(() async => _ledger.leaveDebt(entryId));
+
+  @override
+  Future<void> mergeDebts({required String from, required String into}) =>
+      _runBusy(() async => _ledger.mergeDebts(from: from, into: into));
 
   @override
   Future<void> changeDebtKind({
