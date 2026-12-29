@@ -57,6 +57,20 @@ void main() {
         expect(find.byType(entry.value), findsOneWidget);
         for (final other in expected.values) {
           if (other == entry.value) continue;
+          // The faders go by icons, and the ranked rows under them say which
+          // is which. They are the desk's own.
+          if (entry.key == InsightsShare.mixingDesk &&
+              other == CategoryRanking) {
+            expect(
+              find.descendant(
+                of: find.byType(MixingDesk),
+                matching: find.byType(CategoryRanking),
+              ),
+              findsOneWidget,
+            );
+            expect(find.byType(CategoryRanking), findsOneWidget);
+            continue;
+          }
           expect(
             find.byType(other),
             findsNothing,
