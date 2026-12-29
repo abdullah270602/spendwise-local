@@ -354,7 +354,13 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'Further down, the entry shows the alert it came from, word for '
         'word, and how it was read. Cash spending leaves no alert at all, '
         'so add it by hand with the round + button, which sits beside the '
-        'names along the bottom of every screen.',
+        'names along the bottom of every screen. Type the amount and then '
+        'the name. After two letters it shows up to two names you used '
+        'before, each with the category and account it usually had, and a '
+        'tap fills in all three. A name it has not seen gets the category an '
+        'alert from there would get. What you chose yourself is never '
+        'changed. A transfer needs no name: it is called by its two '
+        'accounts.',
     body: () => [
       const HelpProse(
         'Tap an entry, then tap whatever is wrong. There is no form to open '
@@ -398,7 +404,9 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       ),
       const HelpHeading('Cash'),
       const HelpProse(
-        'Cash leaves no alert. Record it with the round + button.',
+        'Cash leaves no alert. Record it with the round + button: the amount, '
+        'then the name. A name you used before brings its category and '
+        'account with it.',
       ),
     ],
   ),

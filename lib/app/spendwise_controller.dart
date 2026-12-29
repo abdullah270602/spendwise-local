@@ -28,6 +28,7 @@ final class SpendWiseController extends ChangeNotifier
     implements
         SpendWiseAdvancedViewModel,
         CategoryLessonSource,
+        EntryGuessSource,
         CurrencySource {
   SpendWiseController._(this._ledger, this._bridge, this._snapshot);
 
@@ -860,12 +861,22 @@ final class SpendWiseController extends ChangeNotifier
   });
 
   @override
+  String? guessCategory(String name, TransactionKind kind) {
+    final found = _ledger.categoryName(
+      _ledger
+          .classifyDescription(text: name, kind: _domainKind(kind))
+          .categoryId,
+    );
+    final fits = categories.any((it) => it.name == found && it.suits(kind));
+    return found == 'Other' || !fits ? null : found;
+  }
+
+  static domain.TransactionKind _domainKind(TransactionKind kind) =>
+      domain.TransactionKind.values.byName(kind.name);
+
+  @override
   Future<void> saveManualTransaction(ManualTransactionDraft draft) async {
-    final kind = switch (draft.kind) {
-      TransactionKind.expense => domain.TransactionKind.expense,
-      TransactionKind.income => domain.TransactionKind.income,
-      TransactionKind.transfer => domain.TransactionKind.transfer,
-    };
+    final kind = _domainKind(draft.kind);
     _ledger.addManualTransaction(
       kind: kind,
       amountMinor: draft.amount.minorUnits.abs(),

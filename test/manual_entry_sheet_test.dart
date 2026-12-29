@@ -91,8 +91,138 @@ void main() {
 
     expect(find.textContaining('Enter a positive amount'), findsOneWidget);
     expect(find.text('Choose a different destination account'), findsOneWidget);
+    expect(
+      find.text('Give it a name'),
+      findsNothing,
+      reason: 'a move is named by its two accounts',
+    );
+    expect(model.saved, isNull);
+
+    await tester.tap(find.text('Expense'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add expense'));
+    await tester.pumpAndSettle();
     expect(find.text('Give it a name'), findsOneWidget);
     expect(model.saved, isNull);
+  });
+
+  testWidgets('a move needs no name and is asked no category', (tester) async {
+    final model = await open(tester);
+    await tester.enterText(find.byType(TextField).first, '500');
+    await tester.tap(find.text('Transfer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Category'), findsNothing);
+    expect(find.text('Optional'), findsOneWidget);
+    await tester.tap(find.text('To'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Emergency Fund'));
+    await tester.pumpAndSettle();
+    expect(find.text('Daily Current to Emergency Fund'), findsOneWidget);
+    await tester.tap(find.text('Add transfer'));
+    await tester.pumpAndSettle();
+    expect(model.saved!.title, 'Daily Current to Emergency Fund');
+    expect(model.saved!.category, 'Transfer');
+  });
+
+  testWidgets('the currency stands before the figure, typed or not', (
+    tester,
+  ) async {
+    await open(tester);
+    double left(String text) => tester.getTopLeft(find.text(text)).dx;
+    expect(left('PKR  '), lessThan(left('0')));
+    await tester.enterText(find.byType(TextField).first, '2350');
+    await tester.pumpAndSettle();
+    expect(left('PKR  '), lessThan(left('2,350')));
+  });
+
+  group('writing the name', () {
+    Finder name() => find.byType(TextField).last;
+    String line(WidgetTester tester, String label) => tester
+        .widget<Semantics>(
+          find.byWidgetPredicate(
+            (it) =>
+                it is Semantics &&
+                (it.properties.label?.startsWith('$label: ') ?? false),
+          ),
+        )
+        .properties
+        .label!
+        .substring(label.length + 2);
+
+    testWidgets('one tap fills the name, the category and the account', (
+      tester,
+    ) async {
+      final model = await open(tester);
+      await tester.enterText(name(), 'o');
+      await tester.pumpAndSettle();
+      expect(find.text('Orchard Cafe'), findsNothing, reason: 'one letter');
+      await tester.enterText(name(), 'orc');
+      await tester.pumpAndSettle();
+      expect(find.text('Eating out \u00b7 Cash in hand'), findsOneWidget);
+      expect(line(tester, 'Category'), 'Other', reason: 'only offered so far');
+
+      await tester.tap(find.text('Orchard Cafe'));
+      await tester.pumpAndSettle();
+      expect(find.text('Eating out \u00b7 Cash in hand'), findsNothing);
+      expect(line(tester, 'Category'), 'Eating out');
+      expect(line(tester, 'Account'), 'Cash in hand');
+
+      await tester.enterText(find.byType(TextField).first, '450');
+      await tester.tap(find.text('Add expense'));
+      await tester.pumpAndSettle();
+      expect(model.saved!.title, 'Orchard Cafe');
+      expect(model.saved!.category, 'Eating out');
+      expect(model.saved!.accountId, 'cash');
+    });
+
+    testWidgets('it never changes what was chosen by hand', (tester) async {
+      await open(tester);
+      await tester.tap(find.text('Category'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Groceries').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Account'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Emergency Fund'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(name(), 'orc');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Eating out'), findsNothing);
+      await tester.tap(find.text('Orchard Cafe'));
+      await tester.pumpAndSettle();
+      expect(line(tester, 'Category'), 'Groceries');
+      expect(line(tester, 'Account'), 'Emergency Fund');
+    });
+
+    testWidgets('a guess goes when the name does', (tester) async {
+      await open(tester);
+      await tester.enterText(name(), 'orchard cafe');
+      await tester.pumpAndSettle();
+      expect(line(tester, 'Category'), 'Eating out');
+      await tester.enterText(name(), 'orchard cafe zz');
+      await tester.pumpAndSettle();
+      expect(line(tester, 'Category'), 'Other');
+      expect(line(tester, 'Account'), 'Daily Current');
+    });
+
+    testWidgets('a new name is filed the way a bank alert would be', (
+      tester,
+    ) async {
+      final model = await open(tester);
+      await tester.enterText(name(), 'New Corner Shop');
+      await tester.pumpAndSettle();
+      expect(line(tester, 'Category'), 'Transport');
+      expect(model.asked.last, 'New Corner Shop');
+    });
+
+    testWidgets('fits at twice the text size', (tester) async {
+      await open(tester, textScale: 2, keyboard: 300);
+      await tester.enterText(name(), 'che');
+      await tester.pumpAndSettle();
+      expect(find.text('Chenab Grocers'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('saves exactly what was typed', (tester) async {
@@ -173,7 +303,15 @@ void main() {
   });
 }
 
-class _Model extends LightModeFixture {
+class _Model extends LightModeFixture implements EntryGuessSource {
+  final asked = <String>[];
+
+  @override
+  String? guessCategory(String name, TransactionKind kind) {
+    asked.add(name);
+    return name.contains('Corner Shop') ? 'Transport' : null;
+  }
+
   ManualTransactionDraft? saved;
 
   @override

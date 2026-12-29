@@ -1125,16 +1125,31 @@ void main() {
     },
   );
 
-  shot('add', (tester, shot) async {
-    await tap(tester, find.byTooltip('Record something by hand'));
-    await shot.save();
-    await tester.enterText(find.byType(TextField).first, '125000');
-    await tap(tester, find.text('Transfer'));
-    await tap(tester, find.text('Add transfer'));
-    await shot.save('-refused');
-    await tap(tester, find.text('Category'));
-    await shot.save('-category');
-  });
+  for (final (suffix, scale, width) in const [
+    ('', 1.0, 393.0),
+    ('-large', 2.0, 360.0),
+  ]) {
+    shot('add$suffix', textScale: scale, width: width, (tester, shot) async {
+      await tap(tester, find.byTooltip('Record something by hand'));
+      await shot.save();
+      await tester.enterText(find.byType(TextField).first, '2350');
+      await tester.enterText(find.byType(TextField).last, 'im');
+      for (var ms = 0; ms < 300; ms += 60) {
+        await tester.pump(const Duration(milliseconds: 60));
+        if (suffix.isEmpty) await shot.save('-opens-$ms');
+      }
+      await tester.pumpAndSettle();
+      await shot.save('-names');
+      await _tapText(tester, 'Imtiaz Super Market');
+      await shot.save('-filled');
+      await tap(tester, find.text('Transfer'));
+      await tap(tester, find.text('Add transfer'));
+      await shot.save('-refused');
+      await tap(tester, find.text('Expense'));
+      await _tapText(tester, 'Category');
+      await shot.save('-category');
+    });
+  }
 
   shot(
     'settings',

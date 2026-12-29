@@ -60,7 +60,7 @@ void main() {
     if (arrived != null) {
       await tester.enterText(field('If known'), arrived);
     }
-    await tester.enterText(field('Who or what for'), 'Top-up');
+    await tester.enterText(field('Everyday Bank to Sample Wallet'), 'Top-up');
     await tester.pumpAndSettle();
     await tester.touch(find.text('Add transfer'));
   }

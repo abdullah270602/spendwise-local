@@ -672,6 +672,15 @@ abstract class CategoryLessonSource {
   bool filesItself(String merchant);
 }
 
+/// A view model that can say what a new entry probably is.
+///
+/// Its own interface for the reason [CategoryLessonSource] is.
+abstract class EntryGuessSource {
+  /// The category a bank alert with this name would be filed under: the
+  /// owner's own rules first, then the app's. Null where neither knows it.
+  String? guessCategory(String name, TransactionKind kind);
+}
+
 /// Undoes the change that handed it back.
 typedef Undo = Future<void> Function();
 
@@ -938,6 +947,11 @@ extension SpendWiseAdvancedAccess on SpendWiseViewModel {
     if (model is! CategoryLessonSource) return null;
     return (model as CategoryLessonSource).takeCategoryLesson();
   }
+
+  String? uiGuessCategory(String name, TransactionKind kind) => switch (this) {
+    final EntryGuessSource source => source.guessCategory(name, kind),
+    _ => null,
+  };
 
   bool uiFilesItself(String merchant) {
     final model = _advanced;
