@@ -94,13 +94,8 @@ class BankLine extends StatelessWidget {
     );
   }
 
-  /// Whole figures are said whole.
   String _words(MoneyViewData money, {bool signed = false}) =>
-      viewModel.wordsFor(
-        money,
-        signed: signed,
-        cents: money.majorUnits != money.majorUnits.truncateToDouble(),
-      );
+      viewModel.wordsFor(money, signed: signed);
 
   /// What [item] did to this account.
   MoneyViewData _moved(TransactionViewData item) {
