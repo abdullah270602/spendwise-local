@@ -265,6 +265,28 @@ Future<TransactionViewData?> askEntry(
   );
 }
 
+/// When it was: a day and then a time, with the pickers an entry is first
+/// typed with. Null if either was left, or if nothing changed.
+Future<DateTime?> askWhen(BuildContext context, DateTime current) async {
+  final last = DateTime.now().add(const Duration(days: 1));
+  final date = await showDatePicker(
+    context: context,
+    initialDate: current,
+    firstDate: current.year < 2000 ? current : DateTime(2000),
+    lastDate: current.isAfter(last) ? current : last,
+  );
+  if (date == null || !context.mounted) return null;
+  final time = await showTimePicker(
+    context: context,
+    initialTime: TimeOfDay.fromDateTime(current),
+  );
+  if (time == null) return null;
+  final kept = DateUtils.isSameDay(date, current);
+  return kept && time == TimeOfDay.fromDateTime(current)
+      ? null
+      : DateTime(date.year, date.month, date.day, time.hour, time.minute);
+}
+
 /// Who it was with, as the owner would write it.
 Future<String?> askName(
   BuildContext context, {

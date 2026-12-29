@@ -1395,12 +1395,67 @@ void main() {
 
   shot('entry-pending', (tester, shot) async {
     await shot.save();
-    await _tapText(tester, 'Where this came from');
-    await _tapText(tester, 'How it was read');
-    await tester.ensureVisible(find.text('Reader'));
-    await tester.pumpAndSettle();
-    await shot.save('-evidence');
   }, home: _unsure);
+
+  shot(
+    'entry-pending-large',
+    (tester, shot) async => shot.save(),
+    home: _unsure,
+    textScale: 2,
+    width: 360,
+  );
+
+  shot('entry-date', (tester, shot) async {
+    await tap(tester, find.textContaining(', 18:00'));
+    await shot.save('-day');
+    await _tapText(tester, 'OK');
+    await shot.save('-time');
+  }, home: _entry('Imtiaz Super Market'));
+
+  // A payment out of its row and back into it: opening, pulled and let go of,
+  // sent back, and caught on its way. The number is the frame, at 120 a second.
+  for (final (name, text) in [
+    ('entry-flight', 1.0),
+    ('entry-flight-large', 2.0),
+  ]) {
+    shot(
+      name,
+      (tester, shot) async {
+        const frame = Duration(microseconds: 8333);
+        await tap(tester, find.byTooltip('Ledger'));
+        await _decoded(tester);
+        await shot.save('-list');
+        // A row clear of the bar at the bottom, however large it is set.
+        final row = find.text(text > 1 ? 'Into the Hajj fund' : 'Al-Fatah');
+        Future<void> film(String part, int frames, int every) async {
+          for (var i = 1; i <= frames; i++) {
+            await tester.pump(frame);
+            if (i % every == 0) {
+              await shot.save('-$part${'$i'.padLeft(2, '0')}');
+            }
+          }
+        }
+
+        await tester.tap(row);
+        await film('open', 48, 4);
+        await tester.pumpAndSettle();
+        await shot.save('-page');
+        final finger = await tester.startGesture(const Offset(180, 420));
+        for (var i = 1; i <= 32; i++) {
+          await finger.moveBy(const Offset(.6, 5), timeStamp: frame * i);
+          await tester.pump(frame);
+          if (i % 8 == 0) await shot.save('-pull${'$i'.padLeft(2, '0')}');
+        }
+        await finger.up(timeStamp: frame * 32);
+        await film('drop', 48, 4);
+        await tester.pumpAndSettle();
+        await shot.save('-back');
+      },
+      banks: true,
+      textScale: text,
+      size: const Size(393, 852),
+    );
+  }
 
   shot(
     'entry-foreign',

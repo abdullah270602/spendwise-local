@@ -156,7 +156,7 @@ Lent out · PKR Bank | 78,604 | 13.0 400 ff8a9a9c
 −600 | 299,592 | 15.5 600 ffedf3f2
 === entry A SHOP PKR 1.0
 A SHOP PKR | 78,75 | 17.0 600 ffedf3f2
-−410 PKR | 24,124 | 17.0 500 ff8a9a9c
+−PKR 410 | 24,124 | 17.0 500 ff8a9a9c / 24.553571428571427 500 ff8a9a9c
 # 1 #, | y 168 | 14.5 400 ff8a9a9c
 Kind | 42,234 | 13.5 500 ff8a9a9c
 Expense | 239,233 | 15.5 500 ffedf3f2
@@ -177,7 +177,7 @@ Where this came from | 24,751 | 15.5 500 ffedf3f2
 You, by hand | 24,773 | 13.0 400 ff8a9a9c
 === entry A SHOP PKR −410 1.0
 A SHOP PKR | 78,42 | 17.0 600 ffedf3f2
-−410 PKR | 24,91 | 17.0 500 ff8a9a9c
+−PKR 410 | 24,91 | 17.0 500 ff8a9a9c / 24.553571428571427 500 ff8a9a9c
 # 1 #, | y 135 | 14.5 400 ff8a9a9c
 Kind | 42,201 | 13.5 500 ff8a9a9c
 Expense | 239,200 | 15.5 500 ffedf3f2
@@ -201,7 +201,7 @@ PKR  | 44,667 | 17.0 600 ff8a9a9c
 Change the amount | 107,742 | 15.0 600 ff0b1113
 === entry A SHOP PKR PKR Bank 1.0
 A SHOP PKR | 78,42 | 17.0 600 ffedf3f2
-−410 PKR | 24,91 | 17.0 500 ff8a9a9c
+−PKR 410 | 24,91 | 17.0 500 ff8a9a9c / 24.553571428571427 500 ff8a9a9c
 # 1 #, | y 135 | 14.5 400 ff8a9a9c
 Kind | 42,201 | 13.5 500 ff8a9a9c
 Expense | 239,200 | 15.5 500 ffedf3f2
@@ -231,7 +231,7 @@ PKR Cash | 70,742 | 15.5 500 ffedf3f2
 189 | 308,742 | 15.5 600 ff8a9a9c
 === entry Sample Friend PKR 1.0
 Sample Friend PKR | 78,75 | 17.0 600 ffedf3f2
-−600 PKR | 24,124 | 17.0 500 ff8a9a9c
+−PKR 600 | 24,124 | 17.0 500 ff8a9a9c / 24.553571428571427 500 ff8a9a9c
 # 1 #, | y 168 | 14.5 400 ff8a9a9c
 Kind | 42,234 | 13.5 500 ff8a9a9c
 Lent out | 259,233 | 15.5 500 ffedf3f2
@@ -252,7 +252,7 @@ Where this came from | 24,611 | 15.5 500 ffedf3f2
 You, by hand | 24,633 | 13.0 400 ff8a9a9c
 === entry Sample Friend PKR Open the loan 1.0
 Sample Friend PKR | 78,75 | 17.0 600 ffedf3f2
-−600 PKR | 24,124 | 17.0 500 ff8a9a9c
+−PKR 600 | 24,124 | 17.0 500 ff8a9a9c / 24.553571428571427 500 ff8a9a9c
 # 1 #, | y 168 | 14.5 400 ff8a9a9c
 Kind | 42,234 | 13.5 500 ff8a9a9c
 Lent out | 259,233 | 15.5 500 ffedf3f2
@@ -285,7 +285,7 @@ Not a loan | 192,746 | 15.0 600 ffff8a62
 P | 32,73 | 12.0 600 ffffffff
 P | 45,86 | 12.0 600 ffffffff
 A SHOP PKR | 78,75 | 17.0 600 ffedf3f2
-90 PKR | 24,124 | 17.0 500 ff8a9a9c
+PKR 90 | 24,124 | 17.0 500 ff8a9a9c / 24.553571428571427 500 ff8a9a9c
 # 1 #, | y 168 | 14.5 400 ff8a9a9c
 Kind | 42,234 | 13.5 500 ff8a9a9c
 Transfer | 242,233 | 15.5 500 ffedf3f2
@@ -602,7 +602,7 @@ Lent out · PKR Bank | 78,958 | 13.0 400 ff8a9a9c
 −600 | 262,936 | 15.5 600 ffedf3f2
 === entry A SHOP PKR 2.0
 A SHOP PKR | 78,63 | 17.0 600 ffedf3f2
-−410 PKR | 24,120 | 17.0 500 ff8a9a9c
+−PKR 410 | 24,120 | 17.0 500 ff8a9a9c / 24.553571428571427 500 ff8a9a9c
 # 1 #, | y 200 | 14.5 400 ff8a9a9c
 Kind | 42,278 | 13.5 500 ff8a9a9c
 Expense | 175,276 | 15.5 500 ffedf3f2
@@ -623,7 +623,7 @@ Where this came from | 24,1222 | 15.5 500 ffedf3f2
 You, by hand | 24,1304 | 13.0 400 ff8a9a9c
 === entry A SHOP PKR −410 2.0
 A SHOP PKR | 78,-1 | 17.0 600 ffedf3f2
-−410 PKR | 24,56 | 17.0 500 ff8a9a9c
+−PKR 410 | 24,56 | 17.0 500 ff8a9a9c / 24.553571428571427 500 ff8a9a9c
 # 1 #, | y 136 | 14.5 400 ff8a9a9c
 Kind | 42,214 | 13.5 500 ff8a9a9c
 Expense | 175,212 | 15.5 500 ffedf3f2
@@ -647,7 +647,7 @@ PKR  | 44,616 | 17.0 600 ff8a9a9c
 Change the amount | 36,696 | 15.0 600 ff0b1113
 === entry A SHOP PKR PKR Bank 2.0
 A SHOP PKR | 78,-281 | 17.0 600 ffedf3f2
-−410 PKR | 24,-224 | 17.0 500 ff8a9a9c
+−PKR 410 | 24,-224 | 17.0 500 ff8a9a9c / 24.553571428571427 500 ff8a9a9c
 # 1 #, | y -144 | 14.5 400 ff8a9a9c
 Kind | 42,-66 | 13.5 500 ff8a9a9c
 Expense | 175,-68 | 15.5 500 ffedf3f2
@@ -677,7 +677,7 @@ PKR Cash | 70,731 | 15.5 500 ffedf3f2
 189 | 280,731 | 15.5 600 ff8a9a9c
 === entry Sample Friend PKR 2.0
 Sample Friend PKR | 78,62 | 17.0 600 ffedf3f2
-−600 PKR | 24,164 | 17.0 500 ff8a9a9c
+−PKR 600 | 24,164 | 17.0 500 ff8a9a9c / 24.553571428571427 500 ff8a9a9c
 # 1 #, | y 244 | 14.5 400 ff8a9a9c
 Kind | 42,322 | 13.5 500 ff8a9a9c
 Lent out | 199,320 | 15.5 500 ffedf3f2
@@ -698,7 +698,7 @@ Where this came from | 24,918 | 15.5 500 ffedf3f2
 You, by hand | 24,1000 | 13.0 400 ff8a9a9c
 === entry Sample Friend PKR Open the loan 2.0
 Sample Friend PKR | 78,-216 | 17.0 600 ffedf3f2
-−600 PKR | 24,-114 | 17.0 500 ff8a9a9c
+−PKR 600 | 24,-114 | 17.0 500 ff8a9a9c / 24.553571428571427 500 ff8a9a9c
 # 1 #, | y -34 | 14.5 400 ff8a9a9c
 Kind | 42,44 | 13.5 500 ff8a9a9c
 Lent out | 199,42 | 15.5 500 ffedf3f2
@@ -731,7 +731,7 @@ Not a loan | 106,735 | 15.0 600 ffff8a62
 P | 32,73 | 12.0 600 ffffffff
 P | 45,86 | 12.0 600 ffffffff
 A SHOP PKR | 78,63 | 17.0 600 ffedf3f2
-90 PKR | 24,120 | 17.0 500 ff8a9a9c
+PKR 90 | 24,120 | 17.0 500 ff8a9a9c / 24.553571428571427 500 ff8a9a9c
 # 1 #, | y 200 | 14.5 400 ff8a9a9c
 Kind | 42,278 | 13.5 500 ff8a9a9c
 Transfer | 181,276 | 15.5 500 ffedf3f2

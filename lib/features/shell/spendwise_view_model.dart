@@ -509,6 +509,7 @@ class TransactionCorrectionDraft {
     this.payee,
     this.amountMinor,
     this.currency,
+    this.occurredAt,
     this.rememberPayeeCategory = true,
   });
   final TransactionKind kind;
@@ -539,6 +540,10 @@ class TransactionCorrectionDraft {
   /// balances -- and this is where they put it in.
   final int? amountMinor;
   final String? currency;
+
+  /// When it happened, or null to leave that alone. Only for an entry typed by
+  /// hand: the time a bank gave is evidence.
+  final DateTime? occurredAt;
 
   /// Whether this filing should also teach the app where this payee goes.
   ///

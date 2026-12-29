@@ -142,12 +142,17 @@ final class AccountRouter {
     return best;
   }
 
-  List<String> _accountNumberFragments(String text) => [
-    for (final match in _accountNumberContext.allMatches(text))
-      if (match.group(1) != null) match.group(1)!,
-    for (final match in _maskedNumber.allMatches(text))
-      if (match.group(1) != null) match.group(1)!,
+  static List<String> _accountNumberFragments(String text) => [
+    for (final (start, end) in numbersIn(text)) text.substring(start, end),
   ];
+
+  /// Where the digits of account numbers stand in [text].
+  static Set<(int, int)> numbersIn(String text) => {
+    for (final pattern in [_accountNumberContext, _maskedNumber])
+      for (final match in pattern.allMatches(text))
+        // Either pattern ends with the digits.
+        (match.end - match.group(1)!.length, match.end),
+  };
 
   static bool _contains(String haystack, String needle) =>
       needle.isNotEmpty && ' $haystack '.contains(' $needle ');

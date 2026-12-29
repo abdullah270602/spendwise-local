@@ -161,7 +161,11 @@ class Changeable extends StatelessWidget {
     required this.onTap,
     required this.child,
     this.alignment = Alignment.centerLeft,
+    this.marks = kAlwaysCompleteAnimation,
   });
+
+  /// How plainly the mark beside it is there.
+  final Animation<double> marks;
 
   /// What a screen reader is told touching it does.
   final String label;
@@ -185,7 +189,7 @@ class Changeable extends StatelessWidget {
             Flexible(child: child),
             if (onTap != null) ...[
               const SizedBox(width: 3),
-              const ChangeMark(),
+              FadeTransition(opacity: marks, child: const ChangeMark()),
             ],
           ],
         ),

@@ -1085,7 +1085,7 @@ final class SpendWiseController extends ChangeNotifier
       payeeAuthored: renamed,
       rememberCategory: draft.rememberPayeeCategory,
       description: renamed ? payee : (current.description ?? current.kind.name),
-      occurredAt: current.occurredAt,
+      occurredAt: draft.occurredAt ?? current.occurredAt,
       amountMinor: draft.amountMinor ?? current.amount.minorUnits,
       currency: draft.currency ?? current.amount.currency,
       accountId: kind == domain.TransactionKind.transfer

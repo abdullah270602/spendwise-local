@@ -164,7 +164,7 @@ void main() {
     });
 
     for (final (title, touch) in [
-      ('A SHOP PKR', ['−410', 'PKR Bank']),
+      ('A SHOP PKR', ['−PKR\u00A0410', 'PKR Bank']),
       ('Sample Friend PKR', ['Open the loan']),
     ]) {
       testWidgets('the entry $title, at $text', (tester) async {
@@ -182,7 +182,10 @@ void main() {
           final target = find.textContaining(it);
           if (target.evaluate().isEmpty) continue;
           await tap(tester, target);
-          look(tester, 'entry $title $it $text');
+          look(
+            tester,
+            'entry $title ${it.replaceFirst('PKR\u00A0', '')} $text',
+          );
           tester.state<NavigatorState>(find.byType(Navigator)).pop();
           await tester.pumpAndSettle();
         }

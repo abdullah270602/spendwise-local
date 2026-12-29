@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../app/money_words.dart';
 import '../app/motion.dart';
 import '../app/theme.dart';
+import 'entry_seat.dart';
 import 'currency_kit.dart';
 import 'glaze_kit.dart';
 import 'money_figure.dart';
@@ -585,7 +586,10 @@ class RegisterRow extends StatelessWidget {
       ),
     );
     final face = [
-      if (mark != null) ...[mark!, const SizedBox(width: 14)],
+      if (mark != null) ...[
+        EntryPart(EntryPiece.mark, child: mark!),
+        const SizedBox(width: 14),
+      ],
     ];
     if (stacked) {
       final under = EdgeInsets.only(left: mark == null ? 0 : 54);
@@ -694,11 +698,14 @@ class RegisterRow extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: [
       Flexible(
-        child: Text(
-          name,
-          maxLines: lines,
-          overflow: TextOverflow.ellipsis,
-          style: SpendWiseType.row,
+        child: EntryPart(
+          EntryPiece.name,
+          child: Text(
+            name,
+            maxLines: lines,
+            overflow: TextOverflow.ellipsis,
+            style: SpendWiseType.row,
+          ),
         ),
       ),
       if (pending)
@@ -771,16 +778,19 @@ class _FiguresState extends State<_Figures>
 
   @override
   Widget build(BuildContext context) {
-    final figure = TweenAnimationBuilder<Color?>(
-      tween: ColorTween(end: widget.color),
-      duration: Motion.of(context, Motion.base),
-      builder: (context, color, _) => Text.rich(
-        figureSpan(
-          widget.amount,
-          style: SpendWiseType.rowStrong.copyWith(color: color),
+    final figure = EntryPart(
+      EntryPiece.amount,
+      child: TweenAnimationBuilder<Color?>(
+        tween: ColorTween(end: widget.color),
+        duration: Motion.of(context, Motion.base),
+        builder: (context, color, _) => Text.rich(
+          figureSpan(
+            widget.amount,
+            style: SpendWiseType.rowStrong.copyWith(color: color),
+          ),
+          maxLines: 1,
+          softWrap: false,
         ),
-        maxLines: 1,
-        softWrap: false,
       ),
     );
     if (widget.stacked) {
