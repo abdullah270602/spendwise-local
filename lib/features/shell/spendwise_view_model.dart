@@ -672,6 +672,13 @@ abstract class CategoryLessonSource {
   bool filesItself(String merchant);
 }
 
+/// A view model that can keep a view choice without telling anybody.
+///
+/// Its own interface for the reason [CategoryLessonSource] is.
+abstract class QuietPreferences {
+  void keepViewPreference(String key, String value);
+}
+
 /// Undoes the change that handed it back.
 typedef Undo = Future<void> Function();
 
@@ -1053,5 +1060,14 @@ extension SpendWiseAdvancedAccess on SpendWiseViewModel {
   String? uiViewPreference(String key) => _advanced?.viewPreference(key);
   void uiSetViewPreference(String key, String value) =>
       _advanced?.setViewPreference(key, value);
+
+  /// For a choice that nothing draws but the widget that made it.
+  void uiKeepViewPreference(String key, String value) {
+    final model = this;
+    model is QuietPreferences
+        ? (model as QuietPreferences).keepViewPreference(key, value)
+        : uiSetViewPreference(key, value);
+  }
+
   void uiDismissError() => _advanced?.dismissError();
 }

@@ -62,16 +62,26 @@ class _AccountsWalletState extends State<AccountsWallet>
     if (Motion.reduced(context)) _keep();
   }
 
-  /// Writing it down takes the disk and draws the whole app again, and neither
-  /// may hold up the wallet's first frames. So it is done once it has stopped.
+  /// Writing it down takes the disk, which may hold up neither the wallet's
+  /// first frames nor its last. So it is done after the one it stops in, and
+  /// nobody else is told: what the wallets draw they know already.
   bool _unkept = false;
+
+  /// An app being closed draws no more frames, so it is written there and then.
+  late final AppLifecycleListener _leaving;
+
+  @override
+  void initState() {
+    super.initState();
+    _leaving = AppLifecycleListener(onInactive: _keep);
+  }
 
   void _keep() {
     if (!_unkept) return;
     _unkept = false;
     // Both, as an older choice covered both and must not follow this one.
     for (final which in [_wallet, _pouch]) {
-      viewModel.uiSetViewPreference(
+      viewModel.uiKeepViewPreference(
         which,
         _closed.contains(which) ? 'on' : 'off',
       );
@@ -96,7 +106,10 @@ class _AccountsWalletState extends State<AccountsWallet>
   }
 
   void _rest() {
-    if (!_unheard) _keep();
+    if (_unheard || !_unkept) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _keep();
+    });
   }
 
   /// Nobody has closed or opened a wallet yet. [_keep] is what ends it.
@@ -152,6 +165,7 @@ class _AccountsWalletState extends State<AccountsWallet>
   void dispose() {
     // Left while it was still moving.
     scheduleMicrotask(_keep);
+    _leaving.dispose();
     _clock.dispose();
     _turned.dispose();
     _page.dispose();

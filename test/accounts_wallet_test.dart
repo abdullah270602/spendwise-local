@@ -653,6 +653,59 @@ void main() {
       expect(model.viewPreference('pouch_closed'), 'off');
     });
 
+    testWidgets('settling is told to nobody, and no card is made again', (
+      tester,
+    ) async {
+      final model = await open(tester);
+      await tester.pumpAndSettle();
+      var told = 0;
+      model.addListener(() => told++);
+      final before = tester.widgetList(find.byType(AccountFace)).toList();
+      expect(before, isNotEmpty);
+      for (final (tucked, count) in [('on', 1), ('off', 2)]) {
+        await tester.tap(leather.first);
+        await tester.pumpAndSettle();
+        expect(told, 0, reason: 'nothing outside the wallet draws it');
+        expect(model.viewPreference('wallet_tucked'), tucked);
+        expect(tester.widgetList(find.byType(AccountFace)).toList(), [
+          for (final face in before) same(face),
+        ], reason: 'made again on move $count');
+      }
+    });
+
+    testWidgets('a change elsewhere leaves the cards as they are, and a new '
+        'balance does not', (tester) async {
+      final model = await open(tester);
+      await tester.pumpAndSettle();
+      Widget face() => tester.widget(find.byType(AccountFace).first);
+      final before = face();
+      model.setViewPreference('something_else', 'on');
+      await tester.pumpAndSettle();
+      expect(face(), same(before));
+      SpendWiseColors.apply(SpendWisePalette.tide);
+      model.setViewPreference('something_else', 'off');
+      await tester.pumpAndSettle();
+      expect(face(), isNot(same(before)), reason: 'the colours have moved');
+      SpendWiseColors.apply(SpendWisePalette.sage);
+    });
+
+    testWidgets('is remembered though the app is closed while it moves', (
+      tester,
+    ) async {
+      final model = await open(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(leather.first);
+      await tester.pump(frame);
+      expect(model.viewPreference('wallet_tucked'), isNot('on'));
+      // Closed from the app switcher: this is the last it hears.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      expect(model.viewPreference('wallet_tucked'), 'on');
+      expect(model.viewPreference('pouch_closed'), 'off');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(pocket(tester).flap, 0);
+    });
+
     testWidgets('hears every tap, however fast', (tester) async {
       final model = await open(tester);
       await tester.pumpAndSettle();

@@ -28,7 +28,8 @@ final class SpendWiseController extends ChangeNotifier
     implements
         SpendWiseAdvancedViewModel,
         CategoryLessonSource,
-        CurrencySource {
+        CurrencySource,
+        QuietPreferences {
   SpendWiseController._(this._ledger, this._bridge, this._snapshot);
 
   @visibleForTesting
@@ -1498,6 +1499,15 @@ final class SpendWiseController extends ChangeNotifier
     // Which currency leads decides which entries count, so it is not only
     // drawing that has to happen again.
     key == 'home_currency' ? _reload() : notifyListeners();
+  }
+
+  /// Stored and not announced. Announcing draws the whole app again and works
+  /// the home screen widget out, which is wrong for a choice only the widget
+  /// that made it reads.
+  @override
+  void keepViewPreference(String key, String value) {
+    if (_ledger.viewPreference(key) == value) return;
+    _ledger.setViewPreference(key, value);
   }
 
   @override

@@ -2,15 +2,18 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
+import '../../../app/currencies.dart';
 import '../../../app/motion.dart';
 import '../../../app/theme.dart';
 import '../../../widgets/steady_drag.dart';
 import '../../shell/spendwise_view_model.dart';
+import '../account_mark.dart';
 import 'account_face.dart';
 import 'card_flight.dart';
 import 'leather.dart';
@@ -361,6 +364,20 @@ class CardPocketState extends State<CardPocket>
   /// The cards as they were last made. Opening and closing changes nothing on
   /// them, and making a dozen again is more than a frame.
   final _made = <String, Widget>{};
+
+  /// What they were made of. A list is a new one whenever anything in the app
+  /// has changed, and what is in it seldom is.
+  late List<Object?> _of;
+
+  List<Object?> _faces() => [
+    widget.viewModel,
+    widget.viewModel.homeCurrency,
+    SpendWiseColors.stamp,
+    for (final account in widget.accounts) ...[
+      account,
+      accountApp(widget.viewModel, account)?.iconPng,
+    ],
+  ];
   _Layout? _madeFor;
   late Listenable _light = _moves;
   ScrollPosition? _page;
@@ -431,6 +448,7 @@ class CardPocketState extends State<CardPocket>
     super.initState();
     LeatherShader.load();
     _clock._pockets.add(this);
+    _of = _faces();
   }
 
   @override
@@ -447,10 +465,12 @@ class CardPocketState extends State<CardPocket>
   @override
   void didUpdateWidget(CardPocket oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(widget.accounts, oldWidget.accounts) ||
-        widget.only != oldWidget.only) {
-      _made.clear();
+    if (!identical(widget.accounts, oldWidget.accounts)) {
+      final faces = _faces();
+      if (!listEquals(faces, _of)) _made.clear();
+      _of = faces;
     }
+    if (widget.only != oldWidget.only) _made.clear();
     if (!widget.hints && oldWidget.hints) {
       _wait?.cancel();
       _hint.value = 0;
