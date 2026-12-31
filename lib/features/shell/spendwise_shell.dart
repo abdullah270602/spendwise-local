@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../app/currencies.dart';
 import '../../app/theme.dart';
 import '../../platform/incoming_bridge.dart';
+import '../../widgets/choosing.dart';
 import '../../widgets/glaze_kit.dart';
 import '../../widgets/sheet.dart';
 import '../accounts/wallet/accounts_wallet.dart';
@@ -16,6 +17,7 @@ import '../review/review_rules.dart';
 import '../subscriptions/renewals.dart' show subscriptionsOf;
 import '../subscriptions/subscription_screen.dart';
 import '../tour/spotlight.dart';
+import '../transactions/filing.dart';
 import '../transactions/ledger_screen.dart';
 import '../transactions/manual_transaction_sheet.dart';
 import 'nav_bar.dart';
@@ -41,6 +43,10 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
 
   /// Where a finger has the pages, for the bar to follow.
   final _swipe = ValueNotifier<double?>(null);
+
+  /// The entries being chosen on the Ledger. Another tab leaves them be, and
+  /// they are there on the way back.
+  final _choosing = Choosing();
 
   @override
   void initState() {
@@ -92,6 +98,7 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
     ledgerWaitingRequest.removeListener(_onWaitingRequested);
     _incoming.listen(null);
     _swipe.dispose();
+    _choosing.dispose();
     super.dispose();
   }
 
@@ -107,6 +114,7 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
       viewModel: widget.viewModel,
       decisions: decisions,
       onOpenReview: _openReview,
+      choosing: _choosing,
     ),
     2 => InsightsScreen(viewModel: widget.viewModel),
     _ => AccountsWallet(viewModel: widget.viewModel),
@@ -138,6 +146,7 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
 
   /// Four stops over the live app, in the order money moves through it.
   void startWalkthrough() {
+    _choosing.stop();
     final several = widget.viewModel.keepsManyCurrencies;
     final strip = several && widget.viewModel.homeShowsAllCurrencies
         ? ' Under them is what you have in each currency. Tap one to turn '
@@ -261,15 +270,39 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
               ),
           ],
         ),
-        bottomNavigationBar: _Foot(
-          barKey: _navKey,
-          names: _tabs,
-          selected: index,
-          swipe: _swipe,
-          onSelected: _selectPage,
-          onAdd: widget.viewModel.accounts.isEmpty
-              ? null
-              : () => _showManual(context),
+        bottomNavigationBar: ListenableBuilder(
+          listenable: _choosing,
+          builder: (context, foot) {
+            // Counted from what is there: one may have gone since.
+            final chosen = [
+              if (_choosing.on)
+                for (final entry in widget.viewModel.transactions)
+                  if (_choosing.has(entry.id)) entry,
+            ];
+            return FloatingFoot(
+              child: ChoosingBar(
+                on: _choosing.on && index == 1,
+                count: chosen.length,
+                onFile: () async {
+                  if (await askAndFile(context, widget.viewModel, chosen)) {
+                    _choosing.stop();
+                  }
+                },
+                onLeave: _choosing.stop,
+                instead: foot,
+              ),
+            );
+          },
+          child: _Foot(
+            barKey: _navKey,
+            names: _tabs,
+            selected: index,
+            swipe: _swipe,
+            onSelected: _selectPage,
+            onAdd: widget.viewModel.accounts.isEmpty
+                ? null
+                : () => _showManual(context),
+          ),
         ),
       );
     },
@@ -316,64 +349,42 @@ class _Foot extends StatelessWidget {
   static const _height = NavBar.height;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    // The page dissolves under the bar instead of being cut by it.
-    decoration: BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          SpendWiseColors.bg.withValues(alpha: 0),
-          SpendWiseColors.bg.withValues(alpha: .94),
-        ],
-        stops: const [0, .55],
-      ),
-    ),
-    child: SafeArea(
-      top: false,
-      child: Padding(
-        // Clear of the system's buttons rather than resting on them: they are
-        // a solid row on a phone that does not use gestures.
-        padding: const EdgeInsets.fromLTRB(14, 18, 14, 12),
-        child: Row(
-          children: [
-            Expanded(
-              child: NavBar(
-                key: barKey,
-                names: names,
-                selected: selected,
-                swipe: swipe,
-                onSelected: onSelected,
-              ),
-            ),
-            if (onAdd != null) ...[
-              const SizedBox(width: 10),
-              Tooltip(
-                message: 'Record something by hand',
-                child: Pressable(
-                  onTap: onAdd,
-                  borderRadius: BorderRadius.circular(_height / 2),
-                  child: Container(
-                    width: _height,
-                    height: _height,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: SpendWiseColors.keep,
-                    ),
-                    child: Icon(
-                      Icons.add_rounded,
-                      size: 26,
-                      color: SpendWiseColors.ground.isLight
-                          ? Colors.white
-                          : SpendWiseColors.bg,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ],
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: NavBar(
+          key: barKey,
+          names: names,
+          selected: selected,
+          swipe: swipe,
+          onSelected: onSelected,
         ),
       ),
-    ),
+      if (onAdd != null) ...[
+        const SizedBox(width: 10),
+        Tooltip(
+          message: 'Record something by hand',
+          child: Pressable(
+            onTap: onAdd,
+            borderRadius: BorderRadius.circular(_height / 2),
+            child: Container(
+              width: _height,
+              height: _height,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: SpendWiseColors.keep,
+              ),
+              child: Icon(
+                Icons.add_rounded,
+                size: 26,
+                color: SpendWiseColors.ground.isLight
+                    ? Colors.white
+                    : SpendWiseColors.bg,
+              ),
+            ),
+          ),
+        ),
+      ],
+    ],
   );
 }

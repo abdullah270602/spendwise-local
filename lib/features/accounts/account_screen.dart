@@ -16,6 +16,7 @@ import '../../widgets/waiting_line.dart';
 import '../shell/spendwise_view_model.dart';
 import '../transactions/entry_parts.dart';
 import '../transactions/entry_row.dart';
+import '../transactions/filing.dart';
 import '../transactions/ledger_screen.dart' show openWaiting;
 import 'account_mark.dart';
 import 'account_sheets.dart';
@@ -243,6 +244,7 @@ class _AccountScreenState extends State<AccountScreen> {
             account: account,
             marks: marks,
             tone: tones.of(shown[i].category),
+            onHold: () => askAndFile(context, viewModel, [shown[i]]),
             meta: [
               if (shown[i].kind != TransactionKind.transfer) shown[i].category,
               DateFormat('d MMM').format(shown[i].occurredAt.toLocal()),
