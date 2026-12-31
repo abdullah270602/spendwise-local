@@ -157,6 +157,17 @@ class _CategoryEntriesScreenState extends State<CategoryEntriesScreen> {
         if (_here.contains(entry.id) && _marks.has(entry.id)) entry,
   ];
 
+  /// Holding a line: [id] is its own, a payee's or an entry's.
+  void _file(String id, List<TransactionViewData> entries) => askAndFile(
+    context,
+    _model,
+    entries,
+    onMore: () {
+      _marks.start();
+      _marks.toggle(id, TransactionKind.expense);
+    },
+  );
+
   Future<void> _fileMarked() async {
     if (await askAndFile(context, _model, _marked) && mounted) _marks.stop();
   }
@@ -382,7 +393,7 @@ class _CategoryEntriesScreenState extends State<CategoryEntriesScreen> {
           tone: widget.tone,
           meta: _meta([_day(only), only.accountName]),
           choosing: _marks,
-          onHold: () => askAndFile(context, _model, [only]),
+          onHold: () => _file(only.id, [only]),
         ),
       );
     }
@@ -423,7 +434,7 @@ class _CategoryEntriesScreenState extends State<CategoryEntriesScreen> {
                         child: marks.of(_faceOf(own), widget.tone),
                       ),
                       onTap: turn,
-                      onHold: () => askAndFile(context, _model, own),
+                      onHold: () => _file(payee, own),
                     ),
                   ),
                 ),
@@ -484,7 +495,7 @@ class _CategoryEntriesScreenState extends State<CategoryEntriesScreen> {
                         entry.accountName,
                       ]),
                       choosing: _marks,
-                      onHold: () => askAndFile(context, _model, [entry]),
+                      onHold: () => _file(entry.id, [entry]),
                     ),
                   ),
               ],

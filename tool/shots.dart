@@ -990,6 +990,10 @@ void main() {
         await tap(tester, find.text('−520'));
         if (textScale == 1) await _tapText(tester, 'Omar Sample');
         await shot.save('-chosen');
+        await tap(tester, find.text('File under'));
+        await shot.save('-asked');
+        await tap(tester, find.text('Shopping'));
+        await shot.save('-filed');
       },
       width: width,
       textScale: textScale,

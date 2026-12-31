@@ -203,6 +203,33 @@ void main() {
     expect(figure(tester), insights());
   });
 
+  testWidgets('holding a name asks about all of it, or begins choosing', (
+    tester,
+  ) async {
+    final ids = [
+      pay('Corner Laundry', 400),
+      pay('CORNER LAUNDRY (NBK AC', 500),
+    ];
+    pay('Omar Sample', 700);
+    await open(tester);
+    await tester.longPress(find.text('2 payments'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 entries'), findsOneWidget);
+    await tap(tester, 'Choose more');
+    expect(find.text('2 chosen'), findsOneWidget);
+    await tap(tester, 'Omar Sample');
+    expect(find.text('3 chosen'), findsOneWidget);
+    await tester.tap(find.byTooltip('Stop choosing'));
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.text('2 payments'));
+    await tester.pumpAndSettle();
+    await fileUnder(tester, 'Shopping');
+    expect({for (final id in ids) filed()[id]}, {'Shopping'});
+    expect(figure(tester), 70000);
+    expect(figure(tester), insights());
+  });
+
   testWidgets('one payment of a name can be left out', (tester) async {
     final keep = pay('Corner Laundry', 400), go = pay('Corner Laundry', 500);
     await open(tester);
