@@ -7,6 +7,7 @@ import 'package:spendwise/domain/domain.dart' as domain;
 import 'package:spendwise/features/insights/category_entries_screen.dart';
 import 'package:spendwise/features/insights/category_ranking.dart';
 import 'package:spendwise/features/insights/spending_analytics.dart';
+import 'package:spendwise/features/transactions/filing_wheel.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
 
 /// The page a category opens on Insights: gathered by who was paid, and what
@@ -201,6 +202,45 @@ void main() {
     expect(filed(), was);
     expect(tester.getTopLeft(find.text('Corner Laundry')), stood);
     expect(figure(tester), insights());
+  });
+
+  testWidgets('a name held and slid takes all its payments along', (
+    tester,
+  ) async {
+    final ids = [pay('Corner Laundry', 400), pay('Corner Laundry', 500)];
+    final omar = pay('Omar Sample', 700);
+    await open(tester);
+    final finger = await tester.startGesture(
+      tester.getCenter(find.text('Corner Laundry')),
+    );
+    await tester.pump(HoldToFile.wait + const Duration(milliseconds: 10));
+    await tester.pumpAndSettle();
+    expect(find.text('Corner Laundry · 2 entries'), findsOneWidget);
+    await finger.moveTo(tester.getCenter(find.text('Shopping')));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect({for (final id in ids) filed()[id]}, {'Shopping'});
+    expect(filed()[omar], 'Other');
+    await tap(tester, 'Undo');
+    expect({for (final id in ids) filed()[id]}, {'Other'});
+  });
+
+  testWidgets('All marks every payment on the page, and None lets go', (
+    tester,
+  ) async {
+    pay('Corner Laundry', 400);
+    pay('Corner Laundry', 500);
+    pay('Omar Sample', 700);
+    await open(tester);
+    await tap(tester, 'Choose');
+    await tap(tester, 'All');
+    expect(find.text('3 chosen'), findsOneWidget);
+    await tap(tester, 'None');
+    expect(find.text('None chosen'), findsOneWidget);
+    await tap(tester, 'All');
+    await tap(tester, 'File under');
+    await fileUnder(tester, 'Shopping');
+    expect(filed().values.toSet(), {'Shopping'});
   });
 
   testWidgets('holding a name asks about all of it, or begins choosing', (

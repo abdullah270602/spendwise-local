@@ -158,7 +158,7 @@ One the owner pays themselves (`byHand`) is read differently. It is told by a la
 
 **A category keeps its colour.** `CategoryTones` follows the ledger's own order, not a category's place in the list on screen, which moves whenever spending does. Dev, Gaming, Gym, Family and Fines became built in later and sort among the owner's own, so no other colour moved.
 
-**Entries are filed from a list in one place.** `askAndFile` (`lib/features/transactions/filing.dart`) asks and files, for one held row or for many. `fileTransactions` changes the category and nothing else, leaves out loans, moves and corrections, and hands back an undo that restores the rows, rules and counts it touched unless they have changed again since. `Choosing` is kept by the shell, because a tab's state goes when the tab is left.
+**Entries are filed from a list in one place.** `askAndFile` (`lib/features/transactions/filing.dart`) asks and files, for one held row or for many; `fileAtOnce`, beside it, files where a held finger slid to, by the same rule for new entries. `fileTransactions` changes the category and nothing else, leaves out loans, moves and corrections, and hands back an undo that restores the rows, rules and counts it touched unless they have changed again since. `Choosing` is kept by the shell, because a tab's state goes when the tab is left.
 
 **A category's page on Insights files only what it shows.** `CategoryEntriesScreen` gathers entries by `payeeOf`: the company's mark, or the name a filing rule is kept under. Its figure is the sum of its lines.
 

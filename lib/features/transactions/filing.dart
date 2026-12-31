@@ -45,9 +45,7 @@ Future<bool> askAndFile(
   bool goes(TransactionViewData entry) =>
       entry.canBeFiled && entry.kind == first.kind;
   final free = entries.where(goes).toList();
-  final name = free.every((it) => it.title == first.title) && _isNamed(first)
-      ? first.title
-      : null;
+  final name = _oneName(free);
   final alike = name == null
       ? free
       : [
@@ -101,6 +99,32 @@ Future<bool> askAndFile(
     // A payee that files itself follows the one that is moved, as it does on
     // the entry's own page.
     learn: answer.all || files,
+  );
+}
+
+/// The payee, when [entries] all have the one.
+String? _oneName(List<TransactionViewData> entries) =>
+    entries.every((it) => it.title == entries.first.title) &&
+        _isNamed(entries.first)
+    ? entries.first.title
+    : null;
+
+/// Files [entries] without asking anything more, as one touch in the sheet
+/// would have: a payee that files itself follows the one that is moved.
+Future<void> fileAtOnce(
+  ScaffoldMessengerState messenger,
+  SpendWiseViewModel viewModel,
+  List<TransactionViewData> entries,
+  String category,
+) async {
+  if (entries.every((it) => it.category == category)) return;
+  final name = _oneName(entries);
+  await fileUnder(
+    messenger,
+    viewModel,
+    entries,
+    category,
+    learn: name != null && viewModel.uiFilesItself(name),
   );
 }
 
@@ -215,7 +239,9 @@ const _never = {
 final _today =
     Expando<({DateTime day, Map<TransactionKind, List<String>> ids})>();
 
-List<CategoryViewData> _offered(
+/// The few categories one of [kind] probably goes to, in the same places all
+/// day long.
+List<CategoryViewData> offeredToday(
   SpendWiseViewModel viewModel,
   TransactionKind kind,
 ) {
@@ -289,7 +315,7 @@ class _FileSheetState extends State<_FileSheet> {
   Widget build(BuildContext context) {
     final model = widget.viewModel;
     final one = widget.entries.length == 1 ? widget.entries.single : null;
-    final categories = _offered(model, widget.entries.first.kind);
+    final categories = offeredToday(model, widget.entries.first.kind);
     final before = model.uiCategories
         .where((it) => it.name == widget.before && !_never.contains(it.id))
         .firstOrNull;

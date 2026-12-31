@@ -12,6 +12,7 @@ import '../shell/spendwise_view_model.dart';
 import 'cost_sheet.dart';
 import 'entry_flight.dart';
 import 'filing.dart' show whyNotFiled;
+import 'filing_wheel.dart';
 
 /// An entry as a row of a list, its money written the same way in all of them.
 ///
@@ -70,7 +71,7 @@ class EntryRow extends StatelessWidget {
       entry,
       own ? SpendWiseColors.mine : tone ?? SpendWiseColors.dim,
     );
-    final row = EntrySeat(
+    final seat = EntrySeat(
       id: entry.id,
       child: RegisterRow(
         name: name ?? entry.title,
@@ -95,6 +96,15 @@ class EntryRow extends StatelessWidget {
         onHold: onHold,
       ),
     );
+    final row = switch (onHold) {
+      null => seat,
+      final sheet => HoldToFile(
+        viewModel: viewModel,
+        entries: [entry],
+        onSheet: sheet,
+        child: seat,
+      ),
+    };
     return choosing == null
         ? row
         : Choosable(

@@ -37,6 +37,43 @@ class Choosing extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Everything the list shows that could be marked. The list says so as it is
+  /// drawn, and nothing is told of it.
+  Map<String, TransactionKind> offered = const {};
+
+  /// What marking all of them would mark: those that go the way of what is
+  /// marked already, or money out when nothing is.
+  List<String> get _all {
+    final way =
+        kind ??
+        (offered.containsValue(TransactionKind.expense)
+            ? TransactionKind.expense
+            : TransactionKind.income);
+    return [
+      for (final MapEntry(:key, :value) in offered.entries)
+        if (value == way) key,
+    ];
+  }
+
+  bool get hasAll {
+    final all = _all;
+    return all.isNotEmpty &&
+        all.every((id) => _marked?.containsKey(id) ?? false);
+  }
+
+  /// Marks all that is shown, or nothing when all of it is marked.
+  void toggleAll() {
+    final marked = _marked;
+    if (marked == null) return;
+    final all = _all;
+    if (hasAll) {
+      marked.clear();
+    } else {
+      marked.addAll({for (final id in all) id: offered[id]!});
+    }
+    notifyListeners();
+  }
+
   void stop() {
     if (!on) return;
     _marked = null;
@@ -227,6 +264,8 @@ class ChoosingBar extends StatelessWidget {
     super.key,
     required this.on,
     required this.count,
+    required this.all,
+    required this.onAll,
     required this.onFile,
     required this.onLeave,
     this.instead,
@@ -234,6 +273,10 @@ class ChoosingBar extends StatelessWidget {
 
   final bool on;
   final int count;
+
+  /// Whether everything shown is marked, so that [onAll] lets go of it.
+  final bool all;
+  final VoidCallback onAll;
   final VoidCallback onFile;
   final VoidCallback onLeave;
 
@@ -303,6 +346,7 @@ class ChoosingBar extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               Expanded(
+                flex: 3,
                 child: Semantics(
                   liveRegion: true,
                   child: FittedBox(
@@ -315,7 +359,28 @@ class ChoosingBar extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              Flexible(
+                flex: 2,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: TextButton(
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      onAll();
+                    },
+                    style: TextButton.styleFrom(
+                      foregroundColor: SpendWiseColors.fg,
+                      minimumSize: const Size.square(kMinInteractiveDimension),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    child: Text(
+                      all ? 'None' : 'All',
+                      semanticsLabel: all ? 'Select none' : 'Select all',
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
               FilledButton(
                 onPressed: count == 0 ? null : onFile,
                 style: FilledButton.styleFrom(

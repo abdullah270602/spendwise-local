@@ -67,11 +67,15 @@ Everything uses `lib/app/motion.dart`: `quick` 160ms, `base` 300ms, `slow`
   be pulled down into the row. Where the two differ, at large text or from a
   scrolled page, it fades.
 - Every sheet rises through `showEntrySheet`.
-- Holding a row asks where it belongs, in the Ledger, on an account and on a
-  category's page alike. What is not always in that sheet stands over the tiles,
+- Holding a row opens six categories round the finger (`HoldToFile`), in the
+  Ledger, on an account and on a category's page alike. Sliding towards one and
+  letting go files it; sliding back leaves it. The fan stands over the hand, and
+  turns away from a side or the top only as far as it has to.
+- Let go without sliding, the sheet asks instead. What is not always in that sheet stands over the tiles,
   so they are at the same height under the thumb every time.
 - While several are being chosen, touching a row marks it, its face turns into a
-  tick, and `ChoosingBar` stands in for the tabs.
+  tick, and `ChoosingBar` stands in for the tabs. Its All marks what the page
+  shows and nothing else.
 - A list makes room for up to four rows that come or go in sight. Anything more
   changes at once, and nothing out of sight moves the page.
 - Colours change in one movement: a picture of the old screen fades over the new

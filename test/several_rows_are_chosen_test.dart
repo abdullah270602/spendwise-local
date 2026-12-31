@@ -55,6 +55,8 @@ void main() {
               child: ChoosingBar(
                 on: choosing.on,
                 count: choosing.ids.length,
+                all: choosing.hasAll,
+                onAll: choosing.toggleAll,
                 onFile: () {},
                 onLeave: choosing.stop,
               ),
@@ -69,6 +71,31 @@ void main() {
     await tester.tap(find.text(words), warnIfMissed: false);
     await tester.pumpAndSettle();
   }
+
+  test('all marks what is shown and goes the same way, then lets go', () {
+    const out = TransactionKind.expense, into = TransactionKind.income;
+    final it = Choosing()
+      ..offered = {'a': out, 'b': out, 'pay': into, 'wage': into};
+    it.toggleAll();
+    expect(it.on, isFalse, reason: 'nothing is being chosen');
+    it
+      ..start()
+      ..toggleAll();
+    expect(it.ids, ['a', 'b']);
+    expect(it.hasAll, isTrue);
+    it.toggleAll();
+    expect(it.ids, isEmpty);
+    expect(it.on, isTrue);
+    it
+      ..toggle('pay', into)
+      ..toggleAll();
+    expect(it.ids, [
+      'pay',
+      'wage',
+    ], reason: 'it is money in that is being chosen');
+    it.offered = const {};
+    expect(it.hasAll, isFalse);
+  });
 
   testWidgets('a touch opens, and marks once choosing has begun', (
     tester,

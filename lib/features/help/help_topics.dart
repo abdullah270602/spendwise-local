@@ -344,10 +344,14 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'is where money read as spending becomes income, or a move between '
         'your own accounts.\n\n'
         'To change only the category, hold a line in Ledger or on an '
-        'account\'s page. The categories you use most come up, and one touch '
-        'files it, with Undo. When the same name has other entries, a switch '
+        'account\'s page. The six categories you use most open round your '
+        'finger: slide towards one and let go, and it is filed, with Undo. '
+        'Slide back to where you began and nothing changes. Let go without '
+        'sliding and a sheet opens instead, with every category. When the '
+        'same name has other entries, a switch '
         'there does all of them and the new ones too. "Choose more", in '
-        'Ledger, lets you mark several and file them together; money in and '
+        'Ledger, lets you mark several and file them together, and "All" '
+        'marks everything the page shows; money in and '
         'money out are chosen apart. A part of a loan and a move between your '
         'accounts have no category to change, and say so.\n\n'
         'A payment in a currency its account does not keep, such as dollars '
@@ -689,9 +693,9 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'Those entries are gathered by who was paid, the most first. '
         'Somebody paid several times is one line with the count and the sum, '
         'and a tap opens it to each payment. This is the place to put a '
-        'category right: hold a line to file all of it somewhere else, or '
-        'tap Choose, mark as many names or single payments as you like, and '
-        'tap File under. It starts with the period Insights is on; "Show '
+        'category right: hold a line and slide to file all of it somewhere '
+        'else, or tap Choose, mark as many names or single payments as you '
+        'like, or All of them, and tap File under. It starts with the period Insights is on; "Show '
         'all" brings in every entry the category ever had, and only what is '
         'on the page can be marked. The figure at the top is always the sum '
         'of the lines under it. The message that follows has Undo.\n\n'
@@ -729,8 +733,8 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       const HelpHeading('Putting a category right'),
       const HelpProse(
         'With a category in focus, open its entries. They are gathered by who '
-        'was paid. Hold a name to file everything paid to it somewhere else, '
-        'or tap Choose and mark several.',
+        'was paid. Hold a name and slide to file everything paid to it '
+        'somewhere else, or tap Choose and mark several, or all.',
       ),
       const HelpHeading('What changed'),
       const HelpProse(

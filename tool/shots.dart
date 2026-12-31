@@ -735,10 +735,80 @@ void main() {
       await tap(tester, find.byType(EntryRow).at(1));
       await tap(tester, find.byType(EntryRow).at(2));
       await shot.save('-choosing');
+      await tap(tester, find.text('All'));
+      await shot.save('-everything');
       await tap(tester, find.text('File under'));
       await shot.save('-several');
       await tap(tester, find.text('Shopping').last);
       await shot.save('-filed');
+    });
+  }
+
+  for (final (name, width, scale) in [
+    ('', 411.0, 1.0),
+    ('-narrow', 360.0, 1.0),
+    ('-large', 360.0, 2.0),
+  ]) {
+    shot('ledger-wheel$name', width: width, textScale: scale, (
+      tester,
+      shot,
+    ) async {
+      await tap(tester, find.byTooltip('Ledger'));
+      final rows = find.text('Shell fuel');
+      Future<void> hold(double across, Offset slide, String to) async {
+        await tester.ensureVisible(rows.first);
+        await tester.pumpAndSettle();
+        final box = tester.getRect(rows.first);
+        final finger = await tester.startGesture(
+          Offset(width * across, box.center.dy),
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
+        if (slide != Offset.zero) {
+          await finger.moveBy(slide);
+          await tester.pumpAndSettle();
+        }
+        await shot.save(to);
+        await finger.moveTo(box.center);
+        await finger.moveBy(const Offset(0, 1));
+        await finger.cancel();
+        await tester.pumpAndSettle();
+      }
+
+      await hold(.5, Offset.zero, '');
+      await hold(.5, const Offset(30, -50), '-slid');
+      await hold(.92, const Offset(-60, -20), '-right');
+      await hold(.06, const Offset(50, -40), '-left');
+      for (final (at, name) in [(150.0, '-top'), (270.0, '-high')]) {
+        final list = tester.state<ScrollableState>(
+          find.descendant(
+            of: find.byType(LedgerScreen),
+            matching: find.byWidgetPredicate(
+              (it) => it is Scrollable && it.axis == Axis.vertical,
+            ),
+          ),
+        );
+        final row = find.text('Foodpanda');
+        list.position.jumpTo(0);
+        await tester.pumpAndSettle();
+        while (row.evaluate().isEmpty) {
+          list.position.jumpTo(list.position.pixels + 200);
+          await tester.pumpAndSettle();
+        }
+        list.position.jumpTo(
+          math.max(
+            0,
+            list.position.pixels + tester.getCenter(row.first).dy - at,
+          ),
+        );
+        await tester.pumpAndSettle();
+        final finger = await tester.startGesture(tester.getCenter(row.first));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
+        await shot.save(name);
+        await finger.cancel();
+        await tester.pumpAndSettle();
+      }
     });
   }
 

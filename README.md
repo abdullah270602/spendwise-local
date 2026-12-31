@@ -60,7 +60,7 @@ If it can't figure something out, it'll ask you to review it.
 - Tracks subscriptions, upcoming payments and price changes.
 - Separates savings from money available to spend.
 - Tracks money you've lent, borrowed or are holding for someone else.
-- Remembers how you categorize transactions. Hold one to change its category, or move many at once from Insights.
+- Remembers how you categorize transactions. Hold one and slide to change its category, or move many at once.
 - Shows spending trends and comparisons with previous months.
 - Exports your data as PDF, CSV or JSON.
 

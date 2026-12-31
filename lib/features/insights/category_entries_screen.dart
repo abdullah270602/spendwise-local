@@ -14,6 +14,7 @@ import '../dashboard/dashboard_screen.dart' show dayName;
 import '../shell/spendwise_view_model.dart';
 import '../transactions/entry_row.dart';
 import '../transactions/filing.dart';
+import '../transactions/filing_wheel.dart';
 import 'category_ranking.dart' show SpentFigure;
 import 'spending_analytics.dart';
 
@@ -190,6 +191,7 @@ class _CategoryEntriesScreenState extends State<CategoryEntriesScreen> {
       ).entriesFor(widget.category, all);
       final entries = _ever ? all : period;
       final still = _take(entries);
+      _marks.offered = {for (final entry in entries) entry.id: entry.kind};
       return PopScope(
         canPop: !_marks.on,
         onPopInvokedWithResult: (left, _) => left ? null : _marks.stop(),
@@ -218,6 +220,8 @@ class _CategoryEntriesScreenState extends State<CategoryEntriesScreen> {
                 child: ChoosingBar(
                   on: _marks.on,
                   count: _marked.length,
+                  all: _marks.hasAll,
+                  onAll: _marks.toggleAll,
                   onFile: _fileMarked,
                   onLeave: _marks.stop,
                 ),
@@ -417,24 +421,29 @@ class _CategoryEntriesScreenState extends State<CategoryEntriesScreen> {
                 child: MergeSemantics(
                   child: Semantics(
                     expanded: open,
-                    child: RegisterRow(
-                      name: own.first.title,
-                      meta: marked > 0 && marked < own.length
-                          ? '$marked of ${own.length} chosen'
-                          : own.length == 1
-                          ? '1 payment'
-                          : '${own.length} payments',
-                      amount: _model.wordsFor(
-                        MoneyViewData(_sum(own), currency: widget.currency),
+                    child: HoldToFile(
+                      viewModel: _model,
+                      entries: own,
+                      onSheet: () => _file(payee, own),
+                      child: RegisterRow(
+                        name: own.first.title,
+                        meta: marked > 0 && marked < own.length
+                            ? '$marked of ${own.length} chosen'
+                            : own.length == 1
+                            ? '1 payment'
+                            : '${own.length} payments',
+                        amount: _model.wordsFor(
+                          MoneyViewData(_sum(own), currency: widget.currency),
+                        ),
+                        amountColor: SpendWiseColors.spend,
+                        mark: Ticked(
+                          choosing: _marks,
+                          id: payee,
+                          child: marks.of(_faceOf(own), widget.tone),
+                        ),
+                        onTap: turn,
+                        onHold: () => _file(payee, own),
                       ),
-                      amountColor: SpendWiseColors.spend,
-                      mark: Ticked(
-                        choosing: _marks,
-                        id: payee,
-                        child: marks.of(_faceOf(own), widget.tone),
-                      ),
-                      onTap: turn,
-                      onHold: () => _file(payee, own),
                     ),
                   ),
                 ),

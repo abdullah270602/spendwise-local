@@ -283,6 +283,8 @@ class _SpendWiseShellState extends State<SpendWiseShell> {
               child: ChoosingBar(
                 on: _choosing.on && index == 1,
                 count: chosen.length,
+                all: _choosing.hasAll,
+                onAll: _choosing.toggleAll,
                 onFile: () async {
                   if (await askAndFile(context, widget.viewModel, chosen)) {
                     _choosing.stop();

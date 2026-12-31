@@ -503,6 +503,11 @@ class _LedgerScreenState extends State<LedgerScreen> {
     // One minute can hold several, and they are not to change places.
     mergeSort(visible, compare: (a, b) => b.occurredAt.compareTo(a.occurredAt));
 
+    widget.choosing?.offered = {
+      for (final item in visible)
+        if (item.canBeFiled) item.id: item.kind,
+    };
+
     final flows = _flows(visible);
     final reading = _reading(flows);
     final tones = widget.viewModel.tonesFor(
