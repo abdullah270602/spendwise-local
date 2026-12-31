@@ -9,6 +9,7 @@ import '../../app/money_words.dart';
 import '../../app/category_tones.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
+import '../../widgets/choosing.dart';
 import '../../widgets/currency_kit.dart';
 import '../../widgets/entry_mark.dart';
 import '../../widgets/glaze_kit.dart';
@@ -17,6 +18,7 @@ import '../capture/capture_state.dart';
 import '../shell/spendwise_view_model.dart';
 import 'cost_sheet.dart';
 import 'entry_row.dart';
+import 'filing.dart';
 import 'ledger_list.dart';
 import 'ledger_sheets.dart';
 import 'ledger_summary.dart';
@@ -59,6 +61,7 @@ class LedgerScreen extends StatefulWidget {
     required this.viewModel,
     this.decisions = 0,
     this.onOpenReview,
+    this.choosing,
     this.now = DateTime.now,
   });
 
@@ -67,6 +70,10 @@ class LedgerScreen extends StatefulWidget {
   /// Questions waiting in Review, and the way to them.
   final int decisions;
   final VoidCallback? onOpenReview;
+
+  /// Several entries being chosen. Kept outside, because this is let go of
+  /// when the tab is left.
+  final Choosing? choosing;
 
   /// What time it is, for a test to say otherwise.
   final DateTime Function() now;
@@ -207,12 +214,18 @@ class _LedgerScreenState extends State<LedgerScreen> {
         : narrowed
         ? 'matches'
         : 'all';
-    return PopScope(
-      // Back leaves the search before it leaves the app.
-      canPop: !searching,
-      onPopInvokedWithResult: (popped, _) {
-        if (!popped) _closeSearch();
-      },
+    final choosing = widget.choosing;
+    return ListenableBuilder(
+      listenable: Listenable.merge([choosing]),
+      builder: (context, page) => PopScope(
+        // Back leaves the choosing, then the search, before it leaves the app.
+        canPop: !searching && !(choosing?.on ?? false),
+        onPopInvokedWithResult: (popped, _) {
+          if (popped) return;
+          choosing?.on ?? false ? choosing!.stop() : _closeSearch();
+        },
+        child: page!,
+      ),
       child: SafeArea(
         bottom: false,
         child: Column(
@@ -731,6 +744,16 @@ class _LedgerScreenState extends State<LedgerScreen> {
       marks: marks,
       tone: tone,
       quiet: !_counts(item, reading),
+      choosing: widget.choosing,
+      onHold: () => askAndFile(
+        context,
+        widget.viewModel,
+        [item],
+        onMore: switch (widget.choosing) {
+          null => null,
+          final it => () => it.start(item.id, item.kind),
+        },
+      ),
       meta: item.kind == TransactionKind.transfer
           // Where it left and where it landed.
           ? item.subtitle

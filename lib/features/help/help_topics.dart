@@ -339,6 +339,13 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'and you can add your own categories at the bottom of it. The kind '
         'is where money read as spending becomes income, or a move between '
         'your own accounts.\n\n'
+        'To change only the category, hold a line in Ledger or on an '
+        'account\'s page. The categories you use most come up, and one touch '
+        'files it, with Undo. When the same name has other entries, a switch '
+        'there does all of them and the new ones too. "Choose more", in '
+        'Ledger, lets you mark several and file them together; money in and '
+        'money out are chosen apart. A part of a loan and a move between your '
+        'accounts have no category to change, and say so.\n\n'
         'A payment in a currency its account does not keep, such as dollars '
         'on a rupee card, reads "Not counted yet". SpendWise has no exchange '
         'rates and will not guess one, so it changes no balance and no total '
@@ -387,7 +394,8 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
     body: () => [
       const HelpProse(
         'Tap an entry, then tap whatever is wrong. There is no form to open '
-        'and nothing to save.',
+        'and nothing to save. For the category alone, hold the entry in '
+        'Ledger.',
       ),
       const HelpExample(
         caption: 'Each of these is a control on the entry itself.',

@@ -58,6 +58,7 @@ import 'package:spendwise/features/shell/spendwise_shell.dart';
 import 'package:spendwise/features/shell/spendwise_view_model.dart';
 import 'package:spendwise/features/subscriptions/subscriptions_screen.dart';
 import 'package:spendwise/features/tour/spotlight.dart';
+import 'package:spendwise/features/transactions/entry_row.dart';
 import 'package:spendwise/features/transactions/ledger_screen.dart';
 import 'package:spendwise/features/transactions/transaction_details_screen.dart';
 import 'package:spendwise/security/app_lock.dart';
@@ -714,6 +715,63 @@ void main() {
     await tap(tester, find.byTooltip('Ledger'));
     await shot.save();
   });
+
+  for (final (name, scale) in [('', 1.0), ('-large', 2.0)]) {
+    shot('ledger-hold$name', width: 360, textScale: scale, (
+      tester,
+      shot,
+    ) async {
+      await tap(tester, find.byTooltip('Ledger'));
+      Future<void> hold(Finder row) async {
+        await tester.ensureVisible(row);
+        await tester.pumpAndSettle();
+        await tester.longPress(row);
+        await tester.pumpAndSettle();
+      }
+
+      await hold(find.text('Al-Fatah').first);
+      await shot.save();
+      await tap(tester, find.text('Choose more'));
+      await tap(tester, find.byType(EntryRow).at(1));
+      await tap(tester, find.byType(EntryRow).at(2));
+      await shot.save('-choosing');
+      await tap(tester, find.text('File under'));
+      await shot.save('-several');
+      await tap(tester, find.text('Shopping').last);
+      await shot.save('-filed');
+    });
+  }
+
+  shot(
+    'ledger-hold-again',
+    width: 360,
+    (tester, shot) async {
+      await tap(tester, find.byTooltip('Ledger'));
+      await tester.longPress(find.text('Zed Mart').first);
+      await tester.pumpAndSettle();
+      await shot.save();
+      await tap(tester, find.byType(Switch));
+      await shot.save('-all');
+      await tester.tap(find.text('Rides').first);
+      await tester.pumpAndSettle();
+      await shot.save('-filed');
+    },
+    seed: (ledger) {
+      final bank = ledger.snapshot().accounts.first.id;
+      final rides = ledger.addCategory('Rides').id;
+      for (final (i, category) in ['other', rides, rides].indexed) {
+        ledger.addManualTransaction(
+          kind: domain.TransactionKind.expense,
+          amountMinor: 145000,
+          currency: 'PKR',
+          occurredAt: DateTime.now().subtract(Duration(days: i)),
+          accountId: bank,
+          description: 'Zed Mart',
+          categoryId: category,
+        );
+      }
+    },
+  );
 
   shot('ledger-moves', (tester, shot) async {
     await tap(tester, find.byTooltip('Ledger'));
