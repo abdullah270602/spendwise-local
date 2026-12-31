@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app/theme.dart';
 import '../core/brands.dart';
+import '../domain/categories/category_classifier.dart' show digitalServices;
 import '../features/accounts/account_mark.dart';
 import '../features/shell/spendwise_view_model.dart';
 
@@ -13,11 +14,15 @@ const _glyphs = <String, IconData>{
   'Transport': Icons.directions_car_rounded,
   'Bills & utilities': Icons.bolt_rounded,
   'Entertainment': Icons.movie_rounded,
-  'Subscriptions & digital services': Icons.autorenew_rounded,
+  digitalServices: Icons.cloud_rounded,
+  'Dev': Icons.terminal_rounded,
+  'Gaming': Icons.sports_esports_rounded,
   'Health & medical': Icons.medical_services_rounded,
   'Education': Icons.school_rounded,
   'Travel': Icons.flight_rounded,
   'Self care': Icons.spa_rounded,
+  'Gym': Icons.fitness_center_rounded,
+  'Family': Icons.family_restroom_rounded,
   'Lent out': Icons.call_made_rounded,
   'Borrowed': Icons.call_received_rounded,
   'Held for someone': Icons.back_hand_rounded,
@@ -26,6 +31,7 @@ const _glyphs = <String, IconData>{
   'Gifts & charity': Icons.volunteer_activism_rounded,
   'Government & taxes': Icons.account_balance_rounded,
   'Cash withdrawal': Icons.payments_rounded,
+  'Fines': Icons.gavel_rounded,
   'Fees': Icons.percent_rounded,
   'Income': Icons.south_west_rounded,
   'Transfer': Icons.swap_horiz_rounded,

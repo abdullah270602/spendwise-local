@@ -5,8 +5,9 @@ import 'theme.dart';
 
 /// Which tone a category is drawn in, and which slot it answers to.
 ///
-/// Keyed to the app's own list of categories — system ones first, then the
-/// user's, both alphabetical, which is the order the database returns — and
+/// Keyed to the app's own list of categories, in the order
+/// `LocalLedger.categories` returns them — system ones first, then the user's
+/// — and
 /// deliberately not to a category's position in whatever is being drawn right
 /// now. Position moves every time spending does: a category that slipped from
 /// third to fourth changed colour, so "the sage one" meant nothing from one

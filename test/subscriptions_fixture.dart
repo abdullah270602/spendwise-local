@@ -45,7 +45,7 @@ Subscription sub(
         },
         minor: before != null && back > rises ? before : minor,
         currency: currency,
-        category: 'Subscriptions & digital services',
+        category: 'Digital services',
         accountId: accountId,
       ),
   ],

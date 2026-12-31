@@ -42,7 +42,7 @@ void main() {
     addTearDown(ledger.close);
     final names = ledger.categories().map((category) => category.name).toSet();
     expect(names, contains('Entertainment'));
-    expect(names, contains('Subscriptions & digital services'));
+    expect(names, contains('Digital services'));
     expect(names, contains('Groceries'));
     expect(names, contains('Health & medical'));
     expect(names, contains('Education'));

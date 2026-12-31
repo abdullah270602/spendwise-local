@@ -26,7 +26,7 @@ SubscriptionCharge _paid(
 DateTime _on(int month, int day, [int hour = 9, int minute = 0]) =>
     DateTime(2031, month, day, hour, minute);
 
-const _digital = 'Subscriptions & digital services';
+const _digital = 'Digital services';
 
 void main() {
   List<Subscription> find(

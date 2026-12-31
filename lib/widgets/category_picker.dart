@@ -40,8 +40,11 @@ const _groups = <String, List<String>>{
   'Life': [
     'shopping',
     'entertainment',
+    'gaming',
     'subscriptions',
+    'dev',
     'travel',
+    'gym',
     'personal-care',
   ],
   'Health & obligations': [
@@ -49,6 +52,8 @@ const _groups = <String, List<String>>{
     'education',
     'insurance',
     'government-tax',
+    'fines',
+    'family',
     'gifts-charity',
   ],
   'Money moving': ['income', 'transfer', 'cash', 'fees', 'other'],
@@ -221,7 +226,7 @@ class _CategorySheetState extends State<_CategorySheet> {
           style: SpendWiseType.row,
           decoration: const InputDecoration(
             isDense: true,
-            hintText: 'Rent, Zakat, Gym…',
+            hintText: 'Rent, Zakat, Pets…',
           ),
           onSubmitted: (_) => _create(),
         ),

@@ -180,8 +180,8 @@ void main() {
 
     test('is held to while the finder learns a fuller name', () {
       final before = [
-        _entry('Google', 2, category: 'Subscriptions & digital services'),
-        _entry('Google', 1, category: 'Subscriptions & digital services'),
+        _entry('Google', 2, category: 'Digital services'),
+        _entry('Google', 1, category: 'Digital services'),
       ];
       final model = _Model(before);
       final key = model.subscriptions.single.key;
@@ -192,7 +192,7 @@ void main() {
         _entry(
           'Google',
           0,
-          category: 'Subscriptions & digital services',
+          category: 'Digital services',
           said: 'You spent Rs. 700 online at Google*youtube Xx.',
         ),
       ];

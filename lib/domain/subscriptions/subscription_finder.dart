@@ -1,3 +1,4 @@
+import '../categories/category_classifier.dart' show digitalServices;
 import 'payee_reading.dart';
 import 'subscription.dart';
 
@@ -160,9 +161,7 @@ class _Item {
       _saysSubscription.hasMatch('${charge.payee} ${charge.hint}');
 
   late final bool isDigital =
-      isKnown ||
-      saysSubscription ||
-      charge.category == 'Subscriptions & digital services';
+      isKnown || saysSubscription || charge.category == digitalServices;
 
   bool get isEveryday => _everyday.contains(charge.category);
 

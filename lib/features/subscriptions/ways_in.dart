@@ -5,8 +5,8 @@ import '../../app/category_tones.dart';
 import '../../app/motion.dart';
 import '../../app/subscriptions.dart';
 import '../../app/theme.dart';
+import '../../domain/categories/category_classifier.dart' show digitalServices;
 import '../../domain/subscriptions/subscription.dart';
-import '../../widgets/entry_mark.dart';
 import '../../widgets/glaze_kit.dart';
 import '../shell/spendwise_view_model.dart';
 import 'renewals.dart';
@@ -165,8 +165,6 @@ class SubscriptionsDoor extends StatelessWidget {
 
   final SpendWiseViewModel viewModel;
 
-  static const _category = 'Subscriptions & digital services';
-
   @override
   Widget build(BuildContext context) {
     final all = subscriptionsOf(viewModel);
@@ -188,10 +186,15 @@ class SubscriptionsDoor extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Row(
               children: [
-                CategoryMark(
-                  _category,
-                  size: 32,
-                  tone: viewModel.tonesFor([_category]).of(_category),
+                SizedBox.square(
+                  dimension: 32,
+                  child: Icon(
+                    Icons.autorenew_rounded,
+                    size: 32 * .65,
+                    color: viewModel
+                        .tonesFor(const [digitalServices])
+                        .of(digitalServices),
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(

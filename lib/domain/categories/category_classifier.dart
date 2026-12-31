@@ -1,6 +1,10 @@
 import '../models/canonical_transaction.dart';
 import '../models/event_candidate.dart';
 
+/// The name of the category `subscriptions`. Its id is older than its name: it
+/// is for digital things bought, and subscriptions have a page of their own.
+const digitalServices = 'Digital services';
+
 final class CategoryClassification {
   const CategoryClassification({
     required this.categoryId,

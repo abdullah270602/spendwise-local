@@ -966,6 +966,57 @@ final class LocalLedger {
     // it, so a loan is a running total once any of its rows has this.
     _addColumn('debt_settlements', 'went_out', 'INTEGER');
 
+    _seedCategories();
+    _db.execute('''
+      INSERT OR IGNORE INTO sources(
+        id,kind,display_name,package_name,enabled,created_at,updated_at
+      )
+      SELECT 'legacy:' || source_package,'androidApp',source_package,source_package,1,created_at,created_at
+      FROM accounts WHERE source_package IS NOT NULL;
+
+      INSERT OR IGNORE INTO account_sources(account_id,source_id,created_at)
+      SELECT id,'legacy:' || source_package,created_at
+      FROM accounts WHERE source_package IS NOT NULL;
+    ''');
+    _seedBuiltinParserDefinitions();
+    _recategorizeAutomaticTransactions();
+    _dedupeRankingVolatileNotificationDuplicates();
+    _dropStoredBackgroundNotices();
+    _refreshStoredEvidence();
+    _repairMachineryInPayeeNames();
+    _rekeyUserCategoryRules();
+    _promoteTaughtCategories();
+    _db.execute('PRAGMA user_version = $ledgerSchemaVersion');
+  }
+
+  /// Writes the built-in categories, taking in any the owner had already made
+  /// under the same name.
+  ///
+  /// The owner's becomes the built-in one: what was filed there, what was
+  /// learned and how often are moved onto the fixed id, so nothing but the id
+  /// differs. The names are unique, which is why theirs steps aside first, and
+  /// why all of it happens or none does.
+  void _seedCategories() => _atOnce(() {
+    String plain(Object? name) =>
+        (name as String).trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+    const names = {
+      'dev': 'dev',
+      'gaming': 'gaming',
+      'gym': 'gym',
+      'family': 'family',
+      'fines': 'fines',
+      'digital services': 'subscriptions',
+    };
+    final theirs = [
+      for (final row in _db.select(
+        "SELECT id, name, kind FROM categories WHERE id LIKE 'custom:%'",
+      ))
+        if (names[plain(row['name'])] case final into?)
+          (id: row['id'] as String, kind: row['kind'] as String, into: into),
+    ];
+    for (final (:id, kind: _, into: _) in theirs) {
+      _db.execute('UPDATE categories SET name = id WHERE id = ?', [id]);
+    }
     _db.execute('''
       INSERT OR IGNORE INTO categories(id,name,icon_key,color_value,kind,is_system) VALUES
         ('food','Food & dining','restaurant',4283215696,'expense',1),
@@ -974,7 +1025,12 @@ final class LocalLedger {
         ('transport','Transport','directions_car',4280391411,'expense',1),
         ('bills','Bills & utilities','receipt',4294940672,'expense',1),
         ('entertainment','Entertainment','movie',4286208615,'expense',1),
-        ('subscriptions','Subscriptions & digital services','subscriptions',4288585374,'expense',1),
+        ('subscriptions','$digitalServices','subscriptions',4288585374,'expense',1),
+        ('dev','Dev','terminal',4280391411,'expense',1),
+        ('gaming','Gaming','sports_esports',4286208615,'expense',1),
+        ('gym','Gym','fitness_center',4283215696,'expense',1),
+        ('family','Family','family_restroom',4286208615,'expense',1),
+        ('fines','Fines','gavel',4294198070,'expense',1),
         ('health','Health & medical','medical_services',4283215696,'expense',1),
         ('education','Education','school',4280391411,'expense',1),
         ('travel','Travel','flight',4286208615,'expense',1),
@@ -993,32 +1049,48 @@ final class LocalLedger {
         ('balance-adjustment','Balance adjustment','tune',4286141768,'both',1),
         ('other','Other','category',4288585374,'both',1);
 
-      INSERT OR IGNORE INTO sources(
-        id,kind,display_name,package_name,enabled,created_at,updated_at
-      )
-      SELECT 'legacy:' || source_package,'androidApp',source_package,source_package,1,created_at,created_at
-      FROM accounts WHERE source_package IS NOT NULL;
-
-      INSERT OR IGNORE INTO account_sources(account_id,source_id,created_at)
-      SELECT id,'legacy:' || source_package,created_at
-      FROM accounts WHERE source_package IS NOT NULL;
-
       UPDATE categories SET name = 'Between your accounts'
       WHERE id = 'transfer' AND is_system = 1;
 
       UPDATE categories SET name = 'Self care'
       WHERE id = 'personal-care' AND is_system = 1;
+
+      UPDATE categories SET name = '$digitalServices'
+      WHERE id = 'subscriptions' AND is_system = 1;
     ''');
-    _seedBuiltinParserDefinitions();
-    _recategorizeAutomaticTransactions();
-    _dedupeRankingVolatileNotificationDuplicates();
-    _dropStoredBackgroundNotices();
-    _refreshStoredEvidence();
-    _repairMachineryInPayeeNames();
-    _rekeyUserCategoryRules();
-    _promoteTaughtCategories();
-    _db.execute('PRAGMA user_version = $ledgerSchemaVersion');
-  }
+    for (final (:id, :kind, :into) in theirs) {
+      // One made while filing income has to go on being offered there.
+      _db.execute(
+        "UPDATE categories SET kind = 'both' WHERE id = ? AND kind != ?",
+        [into, kind],
+      );
+      for (final column in ['category_id', 'category']) {
+        _db.execute('UPDATE transactions SET $column = ? WHERE $column = ?', [
+          into,
+          id,
+        ]);
+      }
+      _db.execute(
+        'UPDATE category_rules SET category_id = ? WHERE category_id = ?',
+        [into, id],
+      );
+      _db.execute(
+        '''
+        INSERT INTO category_confirmations(
+          normalized_match,category_id,seen,updated_at
+        ) SELECT normalized_match,?,seen,updated_at
+        FROM category_confirmations WHERE category_id = ?
+        ON CONFLICT(normalized_match,category_id) DO UPDATE SET
+          seen=category_confirmations.seen+excluded.seen,
+          updated_at=MAX(category_confirmations.updated_at,excluded.updated_at)
+        ''',
+        [into, id],
+      );
+      // Takes the counts just copied with it.
+      _db.execute('DELETE FROM categories WHERE id = ?', [id]);
+    }
+    if (theirs.isNotEmpty) _categoryRulesChanged();
+  });
 
   /// One-time refresh of stored evidence with the current parser.
   ///
@@ -2139,8 +2211,18 @@ final class LocalLedger {
     return rows.isNotEmpty && rows.first['value'] == 'true';
   }
 
+  /// The built-in categories that came later, which an owner may have made for
+  /// themselves first.
+  static const _onceByHand = "'dev','gaming','gym','family','fines'";
+
+  /// The order is what [CategoryTones] gives colours by, so it stays as it was
+  /// when these were made by hand and the digital one had its longer name.
   List<StoredCategory> categories() => _db
-      .select('SELECT * FROM categories ORDER BY is_system DESC, name')
+      .select('''
+        SELECT * FROM categories
+        ORDER BY is_system = 1 AND id NOT IN ($_onceByHand) DESC,
+          CASE id WHEN 'subscriptions' THEN 'Subscriptions' ELSE name END
+      ''')
       .map(
         (row) => StoredCategory(
           id: row['id'] as String,

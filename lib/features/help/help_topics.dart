@@ -336,7 +336,11 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'date the bank gave it. A change is kept straight away, with '
         'Undo for a few seconds. Banks abbreviate and pad names, so "CAKES '
         'BAKES L" is worth fixing. The category picker has a search box, '
-        'and you can add your own categories at the bottom of it. The kind '
+        'and New at its top adds a category of your own, which is listed '
+        'first from then on. Dev, Gaming, Gym, Family and Fines are built in; '
+        'if you had made one of those yourself, everything in it is still '
+        'there. Digital services is for storage, apps, hosting and AI tools. '
+        'The kind '
         'is where money read as spending becomes income, or a move between '
         'your own accounts.\n\n'
         'A payment in a currency its account does not keep, such as dollars '
@@ -405,7 +409,7 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'put it back in the list.',
       ),
       const HelpProse(
-        'Your own categories go at the bottom of the picker, and stay. Filing '
+        'New, in the category picker, adds one of your own. Filing '
         'a payee teaches the next one, unless you switch that off.',
       ),
       const HelpHeading('Paid in another currency'),
