@@ -249,7 +249,7 @@ class _RefiledState extends State<_Refiled>
   );
 }
 
-class _Wash extends CustomPainter {
+class _Wash extends CustomPainter with GroundAware {
   _Wash(this.clock, this.tone) : super(repaint: clock);
 
   final Animation<double> clock;
@@ -278,5 +278,6 @@ class _Wash extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Wash old) => old.clock != clock || old.tone != tone;
+  bool shouldRepaint(_Wash old) =>
+      groundMoved(old) || old.clock != clock || old.tone != tone;
 }

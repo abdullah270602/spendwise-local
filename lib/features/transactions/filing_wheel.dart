@@ -642,7 +642,7 @@ class _Fan extends StatelessWidget {
 }
 
 /// The page gone dark, all but the row that is held.
-class _Shade extends CustomPainter {
+class _Shade extends CustomPainter with GroundAware {
   _Shade(this.color, this.lit);
 
   final Color color;
@@ -664,11 +664,12 @@ class _Shade extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Shade old) => old.color != color || old.lit != lit;
+  bool shouldRepaint(_Shade old) =>
+      groundMoved(old) || old.color != color || old.lit != lit;
 }
 
 /// A category as the disc it is everywhere else, seen from straight above.
-class _FacePainter extends CustomPainter {
+class _FacePainter extends CustomPainter with GroundAware {
   _FacePainter(this.tone, this.on);
 
   final Color tone;
@@ -696,5 +697,6 @@ class _FacePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_FacePainter old) => old.tone != tone || old.on != on;
+  bool shouldRepaint(_FacePainter old) =>
+      groundMoved(old) || old.tone != tone || old.on != on;
 }
