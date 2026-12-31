@@ -1,13 +1,13 @@
 # SpendWise project handoff
 
-Last updated: 2026-12-29
+Last updated: 2026-12-31
 
 ## Current release
 
-- Version: `0.12.0+63`
+- Version: `0.13.0+64`
 - Android package: `com.spendwise.app` — keep this stable so upgrades retain data.
 - Public repository: <https://github.com/abdullah270602/spendwise-local>
-- Latest release: <https://github.com/abdullah270602/spendwise-local/releases/tag/v0.12.0> — the tag and the code are the same commit.
+- Latest release: <https://github.com/abdullah270602/spendwise-local/releases/tag/v0.13.0> — the tag and the code are the same commit.
 - Shipped APK is the optimized split-per-ABI release build, not a Flutter debug
   build. Build with `flutter build apk --release --split-per-abi`; a plain
   `--release` writes only the universal APK and leaves the per-ABI files from
@@ -67,6 +67,24 @@ describe them; these are the parts that need care later.
   of three due days is handed over at a time.
 - `tool/shots.dart` draws the movements frame by frame: `entry-flight`,
   `ledger-moves`, `ledger-deletes` and `home-reopens`.
+
+## What `0.13.0` added
+
+Filing from a list, one entry or many. `ARCHITECTURE.md` and `DESIGN.md` describe
+it; these are the parts that need care later.
+
+- **Five categories the owner had made are built in:** Dev, Gaming, Gym, Family
+  and Fines. At every start one made by hand under the same name is taken in,
+  with its entries, rules and counts, in one step.
+  `test/an_owners_categories_become_built_in_test.dart` holds it. No table
+  changed, so `ledgerSchemaVersion` did not.
+- **"Subscriptions & digital services" is "Digital services".** The id is still
+  `subscriptions`; the name is the constant `digitalServices`.
+- **The wheel files when the category lands,** half a second after the finger
+  lifts, and at once if the row goes first. Undo lasts as long as its message.
+- **What the wheel offers is worked out once a day,** so that filing one entry
+  does not move the next under the thumb.
+- `tool/shots.dart` draws it: `ledger-wheel`, and `ledger-landing` frame by frame.
 
 ## Known reliability issues
 
@@ -486,7 +504,7 @@ nothing has changed about keeps its `updated_at`.
 
 ## Verification baseline
 
-At `0.12.0`, the analyzer is clean and all 1803 tests pass. Before shipping:
+At `0.13.0`, the analyzer is clean and all 1871 tests pass. Before shipping:
 
 1. Run `dart format` on changed Dart files.
 2. Run `flutter analyze --no-pub`.
