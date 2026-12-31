@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../app/category_tones.dart';
 import '../../app/currencies.dart';
 import '../../app/money_words.dart';
+import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../widgets/choosing.dart';
 import '../../widgets/entry_mark.dart';
@@ -71,29 +73,35 @@ class EntryRow extends StatelessWidget {
       entry,
       own ? SpendWiseColors.mine : tone ?? SpendWiseColors.dim,
     );
-    final seat = EntrySeat(
-      id: entry.id,
-      child: RegisterRow(
-        name: name ?? entry.title,
-        meta: meta,
-        amount: amount,
-        amountColor: waiting
-            ? SpendWiseColors.dim
-            : switch (entry.kind) {
-                TransactionKind.income => SpendWiseColors.keep,
-                TransactionKind.transfer => SpendWiseColors.mine,
-                TransactionKind.expense => SpendWiseColors.spend,
-              },
-        ownTransfer: own && !waiting,
-        quiet: quiet,
-        // One that is waiting already says so, and asks for more than a yes.
-        pending: !entry.isReviewed && !waiting,
-        aside: aside,
-        mark: face == null || choosing == null
-            ? face
-            : Ticked(choosing: choosing!, id: entry.id, child: face),
-        onTap: () => openEntry(context, viewModel, entry, before: onOpen),
-        onHold: onHold,
+    final seat = _Refiled(
+      entry: entry,
+      meta: meta,
+      tone: () => tone ?? viewModel.tonesFor(const []).of(entry.category),
+      builder: (turning) => EntrySeat(
+        id: entry.id,
+        child: RegisterRow(
+          turning: turning,
+          name: name ?? entry.title,
+          meta: meta,
+          amount: amount,
+          amountColor: waiting
+              ? SpendWiseColors.dim
+              : switch (entry.kind) {
+                  TransactionKind.income => SpendWiseColors.keep,
+                  TransactionKind.transfer => SpendWiseColors.mine,
+                  TransactionKind.expense => SpendWiseColors.spend,
+                },
+          ownTransfer: own && !waiting,
+          quiet: quiet,
+          // One that is waiting already says so, and asks for more than a yes.
+          pending: !entry.isReviewed && !waiting,
+          aside: aside,
+          mark: face == null || choosing == null
+              ? face
+              : Ticked(choosing: choosing!, id: entry.id, child: face),
+          onTap: () => openEntry(context, viewModel, entry, before: onOpen),
+          onHold: onHold,
+        ),
       ),
     );
     final row = switch (onHold) {
@@ -181,4 +189,94 @@ class EntryRow extends StatelessWidget {
       waiting: false,
     );
   }
+}
+
+/// Shows an entry going to another category: its colour spreads over the row
+/// from its face, and the words change over as it passes.
+class _Refiled extends StatefulWidget {
+  const _Refiled({
+    required this.entry,
+    required this.meta,
+    required this.tone,
+    required this.builder,
+  });
+
+  final TransactionViewData entry;
+  final String meta;
+  final Color Function() tone;
+  final Widget Function((String, Animation<double>)? turning) builder;
+
+  @override
+  State<_Refiled> createState() => _RefiledState();
+}
+
+class _RefiledState extends State<_Refiled>
+    with SingleTickerProviderStateMixin {
+  AnimationController? _clock;
+  String? _was;
+
+  @override
+  void didUpdateWidget(_Refiled old) {
+    super.didUpdateWidget(old);
+    if (old.entry.id != widget.entry.id) {
+      _clock?.value = 1;
+      _was = null;
+    } else if (old.entry.category != widget.entry.category &&
+        !Motion.reduced(context)) {
+      _was = old.meta;
+      (_clock ??= AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 900),
+      )).forward(from: 0).whenComplete(() {
+        if (mounted) setState(() => _was = null);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _clock?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    painter: _was == null ? null : _Wash(_clock!, widget.tone()),
+    child: widget.builder(switch (_was) {
+      final was? => (was, _clock!),
+      null => null,
+    }),
+  );
+}
+
+class _Wash extends CustomPainter {
+  _Wash(this.clock, this.tone) : super(repaint: clock);
+
+  final Animation<double> clock;
+  final Color tone;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = clock.value;
+    final row = Rect.fromLTRB(-10, 1, size.width + 10, size.height - 1);
+    final wash = tone.withValues(
+      alpha: .26 * (1 - Curves.easeInQuad.transform(t)),
+    );
+    // Its edge is soft, as of something poured.
+    final spread = Rect.fromCircle(
+      center: Offset(20, size.height / 2),
+      radius: 30 + 1.5 * row.width * Curves.easeOutCubic.transform(t),
+    );
+    canvas.drawRRect(
+      SpendWiseRadius.control.toRRect(row),
+      Paint()
+        ..shader = RadialGradient(
+          colors: [wash, wash, wash.withValues(alpha: 0)],
+          stops: const [0, .55, 1],
+        ).createShader(spread),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Wash old) => old.clock != clock || old.tone != tone;
 }

@@ -443,6 +443,7 @@ class RegisterRow extends StatelessWidget {
     this.quiet = false,
     this.onTap,
     this.onHold,
+    this.turning,
     this.pending = false,
     this.mark,
     this.aside,
@@ -466,6 +467,9 @@ class RegisterRow extends StatelessWidget {
 
   /// Holding any of it, its figures too, to change its category.
   final VoidCallback? onHold;
+
+  /// What [meta] said until now, and how far it has turned into what it says.
+  final (String, Animation<double>)? turning;
 
   /// A leading sign, in any of the forms the app writes one.
   static const _signs = ['+', '−', '-'];
@@ -631,8 +635,7 @@ class RegisterRow extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (meta.isNotEmpty)
-                          Text(meta, style: SpendWiseType.meta),
+                        if (meta.isNotEmpty) _meta(),
                         if (aside case final it? when asked == null)
                           _Figures.small(it),
                       ],
@@ -668,12 +671,7 @@ class RegisterRow extends StatelessWidget {
               _name(),
               if (meta.isNotEmpty) ...[
                 const SizedBox(height: 1),
-                Text(
-                  meta,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: SpendWiseType.meta,
-                ),
+                _meta(lines: 1),
               ],
             ],
           ),
@@ -700,6 +698,42 @@ class RegisterRow extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _meta({int? lines}) {
+    Text says(String words) => Text(
+      words,
+      maxLines: lines,
+      overflow: lines == null ? null : TextOverflow.ellipsis,
+      style: SpendWiseType.meta,
+    );
+    final turn = turning;
+    if (turn == null) return says(meta);
+    final (was, clock) = turn;
+    return AnimatedBuilder(
+      animation: clock,
+      builder: (context, _) {
+        // The old goes up and out before the new comes from below.
+        final out = (clock.value / .22).clamp(0.0, 1.0);
+        final into = Motion.curve.transform(
+          ((clock.value - .16) / .5).clamp(0.0, 1.0),
+        );
+        Widget at(String words, double seen, double by) => Opacity(
+          opacity: seen,
+          child: Transform.translate(offset: Offset(0, by), child: says(words)),
+        );
+        // As wide as the row, so that neither is cut to the other's length.
+        return SizedBox(
+          width: double.infinity,
+          child: Stack(
+            children: [
+              at(meta, into, 9 * (1 - into)),
+              if (out < 1) Positioned.fill(child: at(was, 1 - out, -7 * out)),
+            ],
+          ),
+        );
+      },
     );
   }
 

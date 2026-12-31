@@ -812,6 +812,33 @@ void main() {
     });
   }
 
+  shot('ledger-landing', width: 411, (tester, shot) async {
+    await tap(tester, find.byTooltip('Ledger'));
+    final row = find.text('Al-Fatah').first;
+    final finger = await tester.startGesture(
+      Offset(205, tester.getCenter(row).dy),
+    );
+    await tester.pump(const Duration(milliseconds: 360));
+    for (final at in [60, 140]) {
+      await tester.pump(const Duration(milliseconds: 80));
+      await shot.save('-0-open-$at');
+    }
+    await tester.pumpAndSettle();
+    await finger.moveBy(
+      tester.getCenter(find.text('Shopping').last) -
+          Offset(205, tester.getCenter(row).dy) -
+          const Offset(0, 40),
+    );
+    await tester.pumpAndSettle();
+    await shot.save('-1-chosen');
+    await finger.up();
+    await tester.pump();
+    for (var at = 90; at <= 1530; at += 90) {
+      await tester.pump(const Duration(milliseconds: 90));
+      await shot.save('-2-${at.toString().padLeft(4, '0')}');
+    }
+  });
+
   shot(
     'ledger-hold-again',
     width: 360,

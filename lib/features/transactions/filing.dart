@@ -152,7 +152,9 @@ Future<bool> fileUnder(
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        changeReceipt(
+        _filedReceipt(
+          category,
+          viewModel.tonesFor(const []).of(category),
           '${filed == 1 ? 'Filed' : '$filed filed'} under $category.'
           '${learn ? ' New ones from ${entries.first.title} too.' : ''}',
           onUndo: () => undo().catchError(
@@ -166,6 +168,60 @@ Future<bool> fileUnder(
     return false;
   }
 }
+
+/// What filing leaves behind. The row has shown it already, so this is small
+/// and quiet: where it went, and the way back.
+SnackBar _filedReceipt(
+  String category,
+  Color tone,
+  String said, {
+  required VoidCallback onUndo,
+}) => SnackBar(
+  duration: const Duration(seconds: 6),
+  persist: false,
+  backgroundColor: Colors.transparent,
+  elevation: 0,
+  padding: EdgeInsets.zero,
+  content: Center(
+    heightFactor: 1,
+    child: Material(
+      color: SpendWiseColors.surfaceRaised,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.all(Radius.circular(26)),
+        side: BorderSide(color: SpendWiseColors.line),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 2, 6, 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(shape: BoxShape.circle, color: tone),
+              child: CategoryMark(category, tone: SpendWiseColors.bg, size: 30),
+            ),
+            const SizedBox(width: 10),
+            Flexible(child: Text(said, style: SpendWiseType.row)),
+            Builder(
+              builder: (context) => TextButton(
+                onPressed: () {
+                  ScaffoldMessenger.of(context)
+                      .hideCurrentSnackBar(reason: SnackBarClosedReason.action);
+                  onUndo();
+                },
+                style: TextButton.styleFrom(
+                  foregroundColor: SpendWiseColors.keep,
+                  minimumSize: const Size.square(kMinInteractiveDimension),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                ),
+                child: const Text('Undo'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  ),
+);
 
 List<TransactionViewData> _newestFirst(Iterable<TransactionViewData> entries) =>
     [...entries]..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));

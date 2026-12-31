@@ -69,8 +69,12 @@ Everything uses `lib/app/motion.dart`: `quick` 160ms, `base` 300ms, `slow`
 - Every sheet rises through `showEntrySheet`.
 - Holding a row opens six categories round the finger (`HoldToFile`), in the
   Ledger, on an account and on a category's page alike. Sliding towards one and
-  letting go files it; sliding back leaves it. The fan stands over the hand, and
+  letting go files it; sliding back leaves it. The one let go on is carried into
+  the row, and only then is it filed. The fan stands over the hand, and
   turns away from a side or the top only as far as it has to.
+- An entry that goes to another category shows it where it stands: the category's
+  colour spreads over the row from its face and the words change over (`EntryRow`),
+  however it was filed. What is left behind is a small pill with Undo.
 - Let go without sliding, the sheet asks instead. What is not always in that sheet stands over the tiles,
   so they are at the same height under the thumb every time.
 - While several are being chosen, touching a row marks it, its face turns into a

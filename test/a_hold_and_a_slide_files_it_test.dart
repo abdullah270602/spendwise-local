@@ -150,6 +150,54 @@ void main() {
       });
     }
 
+    testWidgets('it is filed when it lands, and the row shows it', (
+      tester,
+    ) async {
+      await open(tester);
+      final finger = await hold(tester, 'Lamp House');
+      await finger.moveTo(face(tester, 'Shopping'));
+      await finger.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(filed(), 'Other', reason: 'it is on its way');
+      await tester.pump(const Duration(milliseconds: 320));
+      await tester.pump();
+      expect(filed(), 'Shopping');
+      await tester.pumpAndSettle();
+      expect(find.text('Shopping · Everyday'), findsOneWidget);
+      expect(find.text('Other · Everyday'), findsNWidgets(3));
+    });
+
+    testWidgets('it is filed though the page goes while it is on its way', (
+      tester,
+    ) async {
+      await open(tester);
+      final finger = await hold(tester, 'Lamp House');
+      await finger.moveTo(face(tester, 'Shopping'));
+      await finger.up();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: SpendWiseTheme.dark,
+          home: const Scaffold(body: SizedBox()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(filed(), 'Shopping');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('slid to where it is already, nothing is said', (tester) async {
+      ledger.fileTransactions([lamp], 'shopping');
+      await open(tester);
+      final finger = await hold(tester, 'Lamp House');
+      await finger.moveTo(face(tester, 'Shopping'));
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(filed(), 'Shopping');
+      expect(find.text('Undo'), findsNothing);
+    });
+
     testWidgets('let go where it was, the sheet opens', (tester) async {
       await open(tester);
       final finger = await hold(tester, 'Lamp House');
