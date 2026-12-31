@@ -3,7 +3,6 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/spendwise_controller.dart';
 import 'package:spendwise/app/theme.dart';
-import 'package:spendwise/core/debt_kind.dart';
 import 'package:spendwise/data/local_ledger.dart';
 import 'package:spendwise/domain/domain.dart' as domain;
 import 'package:spendwise/features/shell/spendwise_shell.dart';
