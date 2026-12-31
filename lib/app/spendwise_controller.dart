@@ -33,6 +33,7 @@ final class SpendWiseController extends ChangeNotifier
         SpendWiseAdvancedViewModel,
         CategoryLessonSource,
         EntryGuessSource,
+        CategoryFiler,
         QuietLedger,
         CaptureHealthSource,
         CurrencySource,
@@ -1337,6 +1338,23 @@ final class SpendWiseController extends ChangeNotifier
 
   @override
   CategoryLesson? takeCategoryLesson() => _ledger.takeCategoryLesson();
+
+  @override
+  Future<({int filed, Undo undo})> fileEntries(
+    Iterable<String> ids,
+    String category, {
+    bool learn = false,
+  }) async {
+    var filed = 0;
+    final undo = await _undoable(() {
+      final id = _categoryId(category);
+      if (id == null) throw FormatException('No category called $category.');
+      final done = _ledger.fileTransactions(ids, id, learn: learn);
+      filed = done.filed;
+      return done.undo;
+    });
+    return (filed: filed, undo: undo);
+  }
 
   @override
   bool filesItself(String merchant) => _ledger.filesItself(merchant);

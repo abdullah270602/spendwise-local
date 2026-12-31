@@ -106,6 +106,14 @@ class TransactionViewData {
 
   bool get isLoanMovement => debtId != null;
 
+  /// Whether its category is the owner's to choose. A loan's comes from the
+  /// loan, a move is between their own accounts, and a balance correction is
+  /// found by the category it has.
+  bool get canBeFiled =>
+      kind != TransactionKind.transfer &&
+      !isLoanMovement &&
+      category != 'Balance adjustment';
+
   /// Charged in a currency its account does not keep, and nobody has said yet
   /// what it cost there. Every balance and total leaves it out until then.
   final bool uncounted;
@@ -697,6 +705,21 @@ abstract class CategoryLessonSource {
   bool filesItself(String merchant);
 }
 
+/// A view model that can file entries under a category, one or many.
+///
+/// Its own interface for the reason [CategoryLessonSource] is.
+abstract class CategoryFiler {
+  /// Changes the category and nothing else. With [learn] the payees of these
+  /// entries file themselves there from now on; without it a rule that stands
+  /// is left standing. [filed] leaves out what has no category to choose: see
+  /// [TransactionViewData.canBeFiled].
+  Future<({int filed, Undo undo})> fileEntries(
+    Iterable<String> ids,
+    String category, {
+    bool learn = false,
+  });
+}
+
 /// A view model that can say what a new entry probably is.
 ///
 /// Its own interface for the reason [CategoryLessonSource] is.
@@ -1124,6 +1147,15 @@ extension SpendWiseAdvancedAccess on SpendWiseViewModel {
     if (model is! CategoryLessonSource) return false;
     return (model as CategoryLessonSource).filesItself(merchant);
   }
+
+  Future<({int filed, Undo undo})> uiFileEntries(
+    Iterable<String> ids,
+    String category, {
+    bool learn = false,
+  }) => switch (this) {
+    final CategoryFiler filer => filer.fileEntries(ids, category, learn: learn),
+    _ => Future.error(UnsupportedError('Entries cannot be filed')),
+  };
 
   void uiForgetCategoryRule(String merchant) {
     final model = _advanced;
