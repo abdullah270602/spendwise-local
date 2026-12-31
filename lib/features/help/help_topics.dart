@@ -686,6 +686,15 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'it: the figure and the columns become that category\'s while the '
         'rest stay on screen, dimmed, and from there you can open the '
         'entries behind it or go back to all spending.\n\n'
+        'Those entries are gathered by who was paid, the most first. '
+        'Somebody paid several times is one line with the count and the sum, '
+        'and a tap opens it to each payment. This is the place to put a '
+        'category right: hold a line to file all of it somewhere else, or '
+        'tap Choose, mark as many names or single payments as you like, and '
+        'tap File under. It starts with the period Insights is on; "Show '
+        'all" brings in every entry the category ever had, and only what is '
+        'on the page can be marked. The figure at the top is always the sum '
+        'of the lines under it. The message that follows has Undo.\n\n'
         'What changed measures this period against the one before it: in '
         'words beside each category, as a single continuous trace where a '
         'quiet period is nearly a straight line, or as a corridor that only '
@@ -716,6 +725,12 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       const HelpProse(
         'The period by category: ranked, on a dial, or a fader each. Tap one '
         'to focus on it. The rest stay, dimmed, so you can see where it sits.',
+      ),
+      const HelpHeading('Putting a category right'),
+      const HelpProse(
+        'With a category in focus, open its entries. They are gathered by who '
+        'was paid. Hold a name to file everything paid to it somewhere else, '
+        'or tap Choose and mark several.',
       ),
       const HelpHeading('What changed'),
       const HelpProse(

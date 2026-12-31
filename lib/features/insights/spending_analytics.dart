@@ -17,6 +17,14 @@ extension AnalyticsResolutionCopy on AnalyticsResolution {
     AnalyticsResolution.years => 'Year by year',
   };
 
+  /// The stretch itself, in the middle of a sentence.
+  String get within => switch (this) {
+    AnalyticsResolution.thisWeek => 'this week',
+    AnalyticsResolution.thisMonth => 'this month',
+    AnalyticsResolution.months => 'the last twelve months',
+    AnalyticsResolution.years => 'the last six years',
+  };
+
   /// What the comparison is made against, to follow "4,200 less than". Null
   /// where there is no earlier stretch to compare with.
   String? get before => switch (this) {
@@ -145,13 +153,23 @@ final class SpendingAnalytics {
     String category,
     List<TransactionViewData> transactions,
   ) => [
+    for (final item in everSpentOn(category, transactions, currency))
+      if (!item.occurredAt.toLocal().isBefore(buckets.first.start) &&
+          item.occurredAt.toLocal().isBefore(endExclusive))
+        item,
+  ];
+
+  /// The same, over all the time there is.
+  static List<TransactionViewData> everSpentOn(
+    String category,
+    List<TransactionViewData> transactions,
+    String currency,
+  ) => [
     for (final item in transactions)
       if (item.category == category &&
           item.kind == TransactionKind.expense &&
           !item.isLoanMovement &&
-          item.countsIn(currency) &&
-          !item.occurredAt.toLocal().isBefore(buckets.first.start) &&
-          item.occurredAt.toLocal().isBefore(endExclusive))
+          item.countsIn(currency))
         item,
   ]..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
 

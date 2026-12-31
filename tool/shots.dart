@@ -8,6 +8,7 @@
 //   SHOTS=C:/elsewhere flutter test tool/shots.dart --plain-name wallet
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -32,6 +33,7 @@ import 'package:spendwise/features/accounts/wallet/leather.dart';
 import 'package:spendwise/features/accounts/wallet/wallet_kit.dart';
 import 'package:spendwise/features/dashboard/coins/coin_kit.dart';
 import 'package:spendwise/features/help/help_screen.dart';
+import 'package:spendwise/features/insights/category_entries_screen.dart';
 import 'package:spendwise/features/insights/day_columns.dart';
 import 'package:spendwise/features/onboarding/onboarding_screen.dart';
 import 'package:spendwise/features/reports/report_screen.dart';
@@ -932,6 +934,88 @@ void main() {
       await tap(tester, find.textContaining('See 2'));
     },
   );
+  // A category that has filled up with everybody nobody has filed.
+  void other(LocalLedger ledger) {
+    final now = DateTime.now();
+    final accounts = [
+      for (final account in ledger.snapshot().accounts)
+        if (account.type == AccountType.bank) account.id,
+    ];
+    for (final (i, (name, minor)) in const [
+      ('Valley Tailors', 480000),
+      ('Sara Example', 1250000),
+      ('VALLEY TAILORS (NBK AC', 310000),
+      ('Corner Laundry', 45000),
+      ('Omar Sample', 700000),
+      ('Corner Laundry', 52000),
+      ('Paper Lane Stationers', 128000),
+      ('AMZN Mktp', 412500),
+      ('Corner Laundry', 38000),
+      ('Amazon', 229900),
+      ('Hill View Parking', 10000),
+      ('Sara Example', 400000),
+      ('Dana Placeholder', 90000),
+      ('Green Door Repairs', 265000),
+    ].indexed) {
+      ledger.addManualTransaction(
+        kind: domain.TransactionKind.expense,
+        amountMinor: minor,
+        occurredAt: i < 9
+            ? DateTime(now.year, now.month, math.max(1, now.day - i), 0, i)
+            : DateTime(now.year, now.month - i + 7, 11, 9),
+        accountId: accounts[i % accounts.length],
+        description: name,
+        categoryId: 'other',
+      );
+    }
+  }
+
+  for (final (name, width, textScale) in const [
+    ('', 393.0, 1.0),
+    ('-narrow', 360.0, 1.0),
+    ('-large', 360.0, 2.0),
+  ]) {
+    shot(
+      'sorting$name',
+      (tester, shot) async {
+        await shot.save();
+        await tap(tester, find.textContaining('Show all'));
+        await shot.save('-ever');
+        await _tapText(tester, 'Corner Laundry');
+        await shot.save('-open');
+        await tap(tester, find.text('Choose'));
+        await _tapText(tester, 'Corner Laundry');
+        await tap(tester, find.text('Corner Laundry'));
+        await tap(tester, find.text('Corner Laundry'));
+        await tap(tester, find.text('−520'));
+        if (textScale == 1) await _tapText(tester, 'Omar Sample');
+        await shot.save('-chosen');
+        await tap(tester, find.text('File under'));
+        await shot.save('-asked');
+        await tap(tester, find.text('Shopping'));
+        await shot.save('-filed');
+        final model = tester
+            .widget<CategoryEntriesScreen>(find.byType(CategoryEntriesScreen))
+            .viewModel;
+        await model.uiFileEntries([
+          for (final it in model.transactions)
+            if (it.category == 'Other') it.id,
+        ], 'Shopping');
+        await tester.pumpAndSettle(const Duration(seconds: 1));
+        await shot.save('-empty');
+      },
+      width: width,
+      textScale: textScale,
+      seed: other,
+      home: (model) => CategoryEntriesScreen(
+        viewModel: model,
+        currency: 'PKR',
+        category: 'Other',
+        resolution: AnalyticsResolution.thisMonth,
+        tone: model.tonesFor(const ['Other']).of('Other'),
+      ),
+    );
+  }
   insights('week', prefs: {'insights_period': 'thisWeek'});
   insights('months', prefs: {'insights_period': 'months'});
   insights('changed', prefs: {'insights_change': 'amounts'});
