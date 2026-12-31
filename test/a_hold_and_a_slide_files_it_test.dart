@@ -5,13 +5,15 @@ import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/data/local_ledger.dart';
 import 'package:spendwise/domain/domain.dart' as domain;
 import 'package:spendwise/features/shell/spendwise_shell.dart';
+import 'package:spendwise/features/shell/spendwise_view_model.dart';
+import 'package:spendwise/features/transactions/filing.dart';
 import 'package:spendwise/features/transactions/filing_wheel.dart';
 
 /// Holding a row opens a fan of categories: slide towards one and let go.
 void main() {
   group('the places of the fan', () {
     for (final size in const [Size(360, 740), Size(411, 923)]) {
-      for (final count in [1, 2, 6]) {
+      for (final count in [1, 2, 4]) {
         test('$count on $size are on the screen, apart, and can be meant', () {
           final room = Rect.fromLTRB(0, 40, size.width, size.height - 24);
           for (var x = 24.0; x <= size.width - 24; x += 16) {
@@ -187,15 +189,22 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('slid to where it is already, nothing is said', (tester) async {
-      ledger.fileTransactions([lamp], 'shopping');
+    testWidgets('there are four, and never the one it is in', (tester) async {
       await open(tester);
-      final finger = await hold(tester, 'Lamp House');
-      await finger.moveTo(face(tester, 'Shopping'));
-      await finger.up();
-      await tester.pumpAndSettle();
-      expect(filed(), 'Shopping');
-      expect(find.text('Undo'), findsNothing);
+      List<String> around(String? current) => [
+        for (final it in offeredAround(model, TransactionKind.expense, current))
+          it.name,
+      ];
+      final four = around(null);
+      expect(four, hasLength(4));
+      for (var i = 0; i < 4; i++) {
+        final others = around(four[i]);
+        expect(others.toSet(), hasLength(4));
+        expect(others, isNot(contains(four[i])));
+        for (var k = 0; k < 4; k++) {
+          if (k != i) expect(others[k], four[k], reason: 'it keeps its place');
+        }
+      }
     });
 
     testWidgets('let go where it was, the sheet opens', (tester) async {

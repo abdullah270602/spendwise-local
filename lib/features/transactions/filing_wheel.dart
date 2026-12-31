@@ -98,7 +98,12 @@ class _HoldToFileState extends State<HoldToFile> with TickerProviderStateMixin {
       _held = const [];
       return widget.onSheet();
     }
-    _offered = offeredToday(widget.viewModel, _held.first.kind);
+    final current = _held.first.category;
+    _offered = offeredAround(
+      widget.viewModel,
+      _held.first.kind,
+      _held.every((it) => it.category == current) ? current : null,
+    );
     final overlay = Overlay.of(context, rootOverlay: true);
     final box = overlay.context.findRenderObject()! as RenderBox;
     final view = MediaQuery.of(overlay.context);
@@ -144,8 +149,6 @@ class _HoldToFileState extends State<HoldToFile> with TickerProviderStateMixin {
       return;
     }
     final category = _offered[at].name;
-    // It is there already, so there is nothing to carry.
-    if (_held.every((it) => it.category == category)) return _close();
     final messenger = ScaffoldMessenger.of(context);
     final model = widget.viewModel, held = _held;
     _landing = () => fileAtOnce(messenger, model, held, category);
@@ -219,9 +222,6 @@ class _HoldToFileState extends State<HoldToFile> with TickerProviderStateMixin {
             places: _places!,
             categories: _offered,
             tones: widget.viewModel.tonesFor(const []),
-            current: _held.every((it) => it.category == _held.first.category)
-                ? _held.first.category
-                : null,
             held: [
               if (name.isNotEmpty) name,
               one == null
@@ -321,9 +321,9 @@ class FanPlaces {
   /// How far out, how far apart, how tall, how far over the finger, and how
   /// much worse than the first.
   static const _shapes = [
-    (140.0, .56, 1.3, 72.0, 0.0),
-    (140.0, .56, 1.3, 0.0, .02),
-    (142.0, .56, 1.0, 0.0, .05),
+    (132.0, .68, 1.3, 24.0, 0.0),
+    (132.0, .68, 1.3, 0.0, .02),
+    (142.0, .62, 1.0, 0.0, .05),
     (168.0, .54, 1.0, 0.0, .1),
     (150.0, .54, .8, 0.0, .2),
     (184.0, .5, 1.0, 0.0, .2),
@@ -414,7 +414,6 @@ class _Fan extends StatelessWidget {
     required this.places,
     required this.categories,
     required this.tones,
-    required this.current,
     required this.held,
     required this.asks,
   });
@@ -427,7 +426,6 @@ class _Fan extends StatelessWidget {
   final FanPlaces places;
   final List<CategoryViewData> categories;
   final CategoryTones tones;
-  final String? current;
   final String held;
   final String asks;
 
@@ -606,36 +604,12 @@ class _Fan extends StatelessWidget {
                     painter: _FacePainter(tone, on * (1 - gone)),
                     child: SizedBox.square(
                       dimension: face,
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Center(
-                            child: CategoryMark(
-                              category.name,
-                              tone: SpendWiseColors.bg,
-                              size: 40,
-                            ),
-                          ),
-                          if (category.name == current)
-                            Positioned(
-                              right: -2,
-                              top: -2,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: SpendWiseColors.fg,
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(3),
-                                  child: Icon(
-                                    Icons.check_rounded,
-                                    size: 13,
-                                    color: SpendWiseColors.bg,
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
+                      child: Center(
+                        child: CategoryMark(
+                          category.name,
+                          tone: SpendWiseColors.bg,
+                          size: 40,
+                        ),
                       ),
                     ),
                   ),

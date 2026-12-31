@@ -67,9 +67,10 @@ Everything uses `lib/app/motion.dart`: `quick` 160ms, `base` 300ms, `slow`
   be pulled down into the row. Where the two differ, at large text or from a
   scrolled page, it fades.
 - Every sheet rises through `showEntrySheet`.
-- Holding a row opens six categories round the finger (`HoldToFile`), in the
+- Holding a row opens four categories round the finger (`HoldToFile`), in the
   Ledger, on an account and on a category's page alike. Sliding towards one and
-  letting go files it; sliding back leaves it. The one let go on is carried into
+  letting go files it; sliding back leaves it. None of the four is the one it is
+  in: the next stands there, and the others keep their places. The one let go on is carried into
   the row, and only then is it filed. The fan stands over the hand, and
   turns away from a side or the top only as far as it has to.
 - An entry that goes to another category shows it where it stands: the category's

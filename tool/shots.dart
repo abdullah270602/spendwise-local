@@ -756,6 +756,18 @@ void main() {
       await tap(tester, find.byTooltip('Ledger'));
       final rows = find.text('Shell fuel');
       Future<void> hold(double across, Offset slide, String to) async {
+        await tester.scrollUntilVisible(
+          rows,
+          200,
+          scrollable: find
+              .descendant(
+                of: find.byType(LedgerScreen),
+                matching: find.byWidgetPredicate(
+                  (it) => it is Scrollable && it.axis == Axis.vertical,
+                ),
+              )
+              .first,
+        );
         await tester.ensureVisible(rows.first);
         await tester.pumpAndSettle();
         final box = tester.getRect(rows.first);

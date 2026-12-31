@@ -293,14 +293,15 @@ const _never = {
 /// What was offered today. It is worked out once a day, because a thumb learns
 /// where a category is and filing one must not move the next.
 final _today =
-    Expando<({DateTime day, Map<TransactionKind, List<String>> ids})>();
+    Expando<({DateTime day, Map<(TransactionKind, int), List<String>> ids})>();
 
 /// The few categories one of [kind] probably goes to, in the same places all
 /// day long.
 List<CategoryViewData> offeredToday(
   SpendWiseViewModel viewModel,
-  TransactionKind kind,
-) {
+  TransactionKind kind, {
+  int most = 6,
+}) {
   final now = DateTime.now();
   final day = DateTime(now.year, now.month, now.day);
   var today = _today[viewModel];
@@ -308,15 +309,35 @@ List<CategoryViewData> offeredToday(
     _today[viewModel] = today = (day: day, ids: {});
   }
   final known = {for (final it in viewModel.uiCategories) it.id: it};
-  var ids = today.ids[kind];
+  var ids = today.ids[(kind, most)];
   if (ids == null || !ids.every(known.containsKey)) {
-    ids = today.ids[kind] = mostUsedCategories(
+    ids = today.ids[(kind, most)] = mostUsedCategories(
       viewModel.transactions,
       viewModel.uiCategories,
       kind,
+      most: most,
     );
   }
   return [for (final id in ids) known[id]!];
+}
+
+/// The four round a held finger, none of them [current]: the next one stands
+/// in its place, and the others stay where they are.
+List<CategoryViewData> offeredAround(
+  SpendWiseViewModel viewModel,
+  TransactionKind kind,
+  String? current,
+) {
+  final four = offeredToday(viewModel, kind, most: 4);
+  final next = offeredToday(
+    viewModel,
+    kind,
+    most: 5,
+  ).where((it) => four.every((other) => other.id != it.id)).firstOrNull;
+  return [
+    for (final it in four)
+      if (it.name != current) it else ?next,
+  ];
 }
 
 /// With neither a category nor [more], all of them are wanted.
