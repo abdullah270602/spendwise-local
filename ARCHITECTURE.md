@@ -124,7 +124,7 @@ A backup is the ledger itself, copied by `sqlcipher_export` under a key made fro
 
 Restoring builds the new ledger beside the old one, migrates and checks it there, and puts it in place with one rename. If the app dies on the way, the phone has one ledger or the other, whole. It is refused while there is any entry or loan. `LocalLedger.book` is a different object afterwards, which is how anything remembered from the old ledger knows not to write into the new one.
 
-`ledgerSchemaVersion` has to rise with every change to the tables, or an older app won't know that it can't read a newer backup.
+`ledgerSchemaVersion` has to rise with every change to the tables, or an older app won't know that it can't read a newer backup. A new built-in category is a row and not a table, so it doesn't raise it. One the owner had already made under that name is moved onto the fixed id by `_seedCategories`, at every start.
 
 ## Cash
 
@@ -156,7 +156,11 @@ One the owner pays themselves (`byHand`) is read differently. It is told by a la
 
 **Every painter has to notice the ground change.** Each `CustomPainter` mixes in `GroundAware`. A painter only compares what it was given, and none is given a colour, so without this a picture stays dark on a light screen.
 
-**A category keeps its colour.** `CategoryTones` follows the ledger's own order, not a category's place in the list on screen, which moves whenever spending does.
+**A category keeps its colour.** `CategoryTones` follows the ledger's own order, not a category's place in the list on screen, which moves whenever spending does. Dev, Gaming, Gym, Family and Fines became built in later and sort among the owner's own, so no other colour moved.
+
+**Entries are filed from a list in one place.** `askAndFile` (`lib/features/transactions/filing.dart`) asks and files, for one held row or for many. `fileTransactions` changes the category and nothing else, leaves out loans, moves and corrections, and hands back an undo that restores the rows, rules and counts it touched unless they have changed again since. `Choosing` is kept by the shell, because a tab's state goes when the tab is left.
+
+**A category's page on Insights files only what it shows.** `CategoryEntriesScreen` gathers entries by `payeeOf`: the company's mark, or the name a filing rule is kept under. Its figure is the sum of its lines.
 
 **One place for motion.** `lib/app/motion.dart` holds the durations, the curve and the check for reduced motion.
 
