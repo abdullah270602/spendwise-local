@@ -290,7 +290,7 @@ class _CategoryEntriesScreenState extends State<CategoryEntriesScreen> {
             _sum(entries),
             currency: _model.keepsManyCurrencies ? widget.currency : null,
           ),
-          if (_ever || more > 0)
+          if (_ever ? entries.isNotEmpty : more > 0)
             TextButton(
               style: TextButton.styleFrom(
                 padding: EdgeInsets.zero,

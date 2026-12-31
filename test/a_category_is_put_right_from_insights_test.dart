@@ -230,6 +230,27 @@ void main() {
     expect(figure(tester), insights());
   });
 
+  for (final calm in [true, false]) {
+    testWidgets('what is filed closes up${calm ? '' : ', at once if asked'}', (
+      tester,
+    ) async {
+      final gone = pay('Sara Example', 9000);
+      pay('Omar Sample', 700);
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(disableAnimations: !calm);
+      await open(tester);
+      double top() => tester.getTopLeft(find.text('Omar Sample')).dy;
+      final from = top();
+      await app().fileEntries([gone], 'Shopping');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final midway = top();
+      await tester.pumpAndSettle();
+      expect(top(), lessThan(from));
+      expect(midway, calm ? inExclusiveRange(top(), from) : top());
+    });
+  }
+
   testWidgets('one payment of a name can be left out', (tester) async {
     final keep = pay('Corner Laundry', 400), go = pay('Corner Laundry', 500);
     await open(tester);

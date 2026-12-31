@@ -994,6 +994,15 @@ void main() {
         await shot.save('-asked');
         await tap(tester, find.text('Shopping'));
         await shot.save('-filed');
+        final model = tester
+            .widget<CategoryEntriesScreen>(find.byType(CategoryEntriesScreen))
+            .viewModel;
+        await model.uiFileEntries([
+          for (final it in model.transactions)
+            if (it.category == 'Other') it.id,
+        ], 'Shopping');
+        await tester.pumpAndSettle(const Duration(seconds: 1));
+        await shot.save('-empty');
       },
       width: width,
       textScale: textScale,
