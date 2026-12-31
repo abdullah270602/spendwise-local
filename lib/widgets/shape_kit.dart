@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../app/money_words.dart';
 import '../app/motion.dart';
@@ -441,6 +442,7 @@ class RegisterRow extends StatelessWidget {
     this.ownTransfer = false,
     this.quiet = false,
     this.onTap,
+    this.onHold,
     this.pending = false,
     this.mark,
     this.aside,
@@ -461,6 +463,9 @@ class RegisterRow extends StatelessWidget {
   final bool quiet;
   final bool pending;
   final VoidCallback? onTap;
+
+  /// Holding any of it, its figures too, to change its category.
+  final VoidCallback? onHold;
 
   /// A leading sign, in any of the forms the app writes one.
   static const _signs = ['+', '−', '-'];
@@ -569,18 +574,22 @@ class RegisterRow extends StatelessWidget {
             label: aside!.says,
             excludeSemantics: true,
             onTap: asked,
-            child: Pressable(onTap: asked, child: child),
+            child: Pressable(onTap: asked, onLongPress: onHold, child: child),
           );
     Widget row(Widget child) => MergeSemantics(
       child: Semantics(
         label: _semanticLabel,
         button: onTap != null,
+        customSemanticsActions: onHold == null
+            ? null
+            : {const CustomSemanticsAction(label: 'Change category'): onHold!},
         // The row's own Text nodes are dropped rather than merged into the
         // label above them: read out as they are drawn they would shout the
         // metadata in capitals, give the amount without saying which way it
         // went, and say nothing whatsoever about the pending dot.
         child: Pressable(
           onTap: onTap,
+          onLongPress: onHold,
           child: ExcludeSemantics(child: child),
         ),
       ),

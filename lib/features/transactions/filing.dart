@@ -5,6 +5,15 @@ import '../../widgets/category_picker.dart';
 import '../shell/spendwise_view_model.dart';
 import 'entry_sheets.dart';
 
+/// Why [entry] has no category to choose, or null when it has.
+String? whyNotFiled(TransactionViewData entry) => entry.canBeFiled
+    ? null
+    : entry.isLoanMovement
+    ? 'This is part of a loan. The loan decides its category.'
+    : entry.kind == TransactionKind.transfer
+    ? 'A move between your accounts has no category.'
+    : 'A balance correction has no category to choose.';
+
 /// Asks where [entries] belong, files them there and leaves an Undo.
 ///
 /// The one way into this from a held row and from a handful that were chosen.
