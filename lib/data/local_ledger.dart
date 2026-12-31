@@ -4845,6 +4845,144 @@ final class LocalLedger {
     }
   }
 
+  /// Files entries under one category and nothing else: what they are is said,
+  /// not that they are right, so one Review is asking about is still asked
+  /// about. With [learn] their payees file themselves there from now on.
+  ///
+  /// Moves, loans and balance corrections are left out, and so is one that
+  /// went the other way from what the category is for. [filed] is how many
+  /// were changed. [undo] puts back every row, rule and lesson this moved and
+  /// that nobody has moved since.
+  ({int filed, void Function() undo}) fileTransactions(
+    Iterable<String> ids,
+    String categoryId, {
+    bool learn = false,
+  }) {
+    if (const {
+      'lent',
+      'borrowed',
+      'holding',
+      'transfer',
+      'balance-adjustment',
+    }.contains(categoryId)) {
+      throw ArgumentError.value(categoryId, 'categoryId', 'Not one to choose');
+    }
+    final asked = ids.toList(growable: false);
+    final before = _filing();
+    final targets = [
+      for (final row in _db.select(
+        '''
+        SELECT t.id, t.description FROM transactions t, categories c
+        WHERE c.id = ? AND c.kind IN ('both', t.kind)
+          AND t.kind != 'transfer' AND t.debt_id IS NULL
+          AND COALESCE(t.category_id, '') != 'balance-adjustment'
+          AND t.id IN (${List.filled(asked.length, '?').join(',')})
+        ''',
+        [categoryId, ...asked],
+      ))
+        (id: row['id'] as String, name: row['description'] as String? ?? ''),
+    ];
+    runAtomic(() {
+      for (final (:id, :name) in targets) {
+        final rule = learn
+            ? _rememberUserCategoryRule(
+                transactionId: id,
+                categoryId: categoryId,
+                fallbackDescription: name,
+              )
+            : null;
+        _db.execute(
+          'UPDATE transactions SET category = ?, category_id = ?, '
+          'category_rule_id = ?, locked = 1, updated_at = ? WHERE id = ?',
+          [categoryId, categoryId, rule, _now, id],
+        );
+      }
+    });
+    _lastLesson = null;
+    final after = _filing();
+    return (
+      filed: targets.length,
+      undo: () => runAtomic(() => _putFilingBack(before, after)),
+    );
+  }
+
+  static const _filingTables = {
+    'transactions': (
+      key: ['id'],
+      rest: ['category', 'category_id', 'category_rule_id', 'locked'],
+    ),
+    'category_rules': (
+      key: ['id'],
+      rest: [
+        'normalized_match',
+        'category_id',
+        'source',
+        'priority',
+        'created_at',
+        'updated_at',
+      ],
+    ),
+    'category_confirmations': (
+      key: ['normalized_match', 'category_id'],
+      rest: ['seen', 'updated_at'],
+    ),
+  };
+
+  /// Everything that says where entries are filed, by table and key.
+  Map<String, Map<String, List<Object?>>> _filing() => {
+    for (final MapEntry(key: table, value: (:key, :rest))
+        in _filingTables.entries)
+      table: {
+        for (final row in _db.select(
+          'SELECT ${[...key, ...rest].join(',')} FROM $table',
+        ))
+          jsonEncode([for (final it in key) row[it]]): [
+            for (final it in [...key, ...rest]) row[it],
+          ],
+      },
+  };
+
+  void _putFilingBack(
+    Map<String, Map<String, List<Object?>>> before,
+    Map<String, Map<String, List<Object?>>> after,
+  ) {
+    final now = _filing();
+    for (final MapEntry(key: table, value: (:key, :rest))
+        in _filingTables.entries) {
+      bool same(List<Object?>? a, List<Object?>? b) =>
+          jsonEncode(a) == jsonEncode(b);
+      final where = key.map((it) => '$it = ?').join(' AND ');
+      // A rule that was replaced has to go before the one it replaced returns.
+      final changed = [
+        for (final id in {...before[table]!.keys, ...after[table]!.keys})
+          if (!same(before[table]![id], after[table]![id]) &&
+              same(now[table]![id], after[table]![id]))
+            (was: before[table]![id], became: after[table]![id]),
+      ]..sort((a, b) => (a.was == null ? 0 : 1) - (b.was == null ? 0 : 1));
+      for (final (:was, :became) in changed) {
+        if (was == null) {
+          _db.execute(
+            'DELETE FROM $table WHERE $where',
+            became!.take(key.length).toList(),
+          );
+        } else if (became == null) {
+          _db.execute(
+            'INSERT OR IGNORE INTO $table(${[...key, ...rest].join(',')}) '
+            'VALUES (${List.filled(was.length, '?').join(',')})',
+            was,
+          );
+        } else {
+          _db.execute(
+            'UPDATE $table SET ${rest.map((it) => '$it = ?').join(', ')} '
+            'WHERE $where',
+            [...was.skip(key.length), ...was.take(key.length)],
+          );
+        }
+      }
+    }
+    _categoryRulesChanged();
+  }
+
   /// Routes a batch of non-transfer transactions onto one account. Transfers
   /// are skipped: they have two legs, so "which account" is not a single
   /// answer and belongs in the per-transaction editor.

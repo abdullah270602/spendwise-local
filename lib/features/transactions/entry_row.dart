@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/currencies.dart';
 import '../../app/money_words.dart';
 import '../../app/theme.dart';
+import '../../widgets/choosing.dart';
 import '../../widgets/entry_mark.dart';
 import '../../widgets/entry_seat.dart';
 import '../../widgets/shape_kit.dart';
@@ -10,6 +11,7 @@ import '../../widgets/waiting_line.dart';
 import '../shell/spendwise_view_model.dart';
 import 'cost_sheet.dart';
 import 'entry_flight.dart';
+import 'filing.dart' show whyNotFiled;
 
 /// An entry as a row of a list, its money written the same way in all of them.
 ///
@@ -29,6 +31,8 @@ class EntryRow extends StatelessWidget {
     this.account,
     this.quiet = false,
     this.onOpen,
+    this.onHold,
+    this.choosing,
   });
 
   final SpendWiseViewModel viewModel;
@@ -52,11 +56,21 @@ class EntryRow extends StatelessWidget {
   /// Told before the entry opens.
   final VoidCallback? onOpen;
 
+  /// Holding it, where a list lets its category be changed that way.
+  final VoidCallback? onHold;
+
+  /// Where several can be chosen: while they are, touching it marks it.
+  final Choosing? choosing;
+
   @override
   Widget build(BuildContext context) {
     final own = entry.kind == TransactionKind.transfer;
     final (:amount, :aside, :waiting) = _money(context);
-    return EntrySeat(
+    final face = marks?.of(
+      entry,
+      own ? SpendWiseColors.mine : tone ?? SpendWiseColors.dim,
+    );
+    final row = EntrySeat(
       id: entry.id,
       child: RegisterRow(
         name: name ?? entry.title,
@@ -74,13 +88,22 @@ class EntryRow extends StatelessWidget {
         // One that is waiting already says so, and asks for more than a yes.
         pending: !entry.isReviewed && !waiting,
         aside: aside,
-        mark: marks?.of(
-          entry,
-          own ? SpendWiseColors.mine : tone ?? SpendWiseColors.dim,
-        ),
+        mark: face == null || choosing == null
+            ? face
+            : Ticked(choosing: choosing!, id: entry.id, child: face),
         onTap: () => openEntry(context, viewModel, entry, before: onOpen),
+        onHold: onHold,
       ),
     );
+    return choosing == null
+        ? row
+        : Choosable(
+            choosing: choosing!,
+            id: entry.id,
+            kind: entry.kind,
+            why: whyNotFiled(entry),
+            child: row,
+          );
   }
 
   ({String amount, RowAside? aside, bool waiting}) _money(
