@@ -93,11 +93,8 @@ void main() {
       );
       final toggle = tester.getCenter(find.byType(CurrencyToggle));
       final title = tester.getCenter(find.text('This month'));
-      expect(
-        toggle.dy > title.dy + 20,
-        text > 1.3,
-        reason: 'a line of its own',
-      );
+      // Beside the name there are arrows now, and no room for both.
+      expect(toggle.dy, greaterThan(title.dy + 20));
       for (final code in ['PKR', 'USD', 'SAR', 'PKR']) {
         await tester.tap(
           find.descendant(

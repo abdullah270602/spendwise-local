@@ -28,6 +28,7 @@ class InsightsSectionsScreen extends StatefulWidget {
     required this.viewModel,
     required this.currency,
     required this.resolution,
+    this.dates,
   });
 
   final SpendWiseViewModel viewModel;
@@ -36,6 +37,7 @@ class InsightsSectionsScreen extends StatefulWidget {
   /// The period the screen is currently reading, so every preview below is a
   /// picture of the same month the reader just came from.
   final AnalyticsResolution resolution;
+  final DateSpan? dates;
 
   @override
   State<InsightsSectionsScreen> createState() => _InsightsSectionsScreenState();
@@ -58,6 +60,7 @@ class _InsightsSectionsScreenState extends State<InsightsSectionsScreen> {
       transactions: viewModel.transactions,
       currency: widget.currency,
       resolution: widget.resolution,
+      dates: widget.dates,
     );
     final tones = viewModel.tonesFor(
       analytics.categories.map((item) => item.category),

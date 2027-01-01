@@ -43,7 +43,7 @@ void main() {
 
     await tester.tap(find.text('This month'));
     await tester.pumpAndSettle();
-    expect(find.text('How far back Insights looks'), findsOneWidget);
+    expect(find.text('Choose a period'), findsOneWidget);
     await tester.tap(find.text('This week'));
     await tester.pumpAndSettle();
     await tester.pageBack();

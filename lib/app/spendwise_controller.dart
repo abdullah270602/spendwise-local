@@ -1390,6 +1390,8 @@ final class SpendWiseController extends ChangeNotifier
     final accountOf = <String, String?>{
       for (final item in _snapshot.transactions) item.id: item.accountId,
     };
+    final names = {for (final item in accounts) item.id: item.name};
+    final moves = _ledger.debtMoves();
     return _debtsCache = _ledger
         .debts()
         .map(
@@ -1417,6 +1419,20 @@ final class SpendWiseController extends ChangeNotifier
             closedAt: item.closedAt?.toLocal(),
             isTotal: item.isTotal,
             handNet: MoneyViewData(item.handNetMinor, currency: item.currency),
+            moves: [
+              for (final move in moves[item.id] ?? const <DebtMove>[])
+                (
+                  at: move.at.toLocal(),
+                  amount: MoneyViewData(
+                    move.amountMinor,
+                    currency: item.currency,
+                  ),
+                  wentToThem: move.wentToThem,
+                  began: move.began,
+                  account: names[accountOf[move.transactionId]],
+                  byHand: move.byHand,
+                ),
+            ],
           ),
         )
         .toList(growable: false);

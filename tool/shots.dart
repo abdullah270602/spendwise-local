@@ -34,6 +34,7 @@ import 'package:spendwise/features/accounts/wallet/wallet_kit.dart';
 import 'package:spendwise/features/dashboard/coins/coin_kit.dart';
 import 'package:spendwise/features/help/help_screen.dart';
 import 'package:spendwise/features/insights/category_entries_screen.dart';
+import 'package:spendwise/features/debts/debt_sheets.dart' as debt_sheets;
 import 'package:spendwise/features/insights/day_columns.dart';
 import 'package:spendwise/features/onboarding/onboarding_screen.dart';
 import 'package:spendwise/features/reports/report_screen.dart';
@@ -1126,6 +1127,92 @@ void main() {
     );
   }
   insights('week', prefs: {'insights_period': 'thisWeek'});
+  for (final (name, scale) in [('dates', 1.0), ('dates-large', 2.0)]) {
+    insights(
+      name,
+      textScale: scale,
+      then: (tester, shot) async {
+        await tap(tester, find.byTooltip('Earlier'));
+        await shot.save('-month');
+        await tap(tester, find.byIcon(Icons.expand_more_rounded).first);
+        await shot.save('-chooser');
+        await tester.scrollUntilVisible(
+          find.text('Pick two dates'),
+          120,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.pumpAndSettle();
+        await shot.save('-chooser-down');
+        await _tapText(tester, 'Pick two dates');
+        await shot.save('-calendar');
+        await tester.tap(find.text('3').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('12').first);
+        await tester.pumpAndSettle();
+        await shot.save('-picked');
+        await tester.tap(find.text('Show'));
+        await tester.pumpAndSettle();
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+      },
+    );
+  }
+
+  /// Money held for somebody, handed on a part at a time.
+  for (final (name, scale) in [('held-for', 1.0), ('held-for-large', 2.0)]) {
+    shot(
+      name,
+      (tester, shot) async {
+        await _tapText(tester, 'Open');
+        await shot.save();
+        await tap(tester, find.byTooltip('Share with them'));
+        await shot.save('-message');
+      },
+      textScale: scale,
+      fresh: (ledger) {
+        final bank = ledger.addAccount(
+          name: 'Meezan Current',
+          type: AccountType.bank,
+          openingBalanceMinor: 50000000,
+        );
+        String add(domain.TransactionKind kind, int major, int days) =>
+            ledger.addManualTransaction(
+              kind: kind,
+              amountMinor: major * 100,
+              occurredAt: DateTime.now().subtract(Duration(days: days)),
+              accountId: bank,
+              description: 'Sample Friend',
+            );
+        final debt = ledger.openDebt(
+          transactionId: add(domain.TransactionKind.income, 50000, 40),
+          kind: DebtKind.holding,
+          counterparty: 'Sample Friend',
+        );
+        for (final (major, days) in [(12000, 31), (8000, 12)]) {
+          ledger.settleDebt(
+            debtId: debt.id,
+            amountMinor: major * 100,
+            transactionId: add(domain.TransactionKind.expense, major, days),
+          );
+        }
+        ledger.settleDebt(debtId: debt.id, amountMinor: 500000);
+      },
+      home: (model) => Scaffold(
+        body: Center(
+          child: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => debt_sheets.openDebt(
+                context,
+                viewModel: model,
+                debt: model.debts.single,
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
   insights('months', prefs: {'insights_period': 'months'});
   insights('changed', prefs: {'insights_change': 'amounts'});
   insights('dial', prefs: {'insights_share': 'chronograph'});
@@ -1794,6 +1881,10 @@ void main() {
       transaction: model.transactions.firstWhere(which),
     );
 
+    money('insights', (tester, shot) async {
+      await tap(tester, find.byTooltip('Insights'));
+      await shot.save();
+    });
     money('ledger', (tester, shot) async {
       await tap(tester, find.byTooltip('Ledger'));
       await shot.save();

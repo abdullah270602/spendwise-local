@@ -544,6 +544,10 @@ abstract final class SpendWiseTheme {
         dragHandleColor: SpendWiseColors.edge,
         modalBarrierColor: _shade,
       ),
+      // The days between two picked ones, with their numbers still to be read.
+      datePickerTheme: DatePickerThemeData(
+        rangeSelectionBackgroundColor: SpendWiseColors.fg.withValues(alpha: .1),
+      ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: SpendWiseColors.fg,
         contentTextStyle: TextStyle(

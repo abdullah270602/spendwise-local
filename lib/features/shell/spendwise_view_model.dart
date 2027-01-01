@@ -395,6 +395,7 @@ class DebtViewData {
     this.closedAt,
     this.isTotal = false,
     this.handNet = const MoneyViewData(0),
+    this.moves = const [],
   });
 
   final String id;
@@ -402,6 +403,9 @@ class DebtViewData {
   /// Whether this is one running total for a person, which money goes into
   /// both ways and which can cross nothing, and not a single loan.
   final bool isTotal;
+
+  /// Everything that moved on it, oldest first, beginning with the loan.
+  final List<DebtMoveViewData> moves;
 
   /// On a total, what was recorded by hand: positive went to them.
   final MoneyViewData handNet;
@@ -444,6 +448,21 @@ class DebtViewData {
 
   bool get isPartlyPaid => settled.minorUnits > 0 && outstanding.minorUnits > 0;
 }
+
+/// One amount that moved on a loan, and where it came from or went.
+typedef DebtMoveViewData = ({
+  DateTime at,
+  MoneyViewData amount,
+  bool wentToThem,
+
+  /// What the loan started with, and not something since.
+  bool began,
+
+  /// The account it moved through. Null for cash, and for an entry that is
+  /// gone.
+  String? account,
+  bool byHand,
+});
 
 /// A category the user can file a transaction under. System categories are
 /// the ones the classifier knows by name; the rest the user added.

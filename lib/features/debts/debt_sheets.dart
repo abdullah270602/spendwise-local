@@ -13,6 +13,7 @@ import '../transactions/entry_parts.dart';
 import '../transactions/entry_sheets.dart';
 import 'debt_matching.dart';
 import 'loan_share.dart';
+import 'loan_story.dart';
 
 export 'loan_share.dart' show toneForDebtKind;
 
@@ -369,6 +370,20 @@ class _DebtSheetState extends State<_DebtSheet> {
     final note = current.note ?? '';
     return EntrySheet(
       title: current.counterparty,
+      action: current.moves.isEmpty
+          ? null
+          : Transform.translate(
+              offset: const Offset(13, 0),
+              child: IconButton(
+                tooltip: 'Share with them',
+                onPressed: () => shareLoan(context, current),
+                icon: Icon(
+                  Icons.share_outlined,
+                  size: 21,
+                  color: SpendWiseColors.dim,
+                ),
+              ),
+            ),
       detail: switch (current.kind) {
         DebtKind.lent => 'Owes you, since ${_day(current.openedAt)}',
         DebtKind.borrowed => 'You owe them, since ${_day(current.openedAt)}',
@@ -398,6 +413,7 @@ class _DebtSheetState extends State<_DebtSheet> {
             style: SpendWiseType.body.copyWith(color: SpendWiseColors.fg),
           ),
         ],
+        LoanStory(viewModel: widget.viewModel, debt: current),
         _MatchingEntries(viewModel: widget.viewModel, debt: current),
         const SizedBox(height: 14),
         // A total goes both ways, so it is no one kind.

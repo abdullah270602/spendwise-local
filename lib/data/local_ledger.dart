@@ -119,6 +119,31 @@ final class UnparsedSourceSummary {
 /// One captured notification, exactly as it arrived. Review can summarise
 /// alerts into rules, but the user must always be able to read the raw text
 /// SpendWise made its decision from.
+/// One amount that moved on a loan: what it began with, or something since.
+final class DebtMove {
+  const DebtMove({
+    required this.at,
+    required this.amountMinor,
+    required this.wentToThem,
+    required this.began,
+    required this.byHand,
+    this.transactionId,
+  });
+
+  /// When the money moved, which for an entry is the entry's own date and not
+  /// the day it was attached.
+  final DateTime at;
+  final int amountMinor;
+  final bool wentToThem;
+  final bool began;
+
+  /// Typed in as an amount, for cash, with no entry behind it.
+  final bool byHand;
+
+  /// The entry, while it is still there.
+  final String? transactionId;
+}
+
 /// Money that left but is still yours, or arrived but is not.
 ///
 /// A loan is the one thing a ledger built on bank alerts cannot see: the alert
@@ -2750,29 +2775,74 @@ final class LocalLedger {
   /// new figure; deleted or taken out, it is nothing until it is back.
   Map<String, ({int out, int back, int hand, DateTime last})> _totals() {
     final result = <String, ({int out, int back, int hand, DateTime last})>{};
+    for (final (debtId: id, total: _, :recordedAt, :move) in _moves(
+      totalsOnly: true,
+    )) {
+      final minor = move.amountMinor;
+      final went = move.wentToThem;
+      final so = result[id] ?? (out: 0, back: 0, hand: 0, last: recordedAt);
+      result[id] = (
+        out: so.out + (went ? minor : 0),
+        back: so.back + (went ? 0 : minor),
+        hand: so.hand + (move.byHand ? (went ? minor : -minor) : 0),
+        last: recordedAt.isAfter(so.last) ? recordedAt : so.last,
+      );
+    }
+    return result;
+  }
+
+  /// Everything that moved on every loan, by debt, oldest first: what it began
+  /// with and each amount since. What they add up to is what [debts] says.
+  Map<String, List<DebtMove>> debtMoves() {
+    final result = <String, List<DebtMove>>{};
+    for (final it in _moves()) {
+      (result[it.debtId] ??= []).add(it.move);
+    }
+    for (final moves in result.values) {
+      // What it began with stays first among what happened at one moment.
+      final order = {for (final (i, move) in moves.indexed) move: i};
+      moves.sort((a, b) {
+        final by = a.at.compareTo(b.at);
+        return by != 0 ? by : order[a]!.compareTo(order[b]!);
+      });
+    }
+    return result;
+  }
+
+  List<({String debtId, bool total, DateTime recordedAt, DebtMove move})>
+  _moves({bool totalsOnly = false}) {
+    DateTime time(Object? value) =>
+        DateTime.fromMillisecondsSinceEpoch(value as int, isUtc: true);
+    final result =
+        <({String debtId, bool total, DateTime recordedAt, DebtMove move})>[];
     for (final row in _db.select('''
       SELECT part.*, t.kind, t.amount_minor AS entry_minor,
         t.currency AS entry_currency, t.other_amount_minor, t.other_currency,
+        t.occurred_at AS entry_at,
         t.id IS NOT NULL AND t.deleted_at IS NULL
-          AND t.debt_id = part.debt_id AS live
+          AND t.debt_id = part.debt_id AS live,
+        part.debt_id IN (
+          SELECT debt_id FROM debt_settlements WHERE went_out IS NOT NULL
+        ) AS total
       FROM (
         SELECT d.id AS debt_id, d.currency, d.principal_minor AS amount_minor,
           d.opened_at AS at, d.opening_transaction_id AS transaction_id,
-          d.direction = 'lent' AS went, 1 AS fixed
+          d.direction = 'lent' AS went, 1 AS fixed, 1 AS began
         FROM debts d
         UNION ALL
         SELECT s.debt_id, d.currency, s.amount_minor, s.settled_at,
           s.transaction_id, COALESCE(s.went_out % 2, d.direction != 'lent'),
-          COALESCE(s.went_out > 1, 1)
+          COALESCE(s.went_out > 1, 1), 0
         FROM debt_settlements s JOIN debts d ON d.id = s.debt_id
       ) part
       LEFT JOIN transactions t ON t.id = part.transaction_id
-      WHERE part.debt_id IN (
-        SELECT debt_id FROM debt_settlements WHERE went_out IS NOT NULL
-      )
+      ORDER BY part.began DESC, part.at
       ''')) {
+      final total = row['total'] == 1;
+      if (totalsOnly && !total) continue;
       final byHand = row['transaction_id'] == null;
-      if (!byHand && row['live'] != 1) continue;
+      final live = row['live'] == 1;
+      if (total && !byHand && !live) continue;
       final currency = row['currency'];
       var minor = row['amount_minor'] as int;
       // What an ordinary loan recorded stays as it recorded it.
@@ -2783,19 +2853,19 @@ final class LocalLedger {
           minor = (row['other_amount_minor'] as int).abs();
         }
       }
-      final went = row['went'] == 1;
-      final id = row['debt_id'] as String;
-      final at = DateTime.fromMillisecondsSinceEpoch(
-        row['at'] as int,
-        isUtc: true,
-      );
-      final so = result[id] ?? (out: 0, back: 0, hand: 0, last: at);
-      result[id] = (
-        out: so.out + (went ? minor : 0),
-        back: so.back + (went ? 0 : minor),
-        hand: so.hand + (byHand ? (went ? minor : -minor) : 0),
-        last: at.isAfter(so.last) ? at : so.last,
-      );
+      result.add((
+        debtId: row['debt_id'] as String,
+        total: total,
+        recordedAt: time(row['at']),
+        move: DebtMove(
+          at: time(live ? row['entry_at'] : row['at']),
+          amountMinor: minor,
+          wentToThem: row['went'] == 1,
+          began: row['began'] == 1,
+          byHand: byHand,
+          transactionId: live ? row['transaction_id'] as String : null,
+        ),
+      ));
     }
     return result;
   }

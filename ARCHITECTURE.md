@@ -116,6 +116,8 @@ Held money is stored as a borrowing with a flag, not as a third direction. A thi
 
 **A running total is a loan that amounts have been joined to.** There is no new table: once any row of `debt_settlements` says which way it went (`went_out`), the loan is a total, and both sides are added up from its rows each time. It can cross zero and turn from money owed to the owner into money they owe, which is what a committee does. A joined entry leaves spending and income like any other loan entry. Loans stay apart until the owner joins them, and held money can't be joined.
 
+**What happened on a loan is read, not stored.** `LocalLedger.debtMoves` lists the amount it began with and everything since, each on the date of its entry, from the same query the totals are added up from, so the list always comes to what is left. `loanMessage` turns it into text for the other person and takes nothing else: no account, no bank and no note.
+
 Changing an entry's date also moves the opening date of a loan it opened.
 
 ## Backup

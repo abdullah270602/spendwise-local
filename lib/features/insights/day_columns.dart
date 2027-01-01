@@ -44,13 +44,11 @@ class DayColumns extends StatefulWidget {
 }
 
 /// The bucket in words: "Tue 9 Dec", "March 2026", "2024".
-String bucketName(AnalyticsResolution resolution, DateTime start) =>
-    switch (resolution) {
-      AnalyticsResolution.thisWeek ||
-      AnalyticsResolution.thisMonth => dayName(start),
-      AnalyticsResolution.months =>
-        '${dayName(start).split(' ').last} ${start.year}',
-      AnalyticsResolution.years => '${start.year}',
+String bucketName(SpendingAnalytics analytics, DateTime start) =>
+    switch (analytics.cadence) {
+      'day' => dayName(start),
+      'month' => '${dayName(start).split(' ').last} ${start.year}',
+      _ => '${start.year}',
     };
 
 class _DayColumnsState extends State<DayColumns> with TickerProviderStateMixin {
@@ -170,7 +168,7 @@ class _DayColumnsState extends State<DayColumns> with TickerProviderStateMixin {
       return 'All of it, ${_said(widget.analytics.totalSpendingMinor)} spent';
     }
     final bucket = widget.analytics.buckets[math.max(0, index)];
-    return '${bucketName(widget.analytics.resolution, bucket.start)}, '
+    return '${bucketName(widget.analytics, bucket.start)}, '
         '${_said(bucket.spendingMinor)} spent';
   }
 
@@ -203,16 +201,17 @@ class _DayColumnsState extends State<DayColumns> with TickerProviderStateMixin {
               focus: _count - 1 - _focus,
               hold: _hold.value,
               reach: reach,
-              first: switch (analytics.resolution) {
-                AnalyticsResolution.thisWeek || AnalyticsResolution.thisMonth =>
-                  dayName(analytics.buckets.first.start),
-                final other => bucketName(other, analytics.buckets.first.start),
-              },
+              running: analytics.running,
+              first: bucketName(analytics, analytics.buckets.first.start),
               last: switch (analytics.resolution) {
                 AnalyticsResolution.thisWeek ||
                 AnalyticsResolution.thisMonth => 'Today',
                 AnalyticsResolution.months => 'This month',
                 AnalyticsResolution.years => 'This year',
+                AnalyticsResolution.dates =>
+                  analytics.running && analytics.cadence == 'day'
+                      ? 'Today'
+                      : bucketName(analytics, analytics.buckets.last.start),
               },
               label: label,
               scaler: scaler,
@@ -296,6 +295,7 @@ class _ColumnsPainter extends CustomPainter with GroundAware {
     required this.focus,
     required this.hold,
     required this.reach,
+    required this.running,
     required this.first,
     required this.last,
     required this.label,
@@ -313,6 +313,9 @@ class _ColumnsPainter extends CustomPainter with GroundAware {
   final int focus;
   final double hold;
   final double reach;
+
+  /// Whether the last column is now, which stands out from what is over.
+  final bool running;
   final String first;
   final String last;
   final TextStyle label;
@@ -339,7 +342,7 @@ class _ColumnsPainter extends CustomPainter with GroundAware {
       final column = columns[i];
       final wide = (column.pitch * size.width * .6).clamp(1.5, 20.0);
       final center = column.x * size.width;
-      final rest = i == 0 ? 1.0 : .7;
+      final rest = i == 0 || !running ? 1.0 : .7;
       final presence =
           (i == focus ? rest + (1 - rest) * hold : rest * (1 - .6 * hold)) *
           column.there;

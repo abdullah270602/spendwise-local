@@ -1,6 +1,6 @@
 # SpendWise project handoff
 
-Last updated: 2026-12-31
+Last updated: 2027-01-01
 
 ## Current release
 
@@ -22,6 +22,16 @@ Last updated: 2026-12-31
   the rule and the reason; do not reintroduce a versioned asset name.
 - The owner's Pixel 9 is upgraded in place from the same APK as the release,
   with `adb install -r`.
+
+## On a branch, not released
+
+- Insights reads any month or any two dates (`AnalyticsResolution.dates` with a
+  `DateSpan`). Up to 62 days are drawn as days and anything longer as months. A
+  month is measured against the month before it, other dates against as many
+  days before them. Picked dates are not remembered. The arrows are
+  `stepPeriod`.
+- A loan lists what happened on it and can be shared as text. Nothing new is
+  stored: no table or column changed.
 
 ## Several currencies, since `0.11.0`
 

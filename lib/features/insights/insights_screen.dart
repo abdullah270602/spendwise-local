@@ -6,6 +6,7 @@ import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../widgets/currency_kit.dart';
 import '../../widgets/glaze_kit.dart';
+import '../../widgets/month_grid.dart';
 import '../../widgets/shape_kit.dart';
 import '../capture/capture_state.dart';
 import '../reports/report_screen.dart';
@@ -42,7 +43,13 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   /// Remembered, like every other choice about how a screen is drawn.
   late AnalyticsResolution resolution;
+
+  /// The dates somebody picked. Not remembered: a month looked up once is not
+  /// where Insights should open next week.
+  DateSpan? dates;
   String? category;
+
+  InsightsPeriod get _period => (resolution: resolution, dates: dates);
 
   /// The currency being read, once another than the leading one was asked for.
   /// Never kept, as on Home.
@@ -77,17 +84,22 @@ class _InsightsScreenState extends State<InsightsScreen> {
   /// silently reinterpret somebody's saved choice as a different period.
   static AnalyticsResolution _resolutionFromId(String? id) {
     for (final value in AnalyticsResolution.values) {
-      if (value.name == id) return value;
+      if (value.name == id && value != AnalyticsResolution.dates) return value;
     }
     return AnalyticsResolution.thisMonth;
   }
 
-  void _chooseResolution(AnalyticsResolution value) {
+  void _choosePeriod(InsightsPeriod value) {
     setState(() {
-      resolution = value;
+      resolution = value.resolution;
+      dates = value.dates;
       _held = null;
     });
-    widget.viewModel.uiSetViewPreference(InsightsPreference.period, value.name);
+    if (value.dates != null) return;
+    widget.viewModel.uiSetViewPreference(
+      InsightsPreference.period,
+      value.resolution.name,
+    );
   }
 
   /// What was being asked was asked of the other one.
@@ -175,41 +187,69 @@ class _InsightsScreenState extends State<InsightsScreen> {
   /// The two things everything below is a figure of: how long, and in what.
   Widget _head(BuildContext context) {
     final viewModel = widget.viewModel;
-    final title = _PeriodTitle(
-      label: resolution.shortLabel,
-      onTap: () => _open(
-        InsightsPeriodScreen(
-          viewModel: viewModel,
-          currency: _currency,
-          selected: resolution,
-          onSelected: _chooseResolution,
+    final earliest = firstEntryOf(viewModel);
+    final back = stepPeriod(_period, back: true);
+    final on = stepPeriod(_period, back: false);
+    final title = Row(
+      children: [
+        Expanded(
+          child: _PeriodTitle(
+            label: _period.label,
+            onTap: () => _open(
+              InsightsPeriodScreen(
+                viewModel: viewModel,
+                currency: _currency,
+                selected: _period,
+                onSelected: _choosePeriod,
+              ),
+            ),
+          ),
         ),
-      ),
+        // A year is looked at whole, so only what steps has these.
+        if (viewModel.transactions.isNotEmpty && (back ?? on) != null) ...[
+          StepArrow(
+            icon: Icons.chevron_left_rounded,
+            tooltip: 'Earlier',
+            onPressed: back == null || _isBefore(back, earliest)
+                ? null
+                : () => _choosePeriod(back),
+          ),
+          // Lined up with the edge of everything under it.
+          Transform.translate(
+            offset: const Offset(13, 0),
+            child: StepArrow(
+              icon: Icons.chevron_right_rounded,
+              tooltip: 'Later',
+              onPressed: on == null ? null : () => _choosePeriod(on),
+            ),
+          ),
+        ],
+      ],
     );
     if (!viewModel.keepsManyCurrencies || viewModel.transactions.isEmpty) {
       return title;
     }
     final stacked =
         typeStacks(context) || MediaQuery.sizeOf(context).width < 360;
-    final toggle = CurrencyToggle(
-      selected: _currency,
-      among: viewModel.currencies,
-      onSelected: _turn,
-      wide: stacked,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        title,
+        Align(
+          alignment: Alignment.centerLeft,
+          child: CurrencyToggle(
+            selected: _currency,
+            among: viewModel.currencies,
+            onSelected: _turn,
+            wide: stacked,
+          ),
+        ),
+      ],
     );
-    return stacked
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [title, toggle],
-          )
-        : Row(
-            children: [
-              Expanded(child: title),
-              const SizedBox(width: 12),
-              toggle,
-            ],
-          );
   }
+
+  static bool _isBefore(InsightsPeriod period, DateTime earliest) =>
+      period.dates != null && period.dates!.last.isBefore(earliest);
 
   List<Widget> _sections(BuildContext context) {
     final viewModel = widget.viewModel;
@@ -223,6 +263,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
       transactions: viewModel.transactions,
       currency: currency,
       resolution: resolution,
+      dates: dates,
       category: category,
     );
     // Keyed to the ledger's own order, so a category holds one colour from
@@ -347,6 +388,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
               currency: currency,
               category: category!,
               resolution: resolution,
+              dates: dates,
               tone: tones.of(category!),
             ),
           ),
@@ -375,7 +417,15 @@ class _InsightsScreenState extends State<InsightsScreen> {
       // well as in Settings.
       _Link(
         label: 'Save this as a report',
-        onTap: () => _open(ReportScreen(viewModel: viewModel)),
+        onTap: () => _open(
+          ReportScreen(
+            viewModel: viewModel,
+            dates: switch (dates) {
+              null => null,
+              final it => DateTimeRange(start: it.first, end: it.last),
+            },
+          ),
+        ),
       ),
       _Link(
         label: 'Change what Insights shows',
@@ -384,6 +434,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
             viewModel: viewModel,
             currency: currency,
             resolution: resolution,
+            dates: dates,
           ),
         ),
       ),
@@ -424,7 +475,7 @@ class _PeriodTitle extends StatelessWidget {
     alignment: Alignment.centerLeft,
     child: Semantics(
       button: true,
-      label: 'Period: $label. Choose how far back Insights looks',
+      label: 'Period: $label. Choose another',
       excludeSemantics: true,
       child: Pressable(
         onTap: onTap,
@@ -432,24 +483,23 @@ class _PeriodTitle extends StatelessWidget {
           constraints: const BoxConstraints(
             minHeight: kMinInteractiveDimension,
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: SpendWiseType.lead,
+          // Shrinks before it is cut: a month with its year missing is
+          // another month.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(label, maxLines: 1, style: SpendWiseType.lead),
+                const SizedBox(width: 3),
+                Icon(
+                  Icons.expand_more_rounded,
+                  size: 18,
+                  color: SpendWiseColors.dim,
                 ),
-              ),
-              const SizedBox(width: 3),
-              Icon(
-                Icons.expand_more_rounded,
-                size: 18,
-                color: SpendWiseColors.dim,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -477,9 +527,7 @@ class _Answer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bucket = held == null ? null : analytics.buckets[held!];
-    final on = bucket == null
-        ? null
-        : bucketName(analytics.resolution, bucket.start);
+    final on = bucket == null ? null : bucketName(analytics, bucket.start);
     final comparison = _comparison();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -519,7 +567,7 @@ class _Answer extends StatelessWidget {
     if (!analytics.comparable || analytics.previousSpendingMinor == 0) {
       return null;
     }
-    final before = analytics.resolution.before;
+    final before = analytics.before;
     final by = analytics.totalSpendingMinor - analytics.previousSpendingMinor;
     if (by == 0) return 'The same as $before.';
     return '${amountInWords(by, marked)} ${by < 0 ? 'less' : 'more'} '

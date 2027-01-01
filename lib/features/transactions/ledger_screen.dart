@@ -13,6 +13,7 @@ import '../../widgets/choosing.dart';
 import '../../widgets/currency_kit.dart';
 import '../../widgets/entry_mark.dart';
 import '../../widgets/glaze_kit.dart';
+import '../../widgets/month_grid.dart';
 import '../../widgets/shape_kit.dart';
 import '../capture/capture_state.dart';
 import '../shell/spendwise_view_model.dart';
@@ -313,12 +314,12 @@ class _LedgerScreenState extends State<LedgerScreen> {
                     children: [
                       Expanded(child: _title(context)),
                       if (scoped) ...[
-                        _Action(
+                        StepArrow(
                           icon: Icons.chevron_left_rounded,
                           tooltip: 'Previous month',
                           onPressed: () => _stepMonth(-1),
                         ),
-                        _Action(
+                        StepArrow(
                           icon: Icons.chevron_right_rounded,
                           tooltip: 'Next month',
                           onPressed: _atCurrentMonth
@@ -326,7 +327,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
                               : () => _stepMonth(1),
                         ),
                       ],
-                      _Action(
+                      StepArrow(
                         icon: Icons.search_rounded,
                         tooltip: 'Search the ledger',
                         onPressed: () => setState(() => searching = true),
@@ -335,7 +336,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
                   ),
           ),
         ),
-        _Action(
+        StepArrow(
           icon: Icons.tune_rounded,
           tooltip: 'Filter the ledger',
           active: filter != noFilter,
@@ -896,42 +897,6 @@ class _LedgerScreenState extends State<LedgerScreen> {
     );
     if (picked != null && mounted) _change(() => filter = picked);
   }
-}
-
-class _Action extends StatelessWidget {
-  const _Action({
-    required this.icon,
-    required this.tooltip,
-    required this.onPressed,
-    this.active = false,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback? onPressed;
-  final bool active;
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-    onPressed: onPressed,
-    tooltip: tooltip,
-    // Packed side by side, where a small target costs the wrong month.
-    constraints: const BoxConstraints(
-      minWidth: kMinInteractiveDimension,
-      minHeight: kMinInteractiveDimension,
-    ),
-    icon: Icon(
-      icon,
-      size: 21,
-      // The month after this one is not there to be stepped to. Its place is
-      // kept, so that the arrow before it never moves under the thumb.
-      color: onPressed == null
-          ? Colors.transparent
-          : active
-          ? SpendWiseColors.fg
-          : SpendWiseColors.dim,
-    ),
-  );
 }
 
 /// One thing narrowing the ledger. The whole of it is the way to stop it.

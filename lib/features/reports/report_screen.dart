@@ -23,9 +23,12 @@ import 'spending_report.dart';
 /// render it, which is the only way a report is consistent with the rest of
 /// the app's promise.
 class ReportScreen extends StatefulWidget {
-  const ReportScreen({super.key, required this.viewModel});
+  const ReportScreen({super.key, required this.viewModel, this.dates});
 
   final SpendWiseViewModel viewModel;
+
+  /// The dates to open on, where the screen this came from was on some.
+  final DateTimeRange? dates;
 
   @override
   State<ReportScreen> createState() => _ReportScreenState();
@@ -34,9 +37,11 @@ class ReportScreen extends StatefulWidget {
 class _ReportScreenState extends State<ReportScreen> {
   static const _templateKey = 'report_template';
 
-  ReportRange range = ReportRange.thisMonth;
+  late ReportRange range = custom == null
+      ? ReportRange.thisMonth
+      : ReportRange.custom;
   late ReportTemplate template;
-  DateTimeRange? custom;
+  late DateTimeRange? custom = widget.dates;
   bool working = false;
 
   @override

@@ -34,11 +34,15 @@ class EntrySheet extends StatelessWidget {
     required this.title,
     required this.children,
     this.detail,
+    this.action,
   });
 
   final String title;
   final String? detail;
   final List<Widget> children;
+
+  /// Something to do with the whole of it, across from its name.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
@@ -54,7 +58,15 @@ class EntrySheet extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: SpendWiseType.title),
+        if (action case final action?)
+          Row(
+            children: [
+              Expanded(child: Text(title, style: SpendWiseType.title)),
+              action,
+            ],
+          )
+        else
+          Text(title, style: SpendWiseType.title),
         if (detail case final line?) ...[
           const SizedBox(height: 6),
           Text(line, style: SpendWiseType.body),

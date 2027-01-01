@@ -164,6 +164,7 @@ class MainActivity : FlutterFragmentActivity() {
     private fun handleDocumentMethod(call: MethodCall, result: MethodChannel.Result) {
         val path = call.argument<String>("path")
         when {
+            call.method == "send" -> sendText(call.argument<String>("text"), result)
             call.method != "save" -> result.notImplemented()
             path == null || pendingSave != null ->
                 result.error("document_error", "A file is already being saved.", null)
@@ -176,6 +177,25 @@ class MainActivity : FlutterFragmentActivity() {
                     result.error("document_error", "This phone has no file picker.", null)
                 }
             }
+        }
+    }
+
+    /// Android's own sheet of apps, without this one: text sent to SpendWise
+    /// is read as something to add.
+    private fun sendText(text: String?, result: MethodChannel.Result) {
+        if (text.isNullOrBlank()) {
+            return result.error("document_error", "There is nothing to send.", null)
+        }
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        val chooser = Intent.createChooser(send, null).putExtra(
+            Intent.EXTRA_EXCLUDE_COMPONENTS,
+            arrayOf(ComponentName(this, IncomingActivity::class.java)),
+        )
+        try {
+            startActivity(chooser)
+            result.success(null)
+        } catch (error: Exception) {
+            result.error("document_error", "No app here can take it.", null)
         }
     }
 

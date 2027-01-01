@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../app/category_tones.dart';
 import '../../app/currencies.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
 import '../../widgets/glaze_kit.dart';
+import '../../widgets/month_grid.dart';
 import '../../widgets/shape_kit.dart';
 import '../../widgets/sheet.dart';
 import '../shell/spendwise_view_model.dart';
@@ -37,52 +37,9 @@ Future<({DateTime? month})?> pickLedgerMonth(
   BuildContext context, {
   required DateTime? current,
   required DateTime first,
-}) => showEntrySheet(context, (context) {
-  final now = DateTime.now();
-  Widget cell(String label, {required DateTime? month}) {
-    final selected = month == current;
-    final open =
-        month == null || (!month.isBefore(first) && !month.isAfter(now));
-    return Semantics(
-      button: open,
-      selected: selected,
-      child: Pressable(
-        onTap: open ? () => Navigator.pop(context, (month: month)) : null,
-        borderRadius: BorderRadius.circular(24),
-        child: Container(
-          constraints: const BoxConstraints(
-            minHeight: kMinInteractiveDimension,
-          ),
-          alignment: Alignment.center,
-          decoration: ShapeDecoration(
-            shape: const StadiumBorder(),
-            color: SpendWiseColors.fg.withValues(
-              alpha: selected
-                  ? 1
-                  : month == null
-                  ? .06
-                  : 0,
-            ),
-          ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              label,
-              style: SpendWiseType.row.copyWith(
-                color: selected
-                    ? SpendWiseColors.bg
-                    : open
-                    ? SpendWiseColors.fg
-                    : SpendWiseColors.edge,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  return SafeArea(
+}) => showEntrySheet(
+  context,
+  (context) => SafeArea(
     child: SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
         SpendWiseTheme.gutter,
@@ -94,30 +51,23 @@ Future<({DateTime? month})?> pickLedgerMonth(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          cell('All months', month: null),
-          for (var year = now.year; year >= first.year; year--) ...[
-            const SizedBox(height: 18),
-            Eyebrow('$year'),
-            const SizedBox(height: 6),
-            for (var row = 0; row < 3; row++)
-              Row(
-                children: [
-                  for (var column = 1; column <= 4; column++)
-                    Expanded(
-                      child: cell(
-                        DateFormat('MMM')
-                            .format(DateTime(year, row * 4 + column)),
-                        month: DateTime(year, row * 4 + column),
-                      ),
-                    ),
-                ],
-              ),
-          ],
+          MonthCell(
+            label: 'All months',
+            selected: current == null,
+            filled: true,
+            onTap: () => Navigator.pop(context, (month: null)),
+          ),
+          const SizedBox(height: 18),
+          MonthGrid(
+            current: current,
+            first: first,
+            onPick: (month) => Navigator.pop(context, (month: month)),
+          ),
         ],
       ),
     ),
-  );
-});
+  ),
+);
 
 /// Every way to narrow the ledger, in one sheet. The button counts what is
 /// about to be shown, so nothing is applied blind.

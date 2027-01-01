@@ -599,7 +599,13 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'that has been attached shows the loan it belongs to: the principal, '
         'how much has come back, how much is still out, and the payments '
         'that brought it, so a loan half home reads differently from one '
-        'nobody has paid into. Cash that '
+        'nobody has paid into. Opened from Accounts, a loan or held money '
+        'lists everything that happened on it, the oldest first: the day, '
+        'the amount, and the account it went through or that it was cash. '
+        'The share button at the top writes the same thing as a message to '
+        'the other person, with the dates, the amounts and what is left. It '
+        'leaves out your accounts and your note, and it is shown to you '
+        'first, to copy or to send with another app. Cash that '
         'never touched a bank has no entry to attach, so it is recorded as '
         'an amount on the loan alone. A loan is settled in the currency it '
         'was made in; one repaid in another asks how much of it that '
@@ -651,6 +657,11 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         index: 3,
         title: 'Record it moving on',
         detail: 'In part or in full, whenever it happens.',
+      ),
+      const HelpHeading('What happened, and telling them'),
+      const HelpProse(
+        'Open a name in Accounts to see each amount and its day. The share '
+        'button writes it as a message you can copy or send.',
       ),
       const HelpHeading('One total for each person'),
       const HelpProse(
@@ -708,10 +719,15 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
         'this week runs Monday to today, this month the 1st to today, and '
         'both are compared against the same number of days in the week or '
         'month before, so early in a month you are not shown a collapse in '
-        'spending that is really just a shorter stretch of days. Moves '
+        'spending that is really just a shorter stretch of days. The same '
+        'page has every month there is anything in, measured against the '
+        'month before it, and a calendar for any two dates, measured against '
+        'as many days just before them. The arrows beside the name step to '
+        'the month, week or stretch before and after. Dates you picked are '
+        'not remembered: Insights opens on your usual period next time. Moves '
         'between your own accounts are left out, and so is money exchanged '
         'from one currency into another. With accounts in several '
-        'currencies, a switch beside the period chooses which one all of '
+        'currencies, a switch under the period chooses which one all of '
         'this is about; it opens on your home currency. If a payment is '
         'waiting for its cost, the foot says what is left out. Every choice shows a live '
         'preview drawn from your own figures, in Settings under Appearance '
@@ -729,6 +745,11 @@ List<HelpTopic> helpTopics(SpendWiseViewModel viewModel) => [
       const HelpProse(
         'The period by category: ranked, on a dial, or a fader each. Tap one '
         'to focus on it. The rest stay, dimmed, so you can see where it sits.',
+      ),
+      const HelpHeading('Another month, or any dates'),
+      const HelpProse(
+        'Tap the name at the top to pick one. The arrows beside it step back '
+        'and on.',
       ),
       const HelpHeading('Putting a category right'),
       const HelpProse(

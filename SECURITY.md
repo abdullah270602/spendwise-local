@@ -24,6 +24,7 @@ Android backup, device-to-device transfer and cleartext network traffic are swit
 
 - **A backup you save.** It is the whole ledger, encrypted with SQLCipher under your password. The password is never stored, so a forgotten one cannot be recovered. Your PIN and this phone's own key are not in it.
 - **Files you export.** PDF, CSV and JSON files are not encrypted. They are created only when you ask, in a place you choose. Treat them as sensitive.
+- **A loan you share.** The share button on a loan writes a message with the other person's name, the dates and the amounts. It leaves out your accounts and your note, and you see it before it goes to the clipboard or to the app you pick. Once there, SpendWise has no say over it.
 - **The home screen widget.** It gets one or two ratios and the colours to draw with, stored unencrypted. It never gets an amount, a balance or an account name.
 - **A reminder, if you switch one on.** On the day a payment you make yourself is due, one notification names it and what it cost last time. On a phone set to hide private content, the lock screen says only that a payment is due. SpendWise sends no other notification.
 

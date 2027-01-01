@@ -601,7 +601,7 @@ class _SoloModule extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             'Nothing to compare against yet — one category is the whole '
-            'month.',
+            'period.',
             style: SpendWiseType.meta,
           ),
           const SizedBox(height: 16),

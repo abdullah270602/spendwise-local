@@ -44,6 +44,7 @@ class CategoryEntriesScreen extends StatefulWidget {
     required this.currency,
     required this.category,
     required this.resolution,
+    this.dates,
     required this.tone,
   });
 
@@ -51,6 +52,7 @@ class CategoryEntriesScreen extends StatefulWidget {
   final String currency;
   final String category;
   final AnalyticsResolution resolution;
+  final DateSpan? dates;
 
   /// The category's own, as it was drawn on the screen this came from.
   final Color tone;
@@ -60,6 +62,9 @@ class CategoryEntriesScreen extends StatefulWidget {
 }
 
 class _CategoryEntriesScreenState extends State<CategoryEntriesScreen> {
+  InsightsPeriod get _period =>
+      (resolution: widget.resolution, dates: widget.dates);
+
   /// More than this at once is a different list, not a change to this one.
   static const _few = 4;
 
@@ -187,6 +192,7 @@ class _CategoryEntriesScreenState extends State<CategoryEntriesScreen> {
         transactions: _model.transactions,
         currency: widget.currency,
         resolution: widget.resolution,
+        dates: widget.dates,
         category: widget.category,
       ).entriesFor(widget.category, all);
       final entries = _ever ? all : period;
@@ -282,7 +288,7 @@ class _CategoryEntriesScreenState extends State<CategoryEntriesScreen> {
   }
 
   Widget _lead(List<TransactionViewData> entries, {required int more}) {
-    final period = widget.resolution.shortLabel.toLowerCase();
+    final period = _period.inLine;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Column(
@@ -304,7 +310,7 @@ class _CategoryEntriesScreenState extends State<CategoryEntriesScreen> {
               onPressed: () => _look(ever: !_ever),
               child: Text(
                 _ever
-                    ? 'Show only ${widget.resolution.within}'
+                    ? 'Show only ${_period.within}'
                     : entries.length + more == 1
                     ? 'Show the 1 entry'
                     : 'Show all ${entries.length + more} entries',
@@ -344,7 +350,7 @@ class _CategoryEntriesScreenState extends State<CategoryEntriesScreen> {
                   Text(
                     !_ever && more > 0
                         ? 'Nothing is left in ${widget.category} from '
-                              '${widget.resolution.within}.'
+                              '${_period.within}.'
                         : 'Nothing is left in ${widget.category}.',
                     style: SpendWiseType.statement,
                   ),

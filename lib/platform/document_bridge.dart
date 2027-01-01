@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 
-/// Files the owner puts somewhere of their own choosing.
+/// What the owner puts somewhere of their own choosing.
 final class DocumentBridge {
   const DocumentBridge();
 
@@ -13,4 +13,9 @@ final class DocumentBridge {
   Future<bool> save(String file, {required String as}) async =>
       await _channel.invokeMethod<bool>('save', {'path': file, 'name': as}) ??
       false;
+
+  /// Offers [text] to the other apps on the phone. Which one gets it, if any,
+  /// is picked there.
+  Future<void> send(String text) =>
+      _channel.invokeMethod<void>('send', {'text': text});
 }
