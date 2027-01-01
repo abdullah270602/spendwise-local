@@ -4,10 +4,10 @@ Last updated: 2027-01-01
 
 ## Current release
 
-- Version: `0.13.0+64`
+- Version: `0.14.0+65`
 - Android package: `com.spendwise.app` — keep this stable so upgrades retain data.
 - Public repository: <https://github.com/abdullah270602/spendwise-local>
-- Latest release: <https://github.com/abdullah270602/spendwise-local/releases/tag/v0.13.0> — the tag and the code are the same commit.
+- Latest release: <https://github.com/abdullah270602/spendwise-local/releases/tag/v0.14.0> — the tag and the code are the same commit.
 - Shipped APK is the optimized split-per-ABI release build, not a Flutter debug
   build. Build with `flutter build apk --release --split-per-abi`; a plain
   `--release` writes only the universal APK and leaves the per-ABI files from
@@ -22,20 +22,6 @@ Last updated: 2027-01-01
   the rule and the reason; do not reintroduce a versioned asset name.
 - The owner's Pixel 9 is upgraded in place from the same APK as the release,
   with `adb install -r`.
-
-## On a branch, not released
-
-- Insights reads any month or any two dates (`AnalyticsResolution.dates` with a
-  `DateSpan`). Up to 62 days are drawn as days and anything longer as months. A
-  month is measured against the month before it, other dates against as many
-  days before them. Picked dates are not remembered. The arrows are
-  `stepPeriod`.
-  The period is asked for in one sheet that closes on a tap; its months, a
-  year at a time (`MonthGrid`), are the Ledger's month picker too.
-- Tests that need a day of their own set `debugNow` (`lib/core/now.dart`).
-  Entries dated "two days ago" are last month's when a month begins.
-- A loan lists what happened on it and can be shared as text. Nothing new is
-  stored: no table or column changed.
 
 ## Several currencies, since `0.11.0`
 
@@ -81,6 +67,20 @@ describe them; these are the parts that need care later.
   of three due days is handed over at a time.
 - `tool/shots.dart` draws the movements frame by frame: `entry-flight`,
   `ledger-moves`, `ledger-deletes` and `home-reopens`.
+
+## What `0.14.0` added
+
+- Insights reads any month or any two dates (`AnalyticsResolution.dates` with a
+  `DateSpan`). Up to 62 days are drawn as days and anything longer as months. A
+  month is measured against the month before it, other dates against as many
+  days before them. Picked dates are not remembered. The arrows are
+  `stepPeriod`.
+  The period is asked for in one sheet that closes on a tap; its months, a
+  year at a time (`MonthGrid`), are the Ledger's month picker too.
+- Tests that need a day of their own set `debugNow` (`lib/core/now.dart`).
+  Entries dated "two days ago" are last month's when a month begins.
+- A loan lists what happened on it and can be shared as text. Nothing new is
+  stored: no table or column changed.
 
 ## What `0.13.0` added
 
@@ -518,7 +518,7 @@ nothing has changed about keeps its `updated_at`.
 
 ## Verification baseline
 
-At `0.13.0`, the analyzer is clean and all 1871 tests pass. Before shipping:
+At `0.14.0`, the analyzer is clean and all 1886 tests pass. Before shipping:
 
 1. Run `dart format` on changed Dart files.
 2. Run `flutter analyze --no-pub`.
