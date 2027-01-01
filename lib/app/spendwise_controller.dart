@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
+import '../core/now.dart';
 import '../core/currency.dart';
 import '../core/money.dart';
 import '../core/perf.dart';
@@ -614,7 +615,7 @@ final class SpendWiseController extends ChangeNotifier
   DashboardViewData get dashboard {
     final cached = _dashboardCache;
     if (cached != null) return cached;
-    final now = DateTime.now();
+    final now = clockNow();
     final (from, to) = homePeriod.resolve(now);
     final home = _snapshot.homeCurrency;
     MoneyViewData money(int minor) => MoneyViewData(minor, currency: home);

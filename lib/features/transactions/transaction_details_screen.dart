@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/now.dart';
 import '../../app/currencies.dart';
 import '../../app/category_tones.dart';
 import '../../app/failure_text.dart';
@@ -720,7 +721,7 @@ String categoryLessonSentence(CategoryLesson lesson) {
 
 /// When an entry happened, with its year once that is not this one.
 String whenWords(DateTime at) => DateFormat(
-  at.year == DateTime.now().year ? 'EEE d MMM, HH:mm' : 'EEE d MMM yyyy, HH:mm',
+  at.year == clockNow().year ? 'EEE d MMM, HH:mm' : 'EEE d MMM yyyy, HH:mm',
 ).format(at);
 
 /// The ledger row, enlarged: its face, its name, its figure, and when.

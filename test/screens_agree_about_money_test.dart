@@ -33,7 +33,8 @@ void main() {
     final ledger = LocalLedger.openInMemoryForTests();
     addTearDown(ledger.close);
     final now = DateTime.now();
-    final day = DateTime(now.year, now.month, 2, 12);
+    // The first, which every day of the month has behind it.
+    final day = DateTime(now.year, now.month);
 
     final bank = ledger.addAccount(
       name: 'Everyday',
@@ -78,7 +79,7 @@ void main() {
       final back = ledger.addManualTransaction(
         kind: domain.TransactionKind.income,
         amountMinor: 3000000,
-        occurredAt: day.add(const Duration(days: 3)),
+        occurredAt: day.add(const Duration(minutes: 3)),
         accountId: bank,
         description: 'From Sana',
       );

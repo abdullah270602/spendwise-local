@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:spendwise/core/now.dart';
 import 'package:spendwise/app/ground.dart';
 import 'package:spendwise/app/spendwise_controller.dart';
 import 'package:spendwise/app/theme.dart';
@@ -23,6 +24,10 @@ import 'light_mode_fixture.dart';
 const _landed = Duration(milliseconds: 200);
 
 void main() {
+  // A month with all of the demo's entries behind it.
+  setUp(() => debugNow = DateTime(2026, 5, 31, 12));
+  tearDown(() => debugNow = null);
+
   Widget home(SpendWiseViewModel model) => DashboardScreen(
     viewModel: model,
     onSeeLedger: () {},
@@ -85,7 +90,7 @@ void main() {
       accountSuffix: '4100',
       openingBalanceMinor: 9000000,
     );
-    final now = DateTime.now();
+    final now = clockNow();
     for (final (kind, minor) in [
       (domain.TransactionKind.income, received),
       (domain.TransactionKind.expense, spent),
@@ -111,7 +116,7 @@ void main() {
         kind: TransactionKind.expense,
         accountId: model.accounts.first.id,
         category: 'Shopping',
-        occurredAt: DateTime.now(),
+        occurredAt: clockNow(),
       );
 
   for (final ground in Ground.all) {
@@ -566,7 +571,7 @@ class _FakeViewModel extends LightModeFixture {
       subtitle: '',
       amount: const MoneyViewData(400000),
       kind: TransactionKind.income,
-      occurredAt: DateTime.now(),
+      occurredAt: clockNow(),
       category: 'Salary',
       accountId: 'bank',
     ),
@@ -576,7 +581,7 @@ class _FakeViewModel extends LightModeFixture {
       subtitle: '',
       amount: const MoneyViewData(-150000),
       kind: TransactionKind.expense,
-      occurredAt: DateTime.now(),
+      occurredAt: clockNow(),
       category: 'Groceries',
       accountId: 'bank',
     ),

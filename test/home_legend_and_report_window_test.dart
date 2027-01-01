@@ -253,7 +253,7 @@ class _SavedMore extends ChangeNotifier implements SpendWiseAdvancedViewModel {
       subtitle: '',
       amount: const MoneyViewData(10000000),
       kind: TransactionKind.income,
-      occurredAt: DateTime.now().subtract(const Duration(days: 3)),
+      occurredAt: _early(1),
       category: 'Income',
       accountId: 'current',
     ),
@@ -263,7 +263,7 @@ class _SavedMore extends ChangeNotifier implements SpendWiseAdvancedViewModel {
       subtitle: '',
       amount: const MoneyViewData(9500000),
       kind: TransactionKind.expense,
-      occurredAt: DateTime.now().subtract(const Duration(days: 2)),
+      occurredAt: _early(2),
       category: 'Bills',
       accountId: 'current',
     ),
@@ -273,7 +273,7 @@ class _SavedMore extends ChangeNotifier implements SpendWiseAdvancedViewModel {
       subtitle: '',
       amount: const MoneyViewData(30000000),
       kind: TransactionKind.transfer,
-      occurredAt: DateTime.now().subtract(const Duration(days: 1)),
+      occurredAt: _early(3),
       category: 'Between your accounts',
       accountId: 'current',
       toAccountId: 'pot',
@@ -334,3 +334,7 @@ class _SavedMore extends ChangeNotifier implements SpendWiseAdvancedViewModel {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+/// The first minutes of this month, so it is this month on every day of it.
+DateTime _early(int minute) =>
+    DateTime(DateTime.now().year, DateTime.now().month, 1, 0, minute);

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/now.dart';
 import '../../app/currencies.dart';
 import '../../app/failure_text.dart';
 import '../../app/motion.dart';
@@ -80,7 +81,7 @@ class _LoanStoryState extends State<LoanStory> {
   }
 
   Widget _row(DebtMoveViewData move) {
-    final year = move.at.year == DateTime.now().year;
+    final year = move.at.year == clockNow().year;
     final through = move.byHand ? 'Cash' : move.account;
     return MergeSemantics(
       child: Padding(
@@ -158,7 +159,7 @@ String loanMessage(DebtViewData debt, {DateTime? now}) {
           DebtKind.holding => 'Still with me: $left',
         };
   return [
-    '${debt.counterparty}, as of ${day(now ?? DateTime.now())}',
+    '${debt.counterparty}, as of ${day(now ?? clockNow())}',
     '',
     for (final move in debt.moves) line(move),
     '',

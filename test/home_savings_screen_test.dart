@@ -363,7 +363,7 @@ class _Fake extends ChangeNotifier implements SpendWiseAdvancedViewModel {
       subtitle: '',
       amount: const MoneyViewData(18000000),
       kind: TransactionKind.income,
-      occurredAt: DateTime.now().subtract(const Duration(days: 3)),
+      occurredAt: _early(1),
       category: 'Income',
       accountId: 'current',
     ),
@@ -373,7 +373,7 @@ class _Fake extends ChangeNotifier implements SpendWiseAdvancedViewModel {
       subtitle: '',
       amount: const MoneyViewData(3500000),
       kind: TransactionKind.expense,
-      occurredAt: DateTime.now().subtract(const Duration(days: 2)),
+      occurredAt: _early(2),
       category: 'Groceries',
       accountId: 'current',
     ),
@@ -383,7 +383,7 @@ class _Fake extends ChangeNotifier implements SpendWiseAdvancedViewModel {
       subtitle: '',
       amount: const MoneyViewData(4000000),
       kind: TransactionKind.transfer,
-      occurredAt: DateTime.now().subtract(const Duration(days: 1)),
+      occurredAt: _early(3),
       category: 'Between your accounts',
       accountId: out ? 'pot' : 'current',
       toAccountId: out ? 'current' : 'pot',
@@ -445,3 +445,7 @@ class _Fake extends ChangeNotifier implements SpendWiseAdvancedViewModel {
   @override
   List<CategoryViewData> get categories => const [];
 }
+
+/// The first minutes of this month, so it is this month on every day of it.
+DateTime _early(int minute) =>
+    DateTime(DateTime.now().year, DateTime.now().month, 1, 0, minute);

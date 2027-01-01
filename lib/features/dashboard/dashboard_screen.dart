@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/now.dart';
 import '../../app/currencies.dart';
 import '../../app/category_tones.dart';
 import '../../app/money_words.dart';
@@ -71,7 +72,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // Home resolves a window of its own and asks every question against that
     // one. Figures, coins, categories and moves all read [figures.from] and
     // [figures.to]; none of them may resolve another.
-    final now = DateTime.now();
+    final now = clockNow();
     final period = viewModel.uiHomePeriod;
     final month = period.label(now);
     final home = viewModel.homeCurrency;

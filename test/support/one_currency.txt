@@ -271,11 +271,18 @@ still out | 89,410 | 14.5 400 ff8a9a9c
 Open the loan | 42,543 | 15.0 600 ff8cd3e0
 Where this came from | 24,611 | 15.5 500 ffedf3f2
 You, by hand | 24,633 | 13.0 400 ff8a9a9c
-Sample Friend PKR | 24,348 | 26.0 600 ffedf3f2
-Owes you, since 1 # | y 384 | 14.5 400 ff8a9a9c
-350 | 24,423 | 38.0 600 ff8cd3e0
-still out | 24,467 | 14.5 400 ff8a9a9c
-250 of 600 back | 24,526 | 13.0 400 ff8a9a9c
+Sample Friend PKR | 24,187 | 26.0 600 ffedf3f2
+Owes you, since 1 # | y 232 | 14.5 400 ff8a9a9c
+350 | 24,271 | 38.0 600 ff8cd3e0
+still out | 24,315 | 14.5 400 ff8a9a9c
+250 of 600 back | 24,374 | 13.0 400 ff8a9a9c
+What happened | 24,414 | 13.5 500 ff8a9a9c
+You lent | 24,444 | 15.5 500 ffedf3f2
+1 # · PKR Bank | y 464 | 13.0 400 ff8a9a9c
+600 | 308,453 | 15.5 600 ffedf3f2
+Came back | 24,498 | 15.5 500 ffedf3f2
+1 # · PKR Bank | y 518 | 13.0 400 ff8a9a9c
+250 | 308,507 | 15.5 600 ffedf3f2
 Kind | 24,573 | 13.5 500 ff8a9a9c
 Lent out | 256,572 | 15.5 500 ffedf3f2
 Record cash coming back | 86,638 | 15.0 600 ff0b1113
@@ -719,16 +726,23 @@ Open the loan | 42,561 | 15.0 600 ff8cd3e0
 Where this came from | 24,640 | 15.5 500 ffedf3f2
 You, by hand | 24,722 | 13.0 400 ff8a9a9c
 Sample Friend PKR | 24,48 | 26.0 600 ffedf3f2
-Owes you, since 1 # | y 174 | 14.5 400 ff8a9a9c
-350 | 24,276 | 38.0 600 ff8cd3e0
-still out | 24,360 | 14.5 400 ff8a9a9c
-250 of 600 back | 24,440 | 13.0 400 ff8a9a9c
-Kind | 24,496 | 13.5 500 ff8a9a9c
-Lent out | 196,494 | 15.5 500 ffedf3f2
-Record cash coming back | 36,552 | 15.0 600 ff0b1113
-Write it off | 106,647 | 15.0 600 ffedf3f2
-Join with another | 57,695 | 15.0 600 ffedf3f2
-Not a loan | 106,743 | 15.0 600 ffff8a62
+Owes you, since 1 # | y 234 | 14.5 400 ff8a9a9c
+350 | 24,336 | 38.0 600 ff8cd3e0
+still out | 24,420 | 14.5 400 ff8a9a9c
+250 of 600 back | 24,500 | 13.0 400 ff8a9a9c
+What happened | 24,558 | 13.5 500 ff8a9a9c
+You lent | 24,606 | 15.5 500 ffedf3f2
+1 # · PKR Bank | y 646 | 13.0 400 ff8a9a9c
+600 | 280,624 | 15.5 600 ffedf3f2
+Came back | 24,698 | 15.5 500 ffedf3f2
+1 # · PKR Bank | y 738 | 13.0 400 ff8a9a9c
+250 | 280,716 | 15.5 600 ffedf3f2
+Kind | 24,802 | 13.5 500 ff8a9a9c
+Lent out | 196,800 | 15.5 500 ffedf3f2
+Record cash coming back | 36,858 | 15.0 600 ff0b1113
+Write it off | 106,953 | 15.0 600 ffedf3f2
+Join with another | 57,1001 | 15.0 600 ffedf3f2
+Not a loan | 106,1049 | 15.0 600 ffff8a62
 === move 2.0
 P | 32,73 | 12.0 600 ffffffff
 P | 45,86 | 12.0 600 ffffffff

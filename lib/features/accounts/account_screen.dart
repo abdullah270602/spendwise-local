@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ViewportOffset;
 import 'package:intl/intl.dart';
 
+import '../../core/now.dart';
 import '../../app/currencies.dart';
 import '../../app/category_tones.dart';
 import '../../app/motion.dart';
@@ -140,7 +141,7 @@ class _AccountScreenState extends State<AccountScreen> {
             )
             .toList()
           ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
-    final now = DateTime.now();
+    final now = clockNow();
     var month = false;
     var came = 0, went = 0;
     for (final item in entries) {

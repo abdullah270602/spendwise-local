@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:spendwise/core/now.dart';
 import 'package:spendwise/app/spendwise_controller.dart';
 import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/features/subscriptions/renewals.dart';
@@ -28,8 +29,15 @@ import 'support/three_currencies.dart';
 /// currencies never does. The Ledger's six were written again when its balance
 /// was taken off and In and Out took its place, and again when a day began to
 /// say what went out on it and a search what each month cost. A loan's sheet was
-/// when it was given "Join with another". Nothing else was.
+/// when it was given "Join with another", and again when it began to say what
+/// happened and could be shared. Nothing else was.
 void main() {
+  // The month it was written down in: another's name is another width, and
+  // January's last month has its year after it.
+  final today = DateTime(2026, 12, 15);
+  setUp(() => debugNow = today);
+  tearDown(() => debugNow = null);
+
   final kept = File('test/support/one_currency.txt');
   final now = <String>[];
   final was = kept.existsSync()
@@ -117,7 +125,6 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = text;
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearAllTestValues);
-      final today = DateTime.now();
       final ledger = threeCurrencies(
         only: ['PKR'],
         month: DateTime(today.year, today.month - 1),
@@ -148,8 +155,7 @@ void main() {
           viewModel: model,
           decisions: 2,
           onOpenReview: () {},
-          // The last of the month is not to be Yesterday on the first.
-          now: () => DateTime(DateTime.now().year, DateTime.now().month, 15),
+          now: () => today,
         ),
       );
       await tap(tester, find.byTooltip('Previous month'));

@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';
 
+import '../core/now.dart';
 import '../core/debt_kind.dart';
 import '../core/notification_noise.dart';
 import '../core/perf.dart';
@@ -4552,7 +4553,7 @@ final class LocalLedger {
         accountSuffix: '6612',
         openingBalanceMinor: 8050000,
       );
-      final now = DateTime.now();
+      final now = clockNow();
       DateTime dayOf(int day, int hour) =>
           DateTime(now.year, now.month, day, hour);
 

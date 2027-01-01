@@ -1,3 +1,4 @@
+import '../../core/now.dart';
 import '../../app/currencies.dart';
 import '../../app/period_figures.dart';
 import '../shell/spendwise_view_model.dart';
@@ -322,7 +323,7 @@ HomeFigures homeFigures(
   String? currency,
 }) {
   final counted = currency ?? viewModel.homeCurrency;
-  final (from, to) = viewModel.uiHomePeriod.resolve(now ?? DateTime.now());
+  final (from, to) = viewModel.uiHomePeriod.resolve(now ?? clockNow());
   final heldDebtIds = {
     for (final debt in viewModel.uiDebts)
       if (debt.isHeld) debt.id,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/now.dart';
 import '../../app/currencies.dart';
 import '../../app/failure_text.dart';
 import '../../app/motion.dart';
@@ -453,14 +454,13 @@ class _CostSheetState extends State<CostSheet> {
 
   static String _day(DateTime at) {
     final local = at.toLocal();
-    return DateFormat(
-      local.year == DateTime.now().year ? 'd MMM' : 'd MMM yyyy',
-    ).format(local);
+    return DateFormat(local.year == clockNow().year ? 'd MMM' : 'd MMM yyyy')
+        .format(local);
   }
 
   static String _when(DateTime at) {
     final local = at.toLocal();
-    return DateUtils.isSameDay(local, DateTime.now())
+    return DateUtils.isSameDay(local, clockNow())
         ? 'today at ${DateFormat('HH:mm').format(local)}'
         : 'on ${_day(local)}';
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:spendwise/core/now.dart';
 import 'package:spendwise/app/spendwise_controller.dart';
 import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/data/local_ledger.dart';
@@ -13,6 +14,10 @@ import 'package:spendwise/features/transactions/ledger_screen.dart';
 
 /// A swipe goes to the tab beside this one, and the bar goes with the finger.
 void main() {
+  // A month with all of the demo's entries behind it.
+  setUp(() => debugNow = DateTime(2026, 5, 31, 12));
+  tearDown(() => debugNow = null);
+
   const pages = [DashboardScreen, LedgerScreen, InsightsScreen, AccountsWallet];
   const names = ['Home', 'Ledger', 'Insights', 'Accounts'];
 
