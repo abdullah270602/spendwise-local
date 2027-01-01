@@ -23,7 +23,9 @@ import 'support/three_currencies.dart';
 /// of the file rather than written again. So was Home's line for money moved
 /// between the owner's own accounts, when he asked for less on the page, and the
 /// line at its foot, which now says when a bank was last heard from and is
-/// `last_heard_test.dart`'s to hold.
+/// `last_heard_test.dart`'s to hold. And so was the head of Insights, which
+/// has an arrow each way beside the period's name since any month can be read
+/// there; `insights_looks_at_any_dates_test.dart` holds that.
 void main() {
   const file = 'test/fixtures/one_currency.txt';
 
@@ -56,9 +58,15 @@ void main() {
         // The month Home is named for, and the arrow after it, are not in it:
         // they are another width next month.
         _screen(
-          tester,
-          above: tab == 'Accounts' ? find.byType(CardPocket) : null,
-        ).skip(tab == 'Home' ? 2 : 0).forEach(said.writeln);
+              tester,
+              above: tab == 'Accounts' ? find.byType(CardPocket) : null,
+            )
+            .skip(switch (tab) {
+              'Home' => 2,
+              'Insights' => 4,
+              _ => 0,
+            })
+            .forEach(said.writeln);
       }
       await tester.pumpWidget(const SizedBox());
       model.dispose();

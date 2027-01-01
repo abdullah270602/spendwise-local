@@ -13,8 +13,6 @@ Home, 393.0 wide, text at 1.0
   63,1350 13.0 ffedf3f2 Home
   337,1346 26.0 ff0b1113 
 Insights, 393.0 wide, text at 1.0
-  24,23 17.0 ffedf3f2 This month
-  195,25 18.0 ff8a9a9c 
   24,80 13.5 ff8a9a9c Spent
   24,102 38.0 ffedf3f2 494
   24,365 13.5 ff8a9a9c Where it went
@@ -57,8 +55,6 @@ Home, 360.0 wide, text at 1.0
   63,1350 13.0 ffedf3f2 Home
   304,1346 26.0 ff0b1113 
 Insights, 360.0 wide, text at 1.0
-  24,23 17.0 ffedf3f2 This month
-  195,25 18.0 ff8a9a9c 
   24,80 13.5 ff8a9a9c Spent
   24,102 38.0 ffedf3f2 494
   24,365 13.5 ff8a9a9c Where it went
@@ -101,8 +97,6 @@ Home, 360.0 wide, text at 2.0
   63,1349 13.0 ffedf3f2 Home
   304,1346 26.0 ff0b1113 
 Insights, 360.0 wide, text at 2.0
-  24,11 17.0 ffedf3f2 This month
-  318,25 18.0 ff8a9a9c 
   24,80 13.5 ff8a9a9c Spent
   24,120 38.0 ffedf3f2 494
   24,425 13.5 ff8a9a9c Where it went
