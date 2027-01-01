@@ -43,10 +43,11 @@ void main() {
 
     await tester.tap(find.text('This month'));
     await tester.pumpAndSettle();
-    expect(find.text('Choose a period'), findsOneWidget);
+    expect(find.text('Pick two dates'), findsOneWidget);
+    // One tap answers it, and the sheet is gone.
     await tester.tap(find.text('This week'));
     await tester.pumpAndSettle();
-    await tester.pageBack();
+    expect(find.text('Pick two dates'), findsNothing);
     await tester.pumpAndSettle();
 
     expect(find.text('This week'), findsOneWidget);

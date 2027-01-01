@@ -18,7 +18,7 @@ import 'chronograph.dart';
 import 'day_columns.dart';
 import 'gate.dart';
 import 'insights_layout.dart';
-import 'insights_period_screen.dart';
+import 'insights_period_sheet.dart';
 import 'insights_sections_screen.dart';
 import 'mixing_desk.dart';
 import 'seismograph.dart';
@@ -195,14 +195,14 @@ class _InsightsScreenState extends State<InsightsScreen> {
         Expanded(
           child: _PeriodTitle(
             label: _period.label,
-            onTap: () => _open(
-              InsightsPeriodScreen(
-                viewModel: viewModel,
-                currency: _currency,
-                selected: _period,
-                onSelected: _choosePeriod,
-              ),
-            ),
+            onTap: () async {
+              final picked = await pickInsightsPeriod(
+                context,
+                current: _period,
+                first: earliest,
+              );
+              if (picked != null && mounted) _choosePeriod(picked);
+            },
           ),
         ),
         // A year is looked at whole, so only what steps has these.

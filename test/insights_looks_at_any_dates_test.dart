@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:spendwise/app/spendwise_controller.dart';
 import 'package:spendwise/app/theme.dart';
 import 'package:spendwise/data/local_ledger.dart';
@@ -191,12 +192,6 @@ void main() {
 
       await tester.tap(find.text(last));
       await tester.pumpAndSettle();
-      expect(find.text('Spent, $last'), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text('Pick two dates'),
-        120,
-        scrollable: find.byType(Scrollable).last,
-      );
       await tester.ensureVisible(find.text('Pick two dates'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -206,7 +201,23 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.tap(find.byType(CloseButton).last);
       await tester.pumpAndSettle();
-      await tester.pageBack();
+      // Nothing was picked, so the question still stands.
+      expect(find.text('Pick two dates'), findsOneWidget);
+
+      // A year at a time, and a month from it closes the sheet.
+      final there = ago(2), name = DateFormat('MMM').format(there);
+      if (there.year != ago(1).year) {
+        await tester.ensureVisible(find.byTooltip('Year before'));
+        await tester.tap(find.byTooltip('Year before'));
+        await tester.pumpAndSettle();
+      }
+      await tester.ensureVisible(find.text(name));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+      expect(find.text('Pick two dates'), findsNothing);
+      expect(find.text('333'), findsWidgets);
+      await tester.tap(find.byTooltip('Later'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip('Earlier'));

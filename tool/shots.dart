@@ -1136,13 +1136,8 @@ void main() {
         await shot.save('-month');
         await tap(tester, find.byIcon(Icons.expand_more_rounded).first);
         await shot.save('-chooser');
-        await tester.scrollUntilVisible(
-          find.text('Pick two dates'),
-          120,
-          scrollable: find.byType(Scrollable).last,
-        );
+        await tester.ensureVisible(find.text('Pick two dates'));
         await tester.pumpAndSettle();
-        await shot.save('-chooser-down');
         await _tapText(tester, 'Pick two dates');
         await shot.save('-calendar');
         await tester.tap(find.text('3').first);
@@ -1151,8 +1146,6 @@ void main() {
         await tester.pumpAndSettle();
         await shot.save('-picked');
         await tester.tap(find.text('Show'));
-        await tester.pumpAndSettle();
-        await tester.pageBack();
         await tester.pumpAndSettle();
       },
     );

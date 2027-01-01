@@ -30,6 +30,10 @@ Last updated: 2027-01-01
   month is measured against the month before it, other dates against as many
   days before them. Picked dates are not remembered. The arrows are
   `stepPeriod`.
+  The period is asked for in one sheet that closes on a tap; its months, a
+  year at a time (`MonthGrid`), are the Ledger's month picker too.
+- Tests that need a day of their own set `debugNow` (`lib/core/now.dart`).
+  Entries dated "two days ago" are last month's when a month begins.
 - A loan lists what happened on it and can be shared as text. Nothing new is
   stored: no table or column changed.
 
